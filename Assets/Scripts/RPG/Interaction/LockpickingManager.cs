@@ -9,12 +9,11 @@ namespace Game.RPG
     {
         public static LockpickingManager Instance { get; private set; }
 
-        public enum LockState { Idle, Pushing, Vibrating, Unlocked, Broken }
+        public enum LockState { Idle, Pushing, Searching, Unlocked, Broken }
 
         public LockState CurrentState { get; private set; } = LockState.Idle;
         public bool IsActive => CurrentState != LockState.Idle;
 
-        // 🛠 ПУБЛИЧНЫЕ СВОЙСТВА ДЛЯ UI
         public float CurrentDepth => _currentDepth;
         public float CurrentAngle => _currentAngle;
         public float TargetDepth => _targetDepth;
@@ -23,6 +22,7 @@ namespace Game.RPG
         public float MaxAngle => maxAngle;
         public float AngleTolerance => _angleTolerance;
         public float DangerLevel { get; private set; } = 0f;
+        public bool IsOverGap { get; private set; } = false;
 
         [Header("Core Settings")]
         [SerializeField] private float depthMultiplier = 1f;
@@ -30,8 +30,22 @@ namespace Game.RPG
 
         [Header("Difficulty & Tolerance")]
         [SerializeField] private float maxAngle = 90f;
-        [Tooltip("Увеличенная максимальная глубина (для лабиринта)")]
         [SerializeField] private float maxDepth = 150f;
+        [SerializeField] private float maxTargetAngle = 25f;
+
+        [Header("Gap Push Settings")]
+        [SerializeField] private float gapPushDistance = 25f;
+
+        [Header("Danger Zones (Warning only near the end)")]
+        [Tooltip("Квадрат начнет мигать только за 15 градусов до поломки")]
+        [SerializeField] private float safeZoneAngle = 75f;
+
+        [Tooltip("До этого % от maxPressure опасность НЕ показывается (0.5 = половина пути)")]
+        [SerializeField] private float safePressurePercent = 0.5f;
+
+        [Header("Pressure Settings")]
+        [Tooltip("Сколько пикселей мыши вверх можно сдвинуть до поломки")]
+        [SerializeField] private float maxPressureDistance = 100f;
 
         [Header("Speed Thresholds (Break if exceeded)")]
         [SerializeField] private float breakForwardSpeed = 25f;
@@ -54,8 +68,14 @@ namespace Game.RPG
         private float _targetDepth;
         private float _currentAngle;
         private float _targetAngle;
-        private float _angleTolerance = 5f;
+        private float _angleTolerance = 6f;
+
         private float _pinPressure = 0f;
+
+        private float _pushStartMouseY;
+        private float _gapStartMouseY;
+        private bool _wasOverGapLastFrame = false;
+
         private bool _isEnding = false;
 
         private Action<bool> _onComplete;
@@ -77,9 +97,10 @@ namespace Game.RPG
             _onComplete = onComplete;
             _isEnding = false;
             DangerLevel = 0f;
+            IsOverGap = false;
 
             float skill = stats != null ? stats.GetStat(StatType.Stealth) : 0;
-            _angleTolerance = Mathf.Lerp(3f, 8f, Mathf.Clamp01(skill / 10f));
+            _angleTolerance = Mathf.Lerp(6f, 16f, Mathf.Clamp01(skill / 10f));
             breakSidewaysSpeed = Mathf.Lerp(10f, 25f, Mathf.Clamp01(skill / 10f));
 
             if (requireSkill && skill < _totalPins)
@@ -112,10 +133,11 @@ namespace Game.RPG
             _currentAngle = 0f;
             _pinPressure = 0f;
             DangerLevel = 0f;
+            IsOverGap = false;
+            _wasOverGapLastFrame = false;
 
-            // Генерируем стену и дырку в ней
             _targetDepth = UnityEngine.Random.Range(40f, maxDepth);
-            _targetAngle = UnityEngine.Random.Range(-maxAngle + 20f, maxAngle - 20f); // Дырка не у самых краев
+            _targetAngle = UnityEngine.Random.Range(-maxTargetAngle, maxTargetAngle);
 
             CurrentState = LockState.Pushing;
             OnStateChanged?.Invoke();
@@ -127,22 +149,22 @@ namespace Game.RPG
             if (Mouse.current == null) return;
 
             Vector2 delta = Mouse.current.delta.ReadValue();
+            float currentMouseY = Mouse.current.position.ReadValue().y;
 
             switch (CurrentState)
             {
-                case LockState.Pushing: HandlePushing(delta); break;
-                case LockState.Vibrating: HandleAtPin(delta); break;
+                case LockState.Pushing: HandlePushing(delta, currentMouseY); break;
+                case LockState.Searching: HandleSearching(delta, currentMouseY); break;
             }
         }
 
-        private void HandlePushing(Vector2 delta)
+        private void HandlePushing(Vector2 delta, float currentMouseY)
         {
             if (delta.y > breakForwardSpeed) { BreakPick("Слишком сильный рывок вперёд!"); return; }
 
             _currentDepth += delta.y * depthMultiplier;
             if (_currentDepth < 0) _currentDepth = 0;
 
-            // Врезались в штифт
             if (_currentDepth >= _targetDepth)
             {
                 if (_currentDepth > _targetDepth + 20f)
@@ -152,50 +174,83 @@ namespace Game.RPG
                 }
 
                 _currentDepth = _targetDepth;
-                CurrentState = LockState.Vibrating;
+                CurrentState = LockState.Searching;
+
+                _pushStartMouseY = currentMouseY;
+                _gapStartMouseY = currentMouseY;
+
                 OnStateChanged?.Invoke();
             }
         }
 
-        private void HandleAtPin(Vector2 delta)
+        private void HandleSearching(Vector2 delta, float currentMouseY)
         {
             if (Mathf.Abs(delta.x) > breakSidewaysSpeed) { BreakPick("Слишком резко крутанули!"); return; }
 
-            // Накопление давления
-            if (delta.y > 1f) _pinPressure += delta.y * Time.unscaledDeltaTime * 4f;
-            else _pinPressure -= Time.unscaledDeltaTime * 15f;
-            _pinPressure = Mathf.Max(0f, _pinPressure);
+            // Логика давления на основе абсолютной позиции мыши
+            if (currentMouseY < _pushStartMouseY)
+            {
+                _pushStartMouseY = currentMouseY;
+            }
+            _pinPressure = currentMouseY - _pushStartMouseY;
 
             _currentAngle += delta.x * turnMultiplier;
+            IsOverGap = Mathf.Abs(_currentAngle - _targetAngle) <= _angleTolerance;
 
-            float angleDanger = Mathf.Abs(_currentAngle) / maxAngle;
-            float pressureDanger = _pinPressure / 20f;
+            if (IsOverGap)
+            {
+                DangerLevel = 0f;
+
+                if (!_wasOverGapLastFrame) _gapStartMouseY = currentMouseY;
+                if (currentMouseY < _gapStartMouseY) _gapStartMouseY = currentMouseY;
+
+                float gapPushAmount = currentMouseY - _gapStartMouseY;
+                OnStateChanged?.Invoke();
+
+                if (gapPushAmount >= gapPushDistance)
+                {
+                    _currentPin++;
+
+                    if (_currentPin >= _totalPins)
+                    {
+                        CurrentState = LockState.Unlocked;
+                        OnStateChanged?.Invoke();
+                        EndLockpick(true);
+                    }
+                    else
+                    {
+                        OnPinChanged?.Invoke(_currentPin, _totalPins);
+                        StartNextPin();
+                    }
+                }
+
+                _wasOverGapLastFrame = true;
+                return;
+            }
+
+            _wasOverGapLastFrame = false;
+            _gapStartMouseY = currentMouseY;
+
+            float angleDanger = 0f;
+            if (Mathf.Abs(_currentAngle) > safeZoneAngle)
+            {
+                angleDanger = (Mathf.Abs(_currentAngle) - safeZoneAngle) / (maxAngle - safeZoneAngle);
+            }
+
+            float pressureDanger = 0f;
+            float safePressure = maxPressureDistance * safePressurePercent;
+            if (_pinPressure > safePressure)
+            {
+                pressureDanger = (_pinPressure - safePressure) / (maxPressureDistance - safePressure);
+            }
+
             DangerLevel = Mathf.Clamp01(Mathf.Max(angleDanger, pressureDanger));
-
             OnStateChanged?.Invoke();
 
             if (DangerLevel >= 1f)
             {
-                BreakPick("Вы приложили слишком много усилий!");
+                BreakPick("Отмычка не выдержала нажима!");
                 return;
-            }
-
-            // Проверка на попадание в дырку (паз)
-            if (Mathf.Abs(_currentAngle - _targetAngle) <= _angleTolerance)
-            {
-                _currentPin++;
-
-                if (_currentPin >= _totalPins)
-                {
-                    CurrentState = LockState.Unlocked;
-                    OnStateChanged?.Invoke();
-                    EndLockpick(true);
-                }
-                else
-                {
-                    OnPinChanged?.Invoke(_currentPin, _totalPins);
-                    StartNextPin();
-                }
             }
         }
 
