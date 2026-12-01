@@ -9186,7 +9186,7 @@ MonoBehaviour:
   startGapMultiplier: 2
   gapDecreasePerLevel: 1
   skillBonusPerPoint: 1
-  minToleranceCap: 1.5
+  minToleranceCap: 6
   gapPushDistance: 25
   safePressurePercent: 0.45
   maxPressureDistance: 90
@@ -11013,7 +11013,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dde6371abb6af48409a70b4e2a7b2ee5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.RPG.LockedObject
-  lockDifficulty: 3
+  lockDifficulty: 4
   isLocked: 1
   lockedVisual: {fileID: 15921830}
   unlockedVisual: {fileID: 591860995}
