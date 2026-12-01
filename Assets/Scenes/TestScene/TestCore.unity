@@ -9177,12 +9177,17 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.RPG.LockpickingManager
   depthMultiplier: 1
-  turnMultiplier: 1
-  maxAngle: 180
+  turnMultiplier: 0.8
+  maxAngle: 100
+  safeZoneAngle: 85
+  maxTargetAngle: 50
   maxDepth: 20
-  maxTargetAngle: 40
+  minAngleTolerance: 6
+  startGapMultiplier: 2
+  gapDecreasePerLevel: 1
+  skillBonusPerPoint: 1
+  minToleranceCap: 1.5
   gapPushDistance: 25
-  safeZoneAngle: 75
   safePressurePercent: 0.45
   maxPressureDistance: 90
   breakForwardSpeed: 10

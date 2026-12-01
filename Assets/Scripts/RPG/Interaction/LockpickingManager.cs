@@ -26,21 +26,44 @@ namespace Game.RPG
 
         [Header("Core Settings")]
         [SerializeField] private float depthMultiplier = 1f;
-        [SerializeField] private float turnMultiplier = 1.5f;
 
-        [Header("Difficulty & Tolerance")]
-        [SerializeField] private float maxAngle = 90f;
+        [Tooltip("Чувствительность мыши по горизонтали (скорость вращения отмычки)")]
+        [SerializeField] private float turnMultiplier = 0.8f;
+
+        [Header("Angle Range (расширенный диапазон)")]
+        [Tooltip("Максимальный угол вращения отмычки (было 90, стало 100)")]
+        [SerializeField] private float maxAngle = 100f;
+
+        [Tooltip("С какого угла начинается зона вибрации (по умолчанию 85)")]
+        [SerializeField] private float safeZoneAngle = 85f;
+
+        [Tooltip("Максимальный угол, на котором может быть паз (в градусах от центра)")]
+        [SerializeField] private float maxTargetAngle = 35f;
+
+        [Header("Depth")]
         [SerializeField] private float maxDepth = 150f;
-        [SerializeField] private float maxTargetAngle = 25f;
+
+        [Header("Gap Progression (прогрессия паза)")]
+        [Tooltip("Базовый допуск паза на минимальном навыке (в градусах)")]
+        [SerializeField] private float minAngleTolerance = 6f;
+
+        [Tooltip("Во сколько раз первый штифт шире (2 = в два раза)")]
+        [SerializeField] private float startGapMultiplier = 2f;
+
+        [Tooltip("На сколько градусов уменьшается паз с каждым новым штифтом")]
+        [SerializeField] private float gapDecreasePerLevel = 1f;
+
+        [Tooltip("На сколько градусов увеличивается паз за каждый уровень навыка взлома")]
+        [SerializeField] private float skillBonusPerPoint = 1f;
+
+        [Tooltip("Минимально допустимый паз (защита от невидимого паза)")]
+        [SerializeField] private float minToleranceCap = 1.5f;
 
         [Header("Gap Push Settings")]
         [SerializeField] private float gapPushDistance = 25f;
 
         [Header("Danger Zones (Warning only near the end)")]
-        [Tooltip("Квадрат начнет мигать только за 15 градусов до поломки")]
-        [SerializeField] private float safeZoneAngle = 75f;
-
-        [Tooltip("До этого % от maxPressure опасность НЕ показывается (0.5 = половина пути)")]
+        [Tooltip("До этого % от maxPressure опасность НЕ показывается")]
         [SerializeField] private float safePressurePercent = 0.5f;
 
         [Header("Pressure Settings")]
@@ -69,6 +92,7 @@ namespace Game.RPG
         private float _currentAngle;
         private float _targetAngle;
         private float _angleTolerance = 6f;
+        private float _skillValue = 0f; // 🛠 Храним навык для пересчёта при новом штифте
 
         private float _pinPressure = 0f;
 
@@ -92,18 +116,17 @@ namespace Game.RPG
 
         public void StartLockpick(int lockDifficulty, PlayerStats stats, Action<bool> onComplete)
         {
+            _currentDepth = 0f; // 🛠 КРИТИЧНЫЙ ФИКС: сбрасываем глубину
             _totalPins = Mathf.Clamp(lockDifficulty, 2, 8);
-            _currentPin = 0;
+            _currentPin = 0;           
             _onComplete = onComplete;
             _isEnding = false;
             DangerLevel = 0f;
             IsOverGap = false;
 
-            float skill = stats != null ? stats.GetStat(StatType.Stealth) : 0;
-            _angleTolerance = Mathf.Lerp(6f, 16f, Mathf.Clamp01(skill / 10f));
-            breakSidewaysSpeed = Mathf.Lerp(10f, 25f, Mathf.Clamp01(skill / 10f));
+            _skillValue = stats != null ? stats.GetStat(StatType.Stealth) : 0f;
 
-            if (requireSkill && skill < _totalPins)
+            if (requireSkill && _skillValue < _totalPins)
             {
                 onComplete?.Invoke(false);
                 ResetToGame();
@@ -129,15 +152,53 @@ namespace Game.RPG
 
         private void StartNextPin()
         {
-            _currentDepth = 0f;
+            // 🛠 НЕ сбрасываем _currentDepth - отмычка продолжает путь вглубь
+
             _currentAngle = 0f;
             _pinPressure = 0f;
             DangerLevel = 0f;
             IsOverGap = false;
             _wasOverGapLastFrame = false;
 
-            _targetDepth = UnityEngine.Random.Range(40f, maxDepth);
-            _targetAngle = UnityEngine.Random.Range(-maxTargetAngle, maxTargetAngle);
+            int pinsRemaining = _totalPins - _currentPin;
+            float remainingDistance = maxDepth - _currentDepth;
+
+            if (pinsRemaining <= 1)
+            {
+                // Последний штифт - идем до максимума
+                _targetDepth = maxDepth;
+            }
+            else
+            {
+                // Равномерное распределение: каждый штифт съедает 1/pinsRemaining от остатка
+                float baseStep = remainingDistance / pinsRemaining;
+                float step = UnityEngine.Random.Range(baseStep * 0.75f, baseStep * 1.25f);
+                _targetDepth = _currentDepth + step;
+
+                if (_targetDepth > maxDepth) _targetDepth = maxDepth;
+            }
+
+            // 🛠 Защита: цель ОБЯЗАТЕЛЬНО должна быть впереди
+            if (_targetDepth <= _currentDepth + 5f)
+            {
+                _targetDepth = Mathf.Min(_currentDepth + 5f, maxDepth);
+            }
+
+            // Логируем для отладки (можно удалить позже)
+            Debug.Log($"[Lockpick] Штифт {_currentPin + 1}/{_totalPins}: глубина {_currentDepth:F1} → {_targetDepth:F1}");
+
+            // Расчёт допуска паза (без изменений)
+            float baseTol = minAngleTolerance * startGapMultiplier;
+            float skillBonus = _skillValue * skillBonusPerPoint;
+            float pinPenalty = _currentPin * gapDecreasePerLevel;
+
+            _angleTolerance = Mathf.Max(minToleranceCap, baseTol + skillBonus - pinPenalty);
+
+            float safeMaxAngle = safeZoneAngle - _angleTolerance;
+            float finalMaxTargetAngle = Mathf.Min(maxTargetAngle, safeMaxAngle);
+            if (finalMaxTargetAngle <= 5f) finalMaxTargetAngle = 5f;
+
+            _targetAngle = UnityEngine.Random.Range(-finalMaxTargetAngle, finalMaxTargetAngle);
 
             CurrentState = LockState.Pushing;
             OnStateChanged?.Invoke();
@@ -187,7 +248,6 @@ namespace Game.RPG
         {
             if (Mathf.Abs(delta.x) > breakSidewaysSpeed) { BreakPick("Слишком резко крутанули!"); return; }
 
-            // Логика давления на основе абсолютной позиции мыши
             if (currentMouseY < _pushStartMouseY)
             {
                 _pushStartMouseY = currentMouseY;
