@@ -181,6 +181,15 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                     ""processors"": """",
                     ""interactions"": """",
                     ""initialStateCheck"": false
+                },
+                {
+                    ""name"": ""Pickpocket"",
+                    ""type"": ""Button"",
+                    ""id"": ""3558b447-5c60-4356-bb03-1baa56a9a1e6"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false
                 }
             ],
             ""bindings"": [
@@ -425,6 +434,17 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                     ""action"": ""ToggleJournal"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""9ecbb203-630c-451d-a0e6-a23a7e3ffbb7"",
+                    ""path"": ""<Keyboard>/f"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Pickpocket"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
                 }
             ]
         },
@@ -611,6 +631,7 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         m_Player_ToggleInventory = m_Player.FindAction("ToggleInventory", throwIfNotFound: true);
         m_Player_Cancel = m_Player.FindAction("Cancel", throwIfNotFound: true);
         m_Player_ToggleJournal = m_Player.FindAction("ToggleJournal", throwIfNotFound: true);
+        m_Player_Pickpocket = m_Player.FindAction("Pickpocket", throwIfNotFound: true);
         // Hotbar
         m_Hotbar = asset.FindActionMap("Hotbar", throwIfNotFound: true);
         m_Hotbar_Slot1 = m_Hotbar.FindAction("Slot1", throwIfNotFound: true);
@@ -712,6 +733,7 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
     private readonly InputAction m_Player_ToggleInventory;
     private readonly InputAction m_Player_Cancel;
     private readonly InputAction m_Player_ToggleJournal;
+    private readonly InputAction m_Player_Pickpocket;
     /// <summary>
     /// Provides access to input actions defined in input action map "Player".
     /// </summary>
@@ -763,6 +785,10 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         /// Provides access to the underlying input action "Player/ToggleJournal".
         /// </summary>
         public InputAction @ToggleJournal => m_Wrapper.m_Player_ToggleJournal;
+        /// <summary>
+        /// Provides access to the underlying input action "Player/Pickpocket".
+        /// </summary>
+        public InputAction @Pickpocket => m_Wrapper.m_Player_Pickpocket;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -819,6 +845,9 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
             @ToggleJournal.started += instance.OnToggleJournal;
             @ToggleJournal.performed += instance.OnToggleJournal;
             @ToggleJournal.canceled += instance.OnToggleJournal;
+            @Pickpocket.started += instance.OnPickpocket;
+            @Pickpocket.performed += instance.OnPickpocket;
+            @Pickpocket.canceled += instance.OnPickpocket;
         }
 
         /// <summary>
@@ -860,6 +889,9 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
             @ToggleJournal.started -= instance.OnToggleJournal;
             @ToggleJournal.performed -= instance.OnToggleJournal;
             @ToggleJournal.canceled -= instance.OnToggleJournal;
+            @Pickpocket.started -= instance.OnPickpocket;
+            @Pickpocket.performed -= instance.OnPickpocket;
+            @Pickpocket.canceled -= instance.OnPickpocket;
         }
 
         /// <summary>
@@ -1143,6 +1175,13 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnToggleJournal(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "Pickpocket" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnPickpocket(InputAction.CallbackContext context);
     }
     /// <summary>
     /// Interface to implement callback methods for all input action callbacks associated with input actions defined by "Hotbar" which allows adding and removing callbacks.

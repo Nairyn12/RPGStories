@@ -31,6 +31,11 @@ namespace Game.RPG
         public bool CanBeInHotbar = true; // <-- ÍÎÂÎÅ ÏÎËÅ
 
         [Header("Equipment")] // <-- ÄÎÁÀÂÈÒÜ
-        public EquipmentType EquipSlot = EquipmentType.None;        
+        public EquipmentType EquipSlot = EquipmentType.None;
+
+        [Header("Pickpocket Settings")]
+        [Tooltip("Ñëîæíîñòü êðàæè: 1-5 (5 = íàäåòûé ïðåäìåò)")]
+        [Range(1, 5)]
+        public int PickpocketDifficulty = 1;
     }
 }

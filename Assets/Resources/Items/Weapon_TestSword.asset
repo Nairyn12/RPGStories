@@ -29,6 +29,7 @@ MonoBehaviour:
   MaxStack: 1
   CanBeInHotbar: 1
   EquipSlot: 1
+  PickpocketDifficulty: 5
   BaseDamage: 15
   AttackCooldown: 0.8
   AttackRange: 1.5

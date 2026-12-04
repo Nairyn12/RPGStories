@@ -28,3 +28,4 @@ MonoBehaviour:
   MaxStack: 100000
   CanBeInHotbar: 0
   EquipSlot: 0
+  PickpocketDifficulty: 2
