@@ -68,9 +68,9 @@ namespace Game.RPG
             }
 
             // Если открыт сундук - закрываем его
-            if (ChestUI.Instance != null && ChestUI.Instance.IsOpen)
+            if (ContainerUI.Instance != null && ContainerUI.Instance.IsOpen)
             {
-                ChestUI.Instance.Close();
+                ContainerUI.Instance.Close();
                 return;
             }
 
@@ -113,7 +113,7 @@ namespace Game.RPG
 
             if (inventoryPanel != null) inventoryPanel.SetActive(false);
 
-            if (ChestUI.Instance == null || !ChestUI.Instance.IsOpen)
+            if (ContainerUI.Instance == null || !ContainerUI.Instance.IsOpen)
             {
                 Time.timeScale = 1f;
                 Cursor.lockState = CursorLockMode.Locked;

@@ -1,131 +1,54 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace Game.RPG
 {
-    [RequireComponent(typeof(Collider))]
-    public class Chest : MonoBehaviour, IInteractable, ISaveable
+    public class Chest : ContainerBase, IInteractable
     {
-        [Header("Loot Settings")]
-        [SerializeField] private List<PlayerInventory.InventorySlot> startLoot = new();
+        [Header("Chest Default Loot")]
+        [SerializeField] private List<ItemDataSO> _startLoot = new();
+        [SerializeField] private List<int> _startAmounts = new();
 
-        private List<PlayerInventory.InventorySlot> _slots = new();
-
-        public IReadOnlyList<PlayerInventory.InventorySlot> Slots => _slots;
-        public event Action OnChestChanged;
+        private bool _initialized = false;
 
         private void Awake()
         {
-            foreach (var slot in startLoot)
+            if (_initialized) return;
+            _initialized = true;
+
+            if (_slots.Count == 0 && _startLoot.Count > 0)
             {
-                if (slot.Item != null)
+                for (int i = 0; i < _startLoot.Count; i++)
                 {
-                    _slots.Add(new PlayerInventory.InventorySlot
-                    {
-                        Item = slot.Item,
-                        Amount = slot.Amount
-                    });
+                    if (_startLoot[i] == null) continue;
+                    int amount = i < _startAmounts.Count ? _startAmounts[i] : 1;
+
+                    var slot = new ContainerSlot(_startLoot[i], amount);
+                    slot.CanSteal = true;
+                    slot.CanTrade = false;
+                    slot.CanLoot = true;
+                    _slots.Add(slot);
                 }
             }
         }
 
-        public string GetInteractionText() => "Открыть сундук";
+        protected override void ApplyDefaultFlags(ContainerSlot slot)
+        {
+            slot.CanSteal = true;
+            slot.CanTrade = false;
+            slot.CanLoot = true;
+        }
+
+        // 🛠 ВОЗВРАЩАЕМ IInteractable
+        public string GetInteractionText()
+        {
+            return "Открыть сундук";
+        }
 
         public void Interact(GameObject interactor)
         {
-            // 🛠 Проверка: если на объекте есть LockedObject и он заперт - не открываем
-            var lockedObj = GetComponent<LockedObject>();
-            if (lockedObj != null && lockedObj.IsLocked())
-            {
-                Debug.Log("[Chest] Сундук заперт! Сначала взломайте замок.");
-                return;
-            }
-
-            var chestUI = FindFirstObjectByType<ChestUI>();
-            if (chestUI != null)
-            {
-                chestUI.Open(this);
-            }
-        }
-
-        public void AddItem(ItemDataSO item, int amount)
-        {
-            if (item == null || amount <= 0) return;
-
-            if (item.MaxStack > 1)
-            {
-                foreach (var slot in _slots)
-                {
-                    if (slot.Item == item && slot.Amount < item.MaxStack)
-                    {
-                        slot.Amount += amount;
-                        OnChestChanged?.Invoke();
-                        return;
-                    }
-                }
-            }
-
-            _slots.Add(new PlayerInventory.InventorySlot { Item = item, Amount = amount });
-            OnChestChanged?.Invoke();
-        }
-
-        public bool RemoveItem(PlayerInventory.InventorySlot slot, int amount = 1)
-        {
-            if (slot == null || !_slots.Contains(slot)) return false;
-
-            slot.Amount -= amount;
-            if (slot.Amount <= 0) _slots.Remove(slot);
-
-            OnChestChanged?.Invoke();
-            return true;
-        }
-
-        // ==== СОХРАНЕНИЕ ====
-        public string SaveKey => $"Chest_{gameObject.name}_{transform.position.x}_{transform.position.z}";
-
-        [Serializable]
-        private class SaveData
-        {
-            public List<string> ItemIds = new();
-            public List<int> Amounts = new();
-        }
-
-        public string CaptureState()
-        {
-            var data = new SaveData();
-            foreach (var slot in _slots)
-            {
-                if (slot.Item != null)
-                {
-                    data.ItemIds.Add(slot.Item.ItemId);
-                    data.Amounts.Add(slot.Amount);
-                }
-            }
-            return JsonUtility.ToJson(data);
-        }
-
-        public void RestoreState(string json)
-        {
-            var data = JsonUtility.FromJson<SaveData>(json);
-            if (data == null) return;
-
-            _slots.Clear();
-            var allItems = Resources.LoadAll<ItemDataSO>("Items");
-            for (int i = 0; i < data.ItemIds.Count; i++)
-            {
-                var item = allItems.FirstOrDefault(it => it.ItemId == data.ItemIds[i]);
-                if (item != null)
-                {
-                    _slots.Add(new PlayerInventory.InventorySlot
-                    {
-                        Item = item,
-                        Amount = data.Amounts[i]
-                    });
-                }
-            }
-            OnChestChanged?.Invoke();
+            if (ContainerUI.Instance != null)
+                ContainerUI.Instance.Open(this, GetLootableSlots());
         }
     }
 }

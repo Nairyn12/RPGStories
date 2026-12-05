@@ -15,8 +15,6 @@ namespace Game.RPG
         [Header("Main Panels")]
         [SerializeField] private GameObject tradePanel;
         [SerializeField] private GameObject characterPanel;
-        [SerializeField] private GameObject playerHUD;      // 🛠 НОВОЕ
-        [SerializeField] private GameObject hotbarPanel;    // 🛠 НОВОЕ
 
         [Header("Player UI")]
         [SerializeField] private Transform playerInvGrid;
@@ -37,13 +35,14 @@ namespace Game.RPG
         [SerializeField] private Button closeButton;
         [SerializeField] private GameObject tradeSlotPrefab;
 
-        private MerchantInventory _merchant;
+        private MerchantInfo _merchant;
         private PlayerInventory _playerInventory;
         private PlayerStats _stats;
         private ReputationManager _rep;
 
+        // 🛠 Теперь списки используют РАЗНЫЕ типы слотов
         private List<PlayerInventory.InventorySlot> _playerOffer = new();
-        private List<PlayerInventory.InventorySlot> _merchantOffer = new();
+        private List<ContainerSlot> _merchantOffer = new();
 
         private int _playerGoldAmount;
         private int _merchantGoldAmount;
@@ -77,7 +76,7 @@ namespace Game.RPG
             if (IsOpen) CloseTrade();
         }
 
-        public void OpenTrade(MerchantInventory merchant)
+        public void OpenTrade(MerchantInfo merchant)
         {
             _merchant = merchant;
             _playerInventory = FindFirstObjectByType<PlayerInventory>();
@@ -89,9 +88,6 @@ namespace Game.RPG
             IsOpen = true;
             tradePanel.SetActive(true);
             if (characterPanel != null) characterPanel.SetActive(false);
-            if (playerHUD != null) playerHUD.SetActive(false);       // 🛠 Скрываем HUD
-            if (hotbarPanel != null) hotbarPanel.SetActive(false);   // 🛠 Скрываем Хотбар
-
 
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -119,7 +115,7 @@ namespace Game.RPG
         private void SetupSliders()
         {
             _playerTotalGold = _playerInventory.Slots.Where(s => s.Item != null && s.Item.ItemId == "gold").Sum(s => s.Amount);
-            _merchantTotalGold = _merchant.Gold;
+            _merchantTotalGold = _merchant.CurrentGold;
 
             playerGoldSlider.minValue = 0;
             playerGoldSlider.maxValue = Mathf.Max(1, _playerTotalGold);
@@ -141,8 +137,6 @@ namespace Game.RPG
 
             tradePanel.SetActive(false);
             if (characterPanel != null) characterPanel.SetActive(true);
-            if (playerHUD != null) playerHUD.SetActive(true);        // 🛠 Возвращаем HUD
-            if (hotbarPanel != null) hotbarPanel.SetActive(true);    // 🛠 Возвращаем Хотбар
 
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
@@ -162,41 +156,42 @@ namespace Game.RPG
                 if (slot.EquippedSlot != EquipmentType.None || slot.Item.ItemId == "gold" || _playerOffer.Contains(slot)) continue;
 
                 int price = TradeManager.CalculateSellPrice(slot.Item, _stats, _rep, _merchant.Faction);
-                CreateSlot(playerInvGrid, slot, price, () => { _playerOffer.Add(slot); RefreshUI(); });
+                CreateSlot(playerInvGrid, slot.Item, slot.Amount, price, () => { _playerOffer.Add(slot); RefreshUI(); });
             }
 
-            // 2. Инвентарь торговца
-            foreach (var slot in _merchant.Items)
+            // 2. Инвентарь торговца (только CanTrade)
+            var merchantItems = _merchant.Container.GetTradeableSlots();
+            foreach (var slot in merchantItems)
             {
-                if (slot.Amount <= 0) continue; // 🛠 Защита от пустых слотов
+                if (slot.IsEmpty) continue;
                 if (slot.Item.IsUnique && _stats.GetStat(StatType.Persuasion) < _merchant.RequiredPersuasionForUnique || _merchantOffer.Contains(slot))
                     continue;
 
                 int price = TradeManager.CalculateBuyPrice(slot.Item, _stats, _rep, _merchant.Faction);
-                CreateSlot(merchantInvGrid, slot, price, () => { _merchantOffer.Add(slot); RefreshUI(); });
+                CreateSlot(merchantInvGrid, slot.Item, slot.Amount, price, () => { _merchantOffer.Add(slot); RefreshUI(); });
             }
 
             // 3. Зона сделки: предметы игрока
             foreach (var slot in _playerOffer)
             {
                 int price = TradeManager.CalculateSellPrice(slot.Item, _stats, _rep, _merchant.Faction);
-                CreateSlot(playerOfferGrid, slot, price, () => { _playerOffer.Remove(slot); RefreshUI(); }, "X");
+                CreateSlot(playerOfferGrid, slot.Item, slot.Amount, price, () => { _playerOffer.Remove(slot); RefreshUI(); }, "X");
             }
 
             // 4. Зона сделки: предметы торговца
             foreach (var slot in _merchantOffer)
             {
                 int price = TradeManager.CalculateBuyPrice(slot.Item, _stats, _rep, _merchant.Faction);
-                CreateSlot(merchantOfferGrid, slot, price, () => { _merchantOffer.Remove(slot); RefreshUI(); }, "X");
+                CreateSlot(merchantOfferGrid, slot.Item, slot.Amount, price, () => { _merchantOffer.Remove(slot); RefreshUI(); }, "X");
             }
 
             UpdateDealStatus();
         }
 
-        private void CreateSlot(Transform parent, PlayerInventory.InventorySlot slot, int price, System.Action onClick, string overrideText = "")
+        private void CreateSlot(Transform parent, ItemDataSO item, int amount, int price, System.Action onClick, string overrideText = "")
         {
             var obj = Instantiate(tradeSlotPrefab, parent);
-            obj.GetComponent<TradeSlotUI>().Setup(slot, price, onClick, overrideText);
+            obj.GetComponent<TradeSlotUI>().Setup(item, amount, price, onClick, overrideText);
             _spawnedSlots.Add(obj);
         }
 
@@ -275,27 +270,25 @@ namespace Game.RPG
             if (_playerGoldAmount > _playerTotalGold || _merchantGoldAmount > _merchantTotalGold) return;
 
             var pOffer = new List<PlayerInventory.InventorySlot>(_playerOffer);
-            var mOffer = new List<PlayerInventory.InventorySlot>(_merchantOffer);
+            var mOffer = new List<ContainerSlot>(_merchantOffer);
 
             _playerOffer.Clear();
             _merchantOffer.Clear();
 
-            // 🛠 ФИКС: Сохраняем количество в переменную ДО удаления, иначе оно станет 0!
             foreach (var slot in pOffer)
             {
                 int amount = slot.Amount;
                 _playerInventory.RemoveItem(slot, amount);
-                _merchant.AddItem(slot.Item, amount);
+                _merchant.Container.AddItem(slot.Item, amount);
             }
 
             foreach (var slot in mOffer)
             {
                 int amount = slot.Amount;
-                _merchant.RemoveItem(slot, amount);
+                _merchant.Container.RemoveItem(slot, amount);
                 _playerInventory.AddItem(slot.Item, amount);
             }
 
-            // Переводим золото
             if (_playerGoldAmount > 0)
             {
                 int amountToRemove = _playerGoldAmount;

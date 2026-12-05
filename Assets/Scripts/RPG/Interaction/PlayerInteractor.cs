@@ -33,9 +33,11 @@ namespace Game.RPG
         {
             if (cameraTransform == null) return;
 
+            // 🛠 Заменено ContainerUI → ContainerUI
             if ((TradeUI.Instance != null && TradeUI.Instance.IsOpen) ||
                 (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen) ||
-                (ChestUI.Instance != null && ChestUI.Instance.IsOpen) ||
+                (ContainerUI.Instance != null && ContainerUI.Instance.IsOpen) ||
+                (PickpocketManager.Instance != null && PickpocketManager.Instance.IsActive) ||
                 (LockpickingManager.Instance != null && LockpickingManager.Instance.IsActive) ||
                 DialogueRunner.IsDialogueActive)
             {
@@ -48,16 +50,12 @@ namespace Game.RPG
 
             if (hitSomething)
             {
-                // 🛠 Используем GetComponentInParent, чтобы находить скрипты на корневых объектах
-                var lockedObj = hit.collider.GetComponentInParent<LockedObject>();
-                if (lockedObj != null)
+                if (hit.collider.TryGetComponent(out LockedObject lockedObj))
                 {
                     HandleInteractable(lockedObj);
                     return;
                 }
-
-                var interactable = hit.collider.GetComponentInParent<IInteractable>();
-                if (interactable != null)
+                else if (hit.collider.TryGetComponent(out IInteractable interactable))
                 {
                     HandleInteractable(interactable);
                     return;
@@ -86,20 +84,16 @@ namespace Game.RPG
         {
             if ((TradeUI.Instance != null && TradeUI.Instance.IsOpen) ||
                 (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen) ||
-                (ChestUI.Instance != null && ChestUI.Instance.IsOpen) ||
+                (ContainerUI.Instance != null && ContainerUI.Instance.IsOpen) ||
+                (PickpocketManager.Instance != null && PickpocketManager.Instance.IsActive) ||
                 (LockpickingManager.Instance != null && LockpickingManager.Instance.IsActive) ||
                 DialogueRunner.IsDialogueActive)
                 return;
 
             if (_currentInteractable != null)
             {
-                Debug.Log($"[Interactor] Нажата E, вызов Interact() для {(_currentInteractable as MonoBehaviour).gameObject.name}");
                 _currentInteractable.Interact(gameObject);
                 ClearCurrentInteractable();
-            }
-            else
-            {
-                Debug.Log("[Interactor] Нажата E, но цель не найдена (луч не видит объект).");
             }
         }
 

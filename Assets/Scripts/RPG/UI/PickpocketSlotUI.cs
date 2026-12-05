@@ -11,13 +11,8 @@ namespace Game.RPG
         [SerializeField] private Image iconImage;
         [SerializeField] private TextMeshProUGUI amountText;
         [SerializeField] private Image equippedBadge;
-
-        [Header("State Overlays")]
-        [Tooltip("Полупрозрачный слой тумана, скрывающий содержимое слота")]
         [SerializeField] private Image fogOverlay;
-        [Tooltip("Значок 'пусто' (например, крестик)")]
         [SerializeField] private Image emptyMark;
-        [Tooltip("Значок 'украдено' (например, галочка или серый слой)")]
         [SerializeField] private Image stolenMark;
 
         private PickpocketSlotState _state;
@@ -34,7 +29,6 @@ namespace Game.RPG
         {
             if (_state == null) return;
 
-            // Скрываем всё по умолчанию
             if (iconImage != null) iconImage.gameObject.SetActive(false);
             if (amountText != null) amountText.text = "";
             if (equippedBadge != null) equippedBadge.gameObject.SetActive(false);
@@ -42,28 +36,24 @@ namespace Game.RPG
             if (stolenMark != null) stolenMark.gameObject.SetActive(false);
             if (fogOverlay != null) fogOverlay.gameObject.SetActive(false);
 
-            // Украдено
             if (_state.IsStolen)
             {
                 if (stolenMark != null) stolenMark.gameObject.SetActive(true);
                 return;
             }
 
-            // В тумане
             if (!_state.IsRevealed)
             {
                 if (fogOverlay != null) fogOverlay.gameObject.SetActive(true);
                 return;
             }
 
-            // Раскрыт, но пустой
             if (_state.IsEmpty)
             {
                 if (emptyMark != null) emptyMark.gameObject.SetActive(true);
                 return;
             }
 
-            // Раскрыт с предметом
             if (iconImage != null)
             {
                 iconImage.gameObject.SetActive(true);
@@ -84,13 +74,11 @@ namespace Game.RPG
 
             if (!_state.IsRevealed)
             {
-                // Первый клик — снять туман
                 _manager.TryRevealSlot(_state);
                 UpdateVisuals();
             }
             else if (!_state.IsEmpty)
             {
-                // Второй клик — украсть
                 bool success = _manager.TryStealSlot(_state);
                 if (success) UpdateVisuals();
             }

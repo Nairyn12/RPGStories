@@ -13,7 +13,7 @@ namespace Game.RPG
         public event Action<string> OnPickpocketPromptChanged;
 
         private PlayerControls _controls;
-        private PickpocketTarget _currentTarget;
+        private PickpocketInfo _currentTarget;
 
         private void Awake() => _controls = new PlayerControls();
 
@@ -30,10 +30,9 @@ namespace Game.RPG
 
         private void Update()
         {
-            // Блокируем во время других UI
             if ((InventoryUI.Instance != null && InventoryUI.Instance.IsOpen) ||
                 (TradeUI.Instance != null && TradeUI.Instance.IsOpen) ||
-                (ChestUI.Instance != null && ChestUI.Instance.IsOpen) ||
+                (ContainerUI.Instance != null && ContainerUI.Instance.IsOpen) ||
                 (PickpocketManager.Instance != null && PickpocketManager.Instance.IsActive) ||
                 (LockpickingManager.Instance != null && LockpickingManager.Instance.IsActive) ||
                 DialogueRunner.IsDialogueActive)
@@ -42,22 +41,23 @@ namespace Game.RPG
                 return;
             }
 
-            // Ищем ближайший PickpocketTarget
             var targets = Physics.OverlapSphere(transform.position, searchRadius, npcLayer);
-            PickpocketTarget nearest = null;
+            PickpocketInfo nearest = null;
             float bestDist = float.MaxValue;
             foreach (var col in targets)
             {
-                var target = col.GetComponentInParent<PickpocketTarget>();
-                if (target == null) continue;
-                float dist = Vector3.Distance(transform.position, target.transform.position);
-                if (dist < bestDist) { bestDist = dist; nearest = target; }
+                var info = col.GetComponentInParent<PickpocketInfo>();
+                if (info == null) continue;
+                // Нельзя обокрасть мёртвого через воровство (только лут)
+                if (info.Container != null && info.Container.IsOwnerDead) continue;
+                float dist = Vector3.Distance(transform.position, info.transform.position);
+                if (dist < bestDist) { bestDist = dist; nearest = info; }
             }
 
             UpdatePrompt(nearest);
         }
 
-        private void UpdatePrompt(PickpocketTarget target)
+        private void UpdatePrompt(PickpocketInfo target)
         {
             if (_currentTarget == target) return;
             _currentTarget = target;
@@ -72,13 +72,20 @@ namespace Game.RPG
         {
             if (_currentTarget == null) return;
 
+            if (PickpocketManager.Instance == null)
+            {
+                Debug.LogError("[Pickpocket] PickpocketManager не найден!");
+                return;
+            }
+
             var stats = FindFirstObjectByType<PlayerStats>();
             var inventory = FindFirstObjectByType<PlayerInventory>();
+            if (stats == null || inventory == null) return;
 
             PickpocketManager.Instance.StartPickpocket(_currentTarget, stats, inventory, (success) =>
             {
-                if (success) Debug.Log("[Pickpocket] Сессия завершена успешно.");
-                else Debug.Log("[Pickpocket] Провал!");
+                if (success) Debug.Log("[Pickpocket] Успех.");
+                else Debug.Log("[Pickpocket] Провал.");
             });
         }
     }

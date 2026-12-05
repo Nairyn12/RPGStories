@@ -115,7 +115,7 @@ namespace Game.RPG
             ClearSlots();
         }
 
-        private void RefreshSlots(PickpocketTarget target)
+        private void RefreshSlots(PickpocketInfo target)
         {
             ClearSlots();
             if (target == null) return;

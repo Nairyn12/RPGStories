@@ -12,17 +12,19 @@ namespace Game.RPG
         [SerializeField] private TextMeshProUGUI amountText;
         [SerializeField] private TextMeshProUGUI priceText;
 
-        private PlayerInventory.InventorySlot _slot;
+        private ItemDataSO _item;
+        private int _amount;
         private Action _onClick;
         private string _priceOverride;
 
-        public void Setup(PlayerInventory.InventorySlot slot, int price, Action onClick, string priceOverride = "")
+        public void Setup(ItemDataSO item, int amount, int price, Action onClick, string priceOverride = "")
         {
-            _slot = slot;
+            _item = item;
+            _amount = amount;
             _onClick = onClick;
             _priceOverride = priceOverride;
 
-            if (_slot == null || _slot.Item == null)
+            if (_item == null || _amount <= 0)
             {
                 if (iconImage != null) iconImage.gameObject.SetActive(false);
                 if (amountText != null) amountText.text = "";
@@ -33,13 +35,13 @@ namespace Game.RPG
             if (iconImage != null)
             {
                 iconImage.gameObject.SetActive(true);
-                iconImage.sprite = _slot.Item.Icon;
+                iconImage.sprite = _item.Icon;
                 iconImage.raycastTarget = false;
-                iconImage.preserveAspect = true; // 🛠 Чтобы иконка не растягивалась
+                iconImage.preserveAspect = true;
             }
 
             if (amountText != null)
-                amountText.text = _slot.Amount > 1 ? _slot.Amount.ToString() : "";
+                amountText.text = _amount > 1 ? _amount.ToString() : "";
 
             if (priceText != null)
             {
@@ -52,15 +54,14 @@ namespace Game.RPG
 
         public void OnPointerClick(PointerEventData eventData)
         {
-            // 🛠 ФИКС: Скрываем тултип при клике, чтобы он не залипал
             if (TooltipManager.Instance != null) TooltipManager.Instance.HideTooltip();
             _onClick?.Invoke();
         }
 
         public void OnPointerEnter(PointerEventData eventData)
         {
-            if (_slot != null && _slot.Item != null && TooltipManager.Instance != null)
-                TooltipManager.Instance.ShowTooltip(_slot.Item, transform.position);
+            if (_item != null && TooltipManager.Instance != null)
+                TooltipManager.Instance.ShowTooltip(_item, transform.position);
         }
 
         public void OnPointerExit(PointerEventData eventData)

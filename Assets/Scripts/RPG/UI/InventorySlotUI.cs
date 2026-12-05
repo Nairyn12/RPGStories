@@ -106,13 +106,14 @@ namespace Game.RPG
             // 2. Бросили в хотбар
             if (eventData.pointerEnter != null && eventData.pointerEnter.TryGetComponent(out QuickSlotUI quickSlot)) return;
 
-            // 🛠 3. Бросили в сундук (проверяем по координатам, работает даже на пустую панель)
-            if (ChestUI.Instance != null && ChestUI.Instance.IsOpen && ChestUI.Instance.IsPointerOverChest(eventData.position, eventData.pressEventCamera))
+            // 🛠 Бросок в контейнер (сундук, труп, торговец)
+            if (ContainerUI.Instance != null && ContainerUI.Instance.IsOpen &&
+                ContainerUI.Instance.IsPointerOverContainer(eventData.position, eventData.pressEventCamera))
             {
-                var chest = ChestUI.Instance.CurrentChest;
-                if (chest != null)
+                var container = ContainerUI.Instance.CurrentContainer;
+                if (container != null)
                 {
-                    chest.AddItem(Slot.Item, Slot.Amount);
+                    container.AddItem(Slot.Item, Slot.Amount);
                     _inventory.RemoveItem(Slot, Slot.Amount);
                     return;
                 }

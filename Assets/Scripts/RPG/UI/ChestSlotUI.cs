@@ -10,22 +10,35 @@ namespace Game.RPG
         [SerializeField] private Image iconImage;
         [SerializeField] private TextMeshProUGUI amountText;
 
-        public PlayerInventory.InventorySlot Slot { get; private set; }
-        private Chest _chest;
+        public ContainerSlot Slot { get; private set; }
+        private ContainerBase _container;
         private GameObject _dragIcon;
 
-        public void Setup(PlayerInventory.InventorySlot slot, Chest chest)
+        public void Setup(ContainerSlot slot, ContainerBase container)
         {
             Slot = slot;
-            _chest = chest;
+            _container = container;
 
-            if (Slot == null || Slot.Item == null) return;
+            if (Slot == null || Slot.Item == null)
+            {
+                if (iconImage != null) iconImage.gameObject.SetActive(false);
+                if (amountText != null) amountText.text = "";
+                return;
+            }
 
-            iconImage.gameObject.SetActive(true);
-            iconImage.sprite = Slot.Item.Icon;
-            iconImage.raycastTarget = false;
-            amountText.text = Slot.Amount > 1 ? Slot.Amount.ToString() : "";
-            amountText.raycastTarget = false;
+            if (iconImage != null)
+            {
+                iconImage.gameObject.SetActive(true);
+                iconImage.sprite = Slot.Item.Icon;
+                iconImage.raycastTarget = false;
+                iconImage.preserveAspect = true;
+            }
+
+            if (amountText != null)
+            {
+                amountText.text = Slot.Amount > 1 ? Slot.Amount.ToString() : "";
+                amountText.raycastTarget = false;
+            }
         }
 
         public void OnPointerClick(PointerEventData eventData)
@@ -37,7 +50,7 @@ namespace Game.RPG
             if (inventory != null)
             {
                 inventory.AddItem(Slot.Item, Slot.Amount);
-                _chest.RemoveItem(Slot, Slot.Amount);
+                _container.RemoveItem(Slot, Slot.Amount);
             }
         }
 
@@ -57,7 +70,7 @@ namespace Game.RPG
             if (TooltipManager.Instance != null) TooltipManager.Instance.HideTooltip();
             if (Slot == null || Slot.Item == null) return;
 
-            iconImage.color = new Color(1, 1, 1, 0.5f);
+            if (iconImage != null) iconImage.color = new Color(1, 1, 1, 0.5f);
 
             _dragIcon = new GameObject("DragIcon_Chest");
             _dragIcon.transform.SetParent(GetComponentInParent<Canvas>().transform, false);
@@ -83,15 +96,20 @@ namespace Game.RPG
 
             if (Slot == null || Slot.Item == null) return;
 
-            // 🛠 ФИКС: Проверяем координаты курсора, а не объект под ним. 
-            // Теперь работает даже если инвентарь пуст!
-            if (InventoryUI.Instance != null && InventoryUI.Instance.IsPointerOverInventory(eventData.position, eventData.pressEventCamera))
+            // Перетащили в инвентарь — забрали предмет
+            if (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen)
             {
-                var inventory = FindFirstObjectByType<PlayerInventory>();
-                if (inventory != null)
+                // Простая проверка: если мышь над инвентарём
+                if (eventData.pointerEnter != null &&
+                    (eventData.pointerEnter.GetComponent<InventorySlotUI>() != null ||
+                     eventData.pointerEnter.GetComponentInParent<InventoryUI>() != null))
                 {
-                    inventory.AddItem(Slot.Item, Slot.Amount);
-                    _chest.RemoveItem(Slot, Slot.Amount);
+                    var inventory = FindFirstObjectByType<PlayerInventory>();
+                    if (inventory != null)
+                    {
+                        inventory.AddItem(Slot.Item, Slot.Amount);
+                        _container.RemoveItem(Slot, Slot.Amount);
+                    }
                 }
             }
         }
