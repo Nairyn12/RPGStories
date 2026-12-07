@@ -102,7 +102,6 @@ namespace Game.RPG
             _container = target.Container;
             _stats = stats;
             _inventory = inventory;
-            _playerController = FindFirstObjectByType<PlayerController>();
             _onComplete = onComplete;
             _isEnding = false;
 
@@ -125,17 +124,12 @@ namespace Game.RPG
                 : PickpocketState.Watching;
             if (CurrentState == PickpocketState.Suspicious) TimerRemaining = TimerDuration;
 
-            if (_playerController != null) _playerController.enabled = false;
-            Time.timeScale = 0f;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-
-            if (PickpocketUI.Instance != null) PickpocketUI.Instance.Show();
+            // 🛠 Вместо ручного управления — открываем через ModalManager
+            if (ModalManager.Instance != null && PickpocketUI.Instance != null)
+                ModalManager.Instance.OpenModal(PickpocketUI.Instance);
 
             OnSessionStarted?.Invoke(target);
             OnStateChanged?.Invoke();
-
-            Debug.Log($"[Pickpocket] Старт. Слотов: {_sessionSlots.Count}. Внимание: {CurrentAttention:F1}%");
         }
 
         private void BuildSessionSlots()
@@ -280,10 +274,24 @@ namespace Game.RPG
 
         public void ExitByUser()
         {
-            EndSession(!IsCaught);
+            if (IsCaught) EndSession(false);
+            else EndSession(true);
         }
 
         public void EndSession(bool success)
+        {
+            if (!IsActive) return;
+
+            // 🛠 Вместо ручного управления — закрываем через ModalManager
+            if (ModalManager.Instance != null && PickpocketUI.Instance != null)
+                ModalManager.Instance.CloseModal(PickpocketUI.Instance);
+
+            _onComplete?.Invoke(success);
+
+        }
+
+        // 🛠 Вызывается из PickpocketUI.OnModalHide() — очищает состояние без закрытия окна
+        public void ForceCleanup()
         {
             if (!IsActive) return;
 
@@ -297,16 +305,8 @@ namespace Game.RPG
             _thresholdCrossings = 0;
             _revealCount = 0;
             _stealCount = 0;
-
-            if (_playerController != null) _playerController.enabled = true;
-            Time.timeScale = 1f;
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-
-            if (PickpocketUI.Instance != null) PickpocketUI.Instance.Hide();
-
-            _onComplete?.Invoke(success);
             _isEnding = false;
+
         }
     }
 }

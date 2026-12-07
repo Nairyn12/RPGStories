@@ -6972,7 +6972,7 @@ GameObject:
   - component: {fileID: 1123545643}
   - component: {fileID: 1123545642}
   m_Layer: 5
-  m_Name: CharacterPreviewPanel
+  m_Name: EquipPanel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -9666,6 +9666,7 @@ GameObject:
   - component: {fileID: 1576089508}
   - component: {fileID: 1576089509}
   - component: {fileID: 1576089510}
+  - component: {fileID: 1576089511}
   m_Layer: 0
   m_Name: Manager
   m_TagString: Untagged
@@ -9950,6 +9951,22 @@ MonoBehaviour:
   SleepingMultiplier: 0.5
   FloorIncrementPerCrossing: 10
   MaxAttentionFloor: 45
+--- !u!114 &1576089511
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1576089495}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d05413168ce61874cb9d628ffc41e540, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.RPG.ModalManager
+  playerHUD: {fileID: 524496725}
+  hotbarPanel: {fileID: 379910698}
+  interactionUI: {fileID: 454579816}
+  logStateChanges: 1
 --- !u!1 &1577842370
 GameObject:
   m_ObjectHideFlags: 0
@@ -12802,7 +12819,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.RPG.InteractionUI
   interactor: {fileID: 1576089505}
-  pickpocketer: {fileID: 0}
+  pickpocketer: {fileID: 1130103328}
   panel: {fileID: 454579816}
   promptText: {fileID: 1121119454}
 --- !u!114 &1840286148
@@ -12817,10 +12834,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bbc1ef1cf2042ea48bbb2d924fd998c3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.RPG.InventoryUI
-  inventory: {fileID: 1576089506}
+  characterPreviewPanel: {fileID: 1123545640}
   inventoryPanel: {fileID: 632935663}
   gridParent: {fileID: 108874309}
   slotPrefab: {fileID: 2151498886293219713, guid: f8caaa35c4d6ea044be520d7fe375b89, type: 3}
+  inventory: {fileID: 1576089506}
 --- !u!114 &1840286149
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12897,7 +12915,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.RPG.TradeUI
   tradePanel: {fileID: 768327773}
-  characterPanel: {fileID: 1123545640}
   playerInvGrid: {fileID: 1199646729}
   playerOfferGrid: {fileID: 1751605207}
   playerGoldSlider: {fileID: 171022181}
@@ -12966,8 +12983,6 @@ MonoBehaviour:
   containerPanel: {fileID: 1570880012}
   containerGridParent: {fileID: 1343713104}
   containerSlotPrefab: {fileID: 6171901305039575368, guid: 40fe453e4d18de64c9088f657d59062e, type: 3}
-  characterPanel: {fileID: 1123545640}
-  inventoryPanel: {fileID: 632935663}
 --- !u!4 &1844787553 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4957605393579145646, guid: 4f46098734d87e24490aef9267915ad2, type: 3}

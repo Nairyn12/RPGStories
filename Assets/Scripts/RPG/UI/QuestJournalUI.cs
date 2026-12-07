@@ -1,69 +1,93 @@
-﻿using UnityEngine;
+﻿using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.InputSystem;
-using TMPro;
-using System.Collections.Generic;
 
 namespace Game.RPG
 {
-    public class QuestJournalUI : MonoBehaviour
+    public class QuestJournalUI : MonoBehaviour, IModalWindow
     {
-        [Header("References")]
+        public static QuestJournalUI Instance { get; private set; }
+
+        [Header("UI")]
         [SerializeField] private GameObject journalPanel;
         [SerializeField] private Transform questListParent;
         [SerializeField] private GameObject questEntryPrefab;
+        [SerializeField] private TMPro.TextMeshProUGUI titleText;
+        [SerializeField] private TMPro.TextMeshProUGUI descText;
+        [SerializeField] private TMPro.TextMeshProUGUI objectivesText;
 
-        [Header("Details")]
-        [SerializeField] private TextMeshProUGUI titleText;
-        [SerializeField] private TextMeshProUGUI descText;
-        [SerializeField] private TextMeshProUGUI objectivesText;
+        // ==== IModalWindow ====
+        public ModalType Type => ModalType.QuestJournal;
+        public ModalCategory Category => ModalCategory.Info;
+        public bool IsOpen { get; private set; }
 
-        private PlayerControls _controls;
-        private bool _isOpen = false;
         private List<GameObject> _spawnedEntries = new();
+        private PlayerControls _controls;
 
-        private void Awake() => _controls = new PlayerControls();
-        private void OnEnable()
+        private void Awake()
         {
-            _controls.Player.Enable();
-            _controls.Player.ToggleJournal.performed += OnToggleJournal;
-            if (QuestManager.Instance != null) QuestManager.Instance.OnQuestsChanged += RefreshList;
-        }
-        private void OnDisable()
-        {
-            _controls.Player.Disable();
-            _controls.Player.ToggleJournal.performed -= OnToggleJournal;
-            if (QuestManager.Instance != null) QuestManager.Instance.OnQuestsChanged -= RefreshList;
+            if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+            Instance = this;
+            _controls = new PlayerControls();
         }
 
         private void Start()
         {
-            journalPanel.SetActive(false);
+            if (journalPanel != null) journalPanel.SetActive(false);
+            IsOpen = false;
+
+            if (QuestManager.Instance != null)
+                QuestManager.Instance.OnQuestsChanged += RefreshList;
+
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.Register(this);
+        }
+
+        private void OnEnable()
+        {
+            _controls.Player.Enable();
+            _controls.Player.ToggleJournal.performed += OnTogglePressed;
+        }
+
+        private void OnDisable()
+        {
+            _controls.Player.Disable();
+            _controls.Player.ToggleJournal.performed -= OnTogglePressed;
+        }
+
+        private void OnDestroy()
+        {
+            if (QuestManager.Instance != null)
+                QuestManager.Instance.OnQuestsChanged -= RefreshList;
+
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.Unregister(this);
+        }
+
+        private void OnTogglePressed(InputAction.CallbackContext ctx)
+        {
+            if (DialogueRunner.IsDialogueActive) return;
+            if (ModalManager.Instance == null) return;
+
+            ModalManager.Instance.ToggleInfoWindow(this);
+        }
+
+        // ==== IModalWindow ====
+        public void OnModalShow()
+        {
+            IsOpen = true;
+            if (journalPanel != null) journalPanel.SetActive(true);
+            RefreshList();
             ClearDetails();
         }
 
-        private void OnToggleJournal(InputAction.CallbackContext ctx)
+        public void OnModalHide()
         {
-            if (DialogueRunner.IsDialogueActive) return; // Не открываем во время диалога
-            if (LockpickingManager.Instance != null && LockpickingManager.Instance.IsActive) return; // 🛠 НОВАЯ СТРОКА
-
-            _isOpen = !_isOpen;
-            journalPanel.SetActive(_isOpen);
-
-            if (_isOpen)
-            {
-                RefreshList();
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-                Time.timeScale = 0f;
-            }
-            else
-            {
-                Cursor.lockState = CursorLockMode.Locked;
-                Cursor.visible = false;
-                Time.timeScale = 1f;
-            }
+            IsOpen = false;
+            if (journalPanel != null) journalPanel.SetActive(false);
         }
 
+        // ==== Логика UI (без изменений) ====
         public void RefreshList()
         {
             foreach (var entry in _spawnedEntries) Destroy(entry);
@@ -96,7 +120,7 @@ namespace Game.RPG
             {
                 var obj = activeQuest.Quest.Objectives[i];
                 int current = activeQuest.Progress[i];
-                string objName = obj.TargetId; // В идеале тут должно быть читаемое имя
+                string objName = obj.TargetId;
 
                 string color = (current >= obj.RequiredAmount) ? "green" : "white";
                 objectivesText.text += $"- <color={color}>{objName}: {current}/{obj.RequiredAmount}</color>\n";

@@ -4,19 +4,30 @@ using UnityEngine.InputSystem;
 
 namespace Game.RPG
 {
-    public class InventoryUI : MonoBehaviour
+    public class InventoryUI : MonoBehaviour, IModalWindow
     {
         public static InventoryUI Instance { get; private set; }
 
-        [Header("References")]
-        [SerializeField] private PlayerInventory inventory;
+        [Header("Equipment Sub-Panel (внутри InventoryPanel)")]
+        [SerializeField] private GameObject characterPreviewPanel;
+
+        private bool _showEquipmentOnOpen = true;
+
+        [Header("Panel")]
         [SerializeField] private GameObject inventoryPanel;
         [SerializeField] private Transform gridParent;
         [SerializeField] private GameObject slotPrefab;
 
-        private List<InventorySlotUI> _spawnedSlots = new();
-        public bool IsOpen { get; private set; } = false;
+        [Header("References")]
+        [SerializeField] private PlayerInventory inventory;
 
+        // ==== IModalWindow ====
+        public ModalType Type => ModalType.Inventory;
+        public ModalCategory Category => ModalCategory.Info;
+        public bool IsOpen { get; private set; }
+
+        // ==== Runtime ====
+        private List<InventorySlotUI> _spawnedSlots = new();
         private PlayerControls _controls;
 
         private void Awake()
@@ -26,20 +37,6 @@ namespace Game.RPG
             _controls = new PlayerControls();
         }
 
-        private void OnEnable()
-        {
-            _controls.Player.Enable();
-            _controls.Player.ToggleInventory.performed += OnToggleInventory;
-            _controls.Player.Cancel.performed += OnCancelPressed;
-        }
-
-        private void OnDisable()
-        {
-            _controls.Player.Disable();
-            _controls.Player.ToggleInventory.performed -= OnToggleInventory;
-            _controls.Player.Cancel.performed -= OnCancelPressed;
-        }
-
         private void Start()
         {
             if (inventory == null) inventory = FindFirstObjectByType<PlayerInventory>();
@@ -47,80 +44,81 @@ namespace Game.RPG
 
             if (inventoryPanel != null) inventoryPanel.SetActive(false);
             IsOpen = false;
+
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.Register(this);
+        }
+
+        private void OnEnable()
+        {
+            _controls.Player.Enable();
+            _controls.Player.ToggleInventory.performed += OnTogglePressed;
+        }
+
+        private void OnDisable()
+        {
+            _controls.Player.Disable();
+            _controls.Player.ToggleInventory.performed -= OnTogglePressed;
         }
 
         private void OnDestroy()
         {
             if (inventory != null) inventory.OnInventoryChanged -= MarkDirty;
+            if (ModalManager.Instance != null) ModalManager.Instance.Unregister(this);
         }
 
-        private void OnToggleInventory(InputAction.CallbackContext ctx)
+        // ==== IModalWindow ====
+        public void OnModalShow()
         {
-            if (DialogueRunner.IsDialogueActive) return;
-            if (LockpickingManager.Instance != null && LockpickingManager.Instance.IsActive) return; // 🛠 НОВАЯ СТРОКА
-
-
-            // 🛠 ФИКС: Если открыта торговля - закрываем её
-            if (TradeUI.Instance != null && TradeUI.Instance.IsOpen)
-            {
-                TradeUI.Instance.CloseTrade();
-                return;
-            }
-
-            // Если открыт сундук - закрываем его
-            if (ContainerUI.Instance != null && ContainerUI.Instance.IsOpen)
-            {
-                ContainerUI.Instance.Close();
-                return;
-            }
-
-            ToggleInventory();
-        }
-
-        private void OnCancelPressed(InputAction.CallbackContext ctx)
-        {
-            if (IsOpen) ToggleInventory();
-        }
-
-        public void ToggleInventory()
-        {
-            if (IsOpen) ForceClose();
-            else ForceOpen();
-        }
-
-        public void ForceOpen()
-        {
-            if (IsOpen) return;
             IsOpen = true;
             if (inventoryPanel != null) inventoryPanel.SetActive(true);
+            if (characterPreviewPanel != null) characterPreviewPanel.SetActive(_showEquipmentOnOpen);
             UpdateUI();
+            _showEquipmentOnOpen = true; // сброс для следующего открытия
+        }
 
-            Time.timeScale = 0f;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+        public void OnModalHide()
+        {
+            IsOpen = false;
+            if (inventoryPanel != null) inventoryPanel.SetActive(false);
+            if (TooltipManager.Instance != null) TooltipManager.Instance.HideTooltip();
+        }
+
+        // ==== Хоткей Tab ====
+        private void OnTogglePressed(InputAction.CallbackContext ctx)
+        {
+            if (DialogueRunner.IsDialogueActive) return;
+            if (ModalManager.Instance == null) return;
+
+            ModalManager.Instance.ToggleInfoWindow(this);
+        }
+
+        // ==== Принудительное открытие (для ContainerUI / TradeUI) ====
+        public void ForceOpen()
+        {
+            if (ModalManager.Instance == null) return;
+            if (IsOpen) return;
+            _showEquipmentOnOpen = true;
+            ModalManager.Instance.OpenModal(this, force: true);
+        }
+
+        /// <summary>Открыть инвентарь БЕЗ панели экипировки (для сундуков, лута).</summary>
+        public void ForceOpenInventoryOnly()
+        {
+            if (ModalManager.Instance == null) return;
+            if (IsOpen) return;
+            _showEquipmentOnOpen = false;
+            ModalManager.Instance.OpenModal(this, force: true);
         }
 
         public void ForceClose()
         {
+            if (ModalManager.Instance == null) return;
             if (!IsOpen) return;
-            IsOpen = false;
-
-            // 🛠 Прячем тултип при закрытии инвентаря
-            if (TooltipManager.Instance != null) TooltipManager.Instance.HideTooltip();
-
-            // 🛠 Сбрасываем "зависшую" ссылку на наведенный слот
-            InventorySlotUI.CurrentlyHoveredSlot = null;
-
-            if (inventoryPanel != null) inventoryPanel.SetActive(false);
-
-            if (ContainerUI.Instance == null || !ContainerUI.Instance.IsOpen)
-            {
-                Time.timeScale = 1f;
-                Cursor.lockState = CursorLockMode.Locked;
-                Cursor.visible = false;
-            }
+            ModalManager.Instance.CloseModal(this);
         }
 
+        // ==== ОБНОВЛЕНИЕ UI ====
         private void MarkDirty()
         {
             if (IsOpen) UpdateUI();
@@ -155,7 +153,7 @@ namespace Game.RPG
             }
         }
 
-        // 🛠 НОВЫЙ МЕТОД: Проверка, находится ли курсор над панелью инвентаря
+        // ==== Проверка для Drag&Drop из ContainerUI ====
         public bool IsPointerOverInventory(Vector2 screenPos, Camera cam)
         {
             if (inventoryPanel == null || !inventoryPanel.activeSelf) return false;

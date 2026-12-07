@@ -2,19 +2,16 @@
 using System.Linq;
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace Game.RPG
 {
-    public class TradeUI : MonoBehaviour
+    public class TradeUI : MonoBehaviour, IModalWindow
     {
         public static TradeUI Instance { get; private set; }
-        public bool IsOpen { get; private set; } = false;
 
         [Header("Main Panels")]
         [SerializeField] private GameObject tradePanel;
-        [SerializeField] private GameObject characterPanel;
 
         [Header("Player UI")]
         [SerializeField] private Transform playerInvGrid;
@@ -35,12 +32,16 @@ namespace Game.RPG
         [SerializeField] private Button closeButton;
         [SerializeField] private GameObject tradeSlotPrefab;
 
+        // ==== IModalWindow ====
+        public ModalType Type => ModalType.Trade;
+        public ModalCategory Category => ModalCategory.Interactive;
+        public bool IsOpen { get; private set; }
+
         private MerchantInfo _merchant;
         private PlayerInventory _playerInventory;
         private PlayerStats _stats;
         private ReputationManager _rep;
 
-        // 🛠 Теперь списки используют РАЗНЫЕ типы слотов
         private List<PlayerInventory.InventorySlot> _playerOffer = new();
         private List<ContainerSlot> _merchantOffer = new();
 
@@ -50,34 +51,39 @@ namespace Game.RPG
         private int _merchantTotalGold;
 
         private List<GameObject> _spawnedSlots = new();
-        private PlayerControls _controls;
 
         private void Awake()
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
-            _controls = new PlayerControls();
         }
 
-        private void OnEnable()
+        private void Start()
         {
-            _controls.Player.Enable();
-            _controls.Player.Cancel.performed += OnCancelPressed;
+            if (tradePanel != null) tradePanel.SetActive(false);
+            IsOpen = false;
+
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.Register(this);
         }
 
-        private void OnDisable()
+        private void OnDestroy()
         {
-            _controls.Player.Disable();
-            _controls.Player.Cancel.performed -= OnCancelPressed;
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.Unregister(this);
         }
 
-        private void OnCancelPressed(InputAction.CallbackContext ctx)
-        {
-            if (IsOpen) CloseTrade();
-        }
+        // ==== ПУБЛИЧНЫЙ API ====
 
         public void OpenTrade(MerchantInfo merchant)
         {
+            if (merchant == null) return;
+            if (ModalManager.Instance == null)
+            {
+                Debug.LogError("[TradeUI] ModalManager не найден!");
+                return;
+            }
+
             _merchant = merchant;
             _playerInventory = FindFirstObjectByType<PlayerInventory>();
             _stats = FindFirstObjectByType<PlayerStats>();
@@ -85,13 +91,21 @@ namespace Game.RPG
 
             if (!TradeManager.CanTrade(_rep, _merchant.Faction)) return;
 
-            IsOpen = true;
-            tradePanel.SetActive(true);
-            if (characterPanel != null) characterPanel.SetActive(false);
+            ModalManager.Instance.OpenModal(this);
+        }
 
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-            Time.timeScale = 0f;
+        public void CloseTrade()
+        {
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.CloseModal(this);
+        }
+
+        // ==== IModalWindow ====
+
+        public void OnModalShow()
+        {
+            IsOpen = true;
+            if (tradePanel != null) tradePanel.SetActive(true);
 
             _playerOffer.Clear();
             _merchantOffer.Clear();
@@ -110,7 +124,25 @@ namespace Game.RPG
             closeButton.onClick.AddListener(CloseTrade);
 
             RefreshUI();
+
+            // 🛠 УБРАЛИ: InventoryUI.Instance.ForceOpen();
+            // У TradeUI своя сетка playerInvGrid — инвентарь сбоку не нужен.
         }
+
+        public void OnModalHide()
+        {
+            IsOpen = false;
+            if (tradePanel != null) tradePanel.SetActive(false);
+
+            // 🛠 УБРАЛИ: InventoryUI.Instance.ForceClose();
+
+            _merchant = null;
+            _playerOffer.Clear();
+            _merchantOffer.Clear();
+        }
+
+
+        // ==== ОСТАЛЬНОЙ КОД БЕЗ ИЗМЕНЕНИЙ ====
 
         private void SetupSliders()
         {
@@ -130,19 +162,6 @@ namespace Game.RPG
             merchantGoldSlider.onValueChanged.AddListener((val) => { _merchantGoldAmount = (int)val; UpdateDealStatus(); });
         }
 
-        public void CloseTrade()
-        {
-            if (!IsOpen) return;
-            IsOpen = false;
-
-            tradePanel.SetActive(false);
-            if (characterPanel != null) characterPanel.SetActive(true);
-
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-            Time.timeScale = 1f;
-        }
-
         private void RefreshUI()
         {
             if (TooltipManager.Instance != null) TooltipManager.Instance.HideTooltip();
@@ -150,7 +169,6 @@ namespace Game.RPG
             foreach (var s in _spawnedSlots) Destroy(s);
             _spawnedSlots.Clear();
 
-            // 1. Инвентарь игрока
             foreach (var slot in _playerInventory.Slots)
             {
                 if (slot.EquippedSlot != EquipmentType.None || slot.Item.ItemId == "gold" || _playerOffer.Contains(slot)) continue;
@@ -159,7 +177,6 @@ namespace Game.RPG
                 CreateSlot(playerInvGrid, slot.Item, slot.Amount, price, () => { _playerOffer.Add(slot); RefreshUI(); });
             }
 
-            // 2. Инвентарь торговца (только CanTrade)
             var merchantItems = _merchant.Container.GetTradeableSlots();
             foreach (var slot in merchantItems)
             {
@@ -171,14 +188,12 @@ namespace Game.RPG
                 CreateSlot(merchantInvGrid, slot.Item, slot.Amount, price, () => { _merchantOffer.Add(slot); RefreshUI(); });
             }
 
-            // 3. Зона сделки: предметы игрока
             foreach (var slot in _playerOffer)
             {
                 int price = TradeManager.CalculateSellPrice(slot.Item, _stats, _rep, _merchant.Faction);
                 CreateSlot(playerOfferGrid, slot.Item, slot.Amount, price, () => { _playerOffer.Remove(slot); RefreshUI(); }, "X");
             }
 
-            // 4. Зона сделки: предметы торговца
             foreach (var slot in _merchantOffer)
             {
                 int price = TradeManager.CalculateBuyPrice(slot.Item, _stats, _rep, _merchant.Faction);
@@ -314,7 +329,6 @@ namespace Game.RPG
 
             SetupSliders();
             RefreshUI();
-            Debug.Log("[Trade] Сделка совершена!");
         }
     }
 }

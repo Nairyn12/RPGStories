@@ -1,28 +1,23 @@
 ﻿using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace Game.RPG
 {
-    public class PickpocketUI : MonoBehaviour
+    public class PickpocketUI : MonoBehaviour, IModalWindow
     {
         public static PickpocketUI Instance { get; private set; }
 
-        [Header("Panels")]
+        [Header("Panel")]
         [SerializeField] private GameObject panel;
-        [SerializeField] private GameObject playerHUD;
-        [SerializeField] private GameObject hotbarPanel;
 
         [Header("Attention Bar")]
         [SerializeField] private Image attentionFill;
-        [SerializeField] private Image attentionBackground;
         [SerializeField] private TextMeshProUGUI attentionText;
         [SerializeField] private TextMeshProUGUI timerText;
 
         [Header("Fail Screen")]
-        [Tooltip("Красный текст 'ПРОВАЛ', появляется при поимке")]
         [SerializeField] private GameObject failPanel;
         [SerializeField] private TextMeshProUGUI failText;
 
@@ -34,38 +29,26 @@ namespace Game.RPG
         [Header("Buttons")]
         [SerializeField] private Button exitButton;
 
+        // ==== IModalWindow ====
+        public ModalType Type => ModalType.Pickpocket;
+        public ModalCategory Category => ModalCategory.Interactive;
+        public bool IsOpen { get; private set; }
+
         private List<GameObject> _spawnedSlots = new();
-        private PlayerControls _controls;
 
         private void Awake()
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
-            _controls = new PlayerControls();
-        }
-
-        private void OnEnable()
-        {
-            _controls.Player.Enable();
-            _controls.Player.Cancel.performed += OnCancelPressed;
-        }
-
-        private void OnDisable()
-        {
-            _controls.Player.Disable();
-            _controls.Player.Cancel.performed -= OnCancelPressed;
-        }
-
-        private void OnCancelPressed(InputAction.CallbackContext ctx)
-        {
-            if (PickpocketManager.Instance != null && PickpocketManager.Instance.IsActive)
-                PickpocketManager.Instance.ExitByUser();
         }
 
         private void Start()
         {
-            panel.SetActive(false);
-            if (failPanel != null) failPanel.SetActive(false);
+            if (panel != null) panel.SetActive(false);
+            IsOpen = false;
+
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.Register(this);
 
             if (PickpocketManager.Instance != null)
             {
@@ -79,6 +62,8 @@ namespace Game.RPG
 
         private void OnDestroy()
         {
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.Unregister(this);
             if (PickpocketManager.Instance != null)
             {
                 PickpocketManager.Instance.OnSessionStarted -= RefreshSlots;
@@ -86,13 +71,12 @@ namespace Game.RPG
             }
         }
 
-        public void Show()
+        // ==== IModalWindow ====
+        public void OnModalShow()
         {
-            panel.SetActive(true);
+            IsOpen = true;
+            if (panel != null) panel.SetActive(true);
             if (failPanel != null) failPanel.SetActive(false);
-
-            if (playerHUD != null) playerHUD.SetActive(false);
-            if (hotbarPanel != null) hotbarPanel.SetActive(false);
 
             if (gridParent != null)
             {
@@ -105,16 +89,19 @@ namespace Game.RPG
             }
         }
 
-        public void Hide()
+        public void OnModalHide()
         {
-            panel.SetActive(false);
+            IsOpen = false;
+            if (panel != null) panel.SetActive(false);
             if (failPanel != null) failPanel.SetActive(false);
-
-            if (playerHUD != null) playerHUD.SetActive(true);
-            if (hotbarPanel != null) hotbarPanel.SetActive(true);
             ClearSlots();
+
+            // Сообщаем менеджеру, что окно закрылось
+            if (PickpocketManager.Instance != null)
+                PickpocketManager.Instance.ForceCleanup();
         }
 
+        // ==== Обновление UI ====
         private void RefreshSlots(PickpocketInfo target)
         {
             ClearSlots();
@@ -169,7 +156,6 @@ namespace Game.RPG
                 else timerText.gameObject.SetActive(false);
             }
 
-            // 🛠 Экран "ПРОВАЛ"
             if (failPanel != null)
             {
                 bool caught = m.CurrentState == PickpocketManager.PickpocketState.Caught;
@@ -181,7 +167,6 @@ namespace Game.RPG
                 }
             }
 
-            // Блокируем клики по слотам, если поймали (визуально — просто не реагируют)
             if (m.CurrentState == PickpocketManager.PickpocketState.Caught)
             {
                 foreach (var slot in _spawnedSlots)

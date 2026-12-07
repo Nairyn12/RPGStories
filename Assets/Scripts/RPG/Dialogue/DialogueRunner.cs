@@ -15,33 +15,13 @@ namespace Game.RPG
         private DialogueSO _currentDialogue;
         private int _currentNodeIndex;
         private GameObject _playerObj;
-        private FactionDataSO _currentNpcFaction;
-        private PlayerControls _controls;
+        private FactionDataSO _currentNpcFaction;        
 
         private void Awake()
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
-            Instance = this;
-            _controls = new PlayerControls();
-        }
-
-        private void OnEnable()
-        {
-            if (_controls != null) _controls.Player.Enable();
-        }
-
-        private void OnDisable()
-        {
-            if (_controls != null) _controls.Player.Disable();
-        }
-
-        private void Update()
-        {
-            if (IsDialogueActive && _controls.Player.Cancel.triggered)
-            {
-                EndDialogue();
-            }
-        }
+            Instance = this;            
+        }      
 
         public void RefreshReferences()
         {
@@ -54,23 +34,23 @@ namespace Game.RPG
         {
             if (dialogue == null || dialogue.Nodes == null || dialogue.Nodes.Count == 0) return;
 
-            IsDialogueActive = true;
             _playerObj = player;
             _currentDialogue = dialogue;
             _currentNpcFaction = npcFaction;
 
-            if (playerController != null) playerController.enabled = false;
+            // 🛠 Вместо ручного управления — открываем через ModalManager
+            if (ModalManager.Instance != null && DialogueUI.Instance != null)
+                ModalManager.Instance.OpenModal(DialogueUI.Instance);
 
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-
-            ui.Show(dialogue);
+            IsDialogueActive = true;
+            DialogueUI.Instance.SetSpeaker(dialogue.NpcName);
 
             _currentNodeIndex = FindStartNodeIndex();
             if (_currentNodeIndex == -1) { EndDialogue(); return; }
 
             DisplayNode(_currentNodeIndex);
         }
+
 
         private int FindStartNodeIndex()
         {
@@ -165,15 +145,16 @@ namespace Game.RPG
 
         public void EndDialogue()
         {
+            if (ModalManager.Instance != null && DialogueUI.Instance != null)
+                ModalManager.Instance.CloseModal(DialogueUI.Instance);
+        }
+
+        // 🛠 Вызывается из DialogueUI.OnModalHide()
+        public void ForceCleanup()
+        {
             IsDialogueActive = false;
             _currentDialogue = null;
             _currentNpcFaction = null;
-            ui.Hide();
-
-            if (playerController != null) playerController.enabled = true;
-
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
         }
     }
 }

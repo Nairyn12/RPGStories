@@ -5,9 +5,11 @@ using UnityEngine.UI;
 
 namespace Game.RPG
 {
-    public class DialogueUI : MonoBehaviour
+    public class DialogueUI : MonoBehaviour, IModalWindow
     {
-        [Header("Main Panel")]
+        public static DialogueUI Instance { get; private set; }
+
+        [Header("Panel")]
         [SerializeField] private GameObject dialoguePanel;
         [SerializeField] private TextMeshProUGUI nameText;
         [SerializeField] private TextMeshProUGUI dialogueText;
@@ -16,21 +18,61 @@ namespace Game.RPG
         [SerializeField] private Transform choicesContainer;
         [SerializeField] private GameObject choiceButtonPrefab;
 
+        // ==== IModalWindow ====
+        public ModalType Type => ModalType.Dialogue;
+        public ModalCategory Category => ModalCategory.Interactive;
+        public bool IsOpen { get; private set; }
+
         private List<GameObject> _spawnedButtons = new();
 
-        public void Show(DialogueSO dialogue)
+        private void Awake()
         {
-            dialoguePanel.SetActive(true);
-            nameText.text = dialogue.NpcName;
+            if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+            Instance = this;
         }
 
-        public void Hide()
+        private void Start()
         {
-            dialoguePanel.SetActive(false);
+            if (dialoguePanel != null) dialoguePanel.SetActive(false);
+            IsOpen = false;
+
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.Register(this);
+        }
+
+        private void OnDestroy()
+        {
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.Unregister(this);
+        }
+
+        // ==== IModalWindow ====
+        public void OnModalShow()
+        {
+            IsOpen = true;
+            if (dialoguePanel != null) dialoguePanel.SetActive(true);
+        }
+
+        public void OnModalHide()
+        {
+            IsOpen = false;
+            if (dialoguePanel != null) dialoguePanel.SetActive(false);
             ClearChoices();
+
+            if (DialogueRunner.Instance != null)
+                DialogueRunner.Instance.ForceCleanup();
         }
 
-        public void SetText(string text) => dialogueText.text = text;
+        // ==== Логика UI ====
+        public void SetSpeaker(string npcName)
+        {
+            if (nameText != null) nameText.text = npcName;
+        }
+
+        public void SetText(string text)
+        {
+            if (dialogueText != null) dialogueText.text = text;
+        }
 
         public void ClearChoices()
         {
@@ -38,7 +80,6 @@ namespace Game.RPG
             _spawnedButtons.Clear();
         }
 
-        // Обновили метод: добавили isAvailable и Action<int> для передачи индекса
         public void SpawnChoiceButton(string text, int targetIndex, bool isAvailable, System.Action<int> onChoiceSelected)
         {
             GameObject btnObj = Instantiate(choiceButtonPrefab, choicesContainer);
@@ -46,23 +87,15 @@ namespace Game.RPG
             tmp.text = text;
 
             Button btn = btnObj.GetComponent<Button>();
-            btn.interactable = isAvailable; // Выключаем кнопку, если условие не пройдено
+            btn.interactable = isAvailable;
 
-            if (!isAvailable)
-            {
-                tmp.color = Color.gray; // Красим в серый, если навыка не хватает
-            }
+            if (!isAvailable) tmp.color = Color.gray;
 
             btn.onClick.AddListener(() => {
-                onChoiceClicked(targetIndex, onChoiceSelected);
+                onChoiceSelected?.Invoke(targetIndex);
             });
 
             _spawnedButtons.Add(btnObj);
-        }
-
-        private void onChoiceClicked(int targetIndex, System.Action<int> callback)
-        {
-            callback?.Invoke(targetIndex);
         }
     }
 }
