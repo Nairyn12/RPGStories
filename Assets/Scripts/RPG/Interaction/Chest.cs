@@ -48,7 +48,7 @@ namespace Game.RPG
         public void Interact(GameObject interactor)
         {
             if (ContainerUI.Instance != null)
-                ContainerUI.Instance.Open(this, GetLootableSlots());
+                ContainerUI.Instance.Open(this);
         }
     }
 }

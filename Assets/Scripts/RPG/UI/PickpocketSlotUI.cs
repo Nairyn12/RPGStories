@@ -1,4 +1,4 @@
-using TMPro;
+﻿using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -18,12 +18,21 @@ namespace Game.RPG
         private PickpocketSlotState _state;
         private PickpocketManager _manager;
 
+        public PickpocketSlotState State => _state;
+
+        public bool CanAcceptPlant => _state != null
+            && _state.IsRevealed
+            && _state.IsEmpty
+            && !_state.IsStolen;
+
         public void Setup(PickpocketSlotState state, PickpocketManager manager)
         {
             _state = state;
             _manager = manager;
             UpdateVisuals();
         }
+
+        public void RefreshVisuals() => UpdateVisuals();
 
         private void UpdateVisuals()
         {
@@ -71,6 +80,13 @@ namespace Game.RPG
         {
             if (TooltipManager.Instance != null) TooltipManager.Instance.HideTooltip();
             if (_state == null || _state.IsStolen) return;
+
+            // 🛠 Если у игрока выбран предмет для подкладывания и слот пустой — подкладываем
+            if (PickpocketUI.Instance != null && PickpocketUI.Instance.HasSelectedPlantItem && CanAcceptPlant)
+            {
+                PickpocketUI.Instance.TryPlantSelected(this);
+                return;
+            }
 
             if (!_state.IsRevealed)
             {

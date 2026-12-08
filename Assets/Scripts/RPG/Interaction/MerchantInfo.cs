@@ -11,13 +11,13 @@ namespace Game.RPG
 
         [Header("Starting Stats")]
         public int StartGold = 500;
-        [Tooltip("Требуемый навык Убеждения для покупки уникальных вещей")]
         public int RequiredPersuasionForUnique = 5;
 
         private int _currentGold;
         private ContainerBase _container;
 
         public int CurrentGold => _currentGold;
+        public event Action OnGoldChanged;
 
         public ContainerBase Container
         {
@@ -30,20 +30,34 @@ namespace Game.RPG
 
         private void Awake()
         {
+            _container = GetComponent<ContainerBase>();
+            if (_container == null)
+            {
+                Debug.LogError($"[MerchantInfo] {gameObject.name}: отсутствует ContainerBase!");
+                enabled = false;
+                return;
+            }
             _currentGold = StartGold;
         }
 
-        public void AddGold(int amount) { _currentGold += amount; }
-        public void RemoveGold(int amount) { _currentGold = Mathf.Max(0, _currentGold - amount); }
+        public void AddGold(int amount)
+        {
+            if (amount <= 0) return;
+            _currentGold += amount;
+            OnGoldChanged?.Invoke();
+        }
 
-        // ==== ISaveable ====
+        public void RemoveGold(int amount)
+        {
+            if (amount <= 0) return;
+            _currentGold = Mathf.Max(0, _currentGold - amount);
+            OnGoldChanged?.Invoke();
+        }
+
         public string SaveKey => $"Merchant_{gameObject.name}";
 
         [Serializable]
-        private class SaveData
-        {
-            public int Gold;
-        }
+        private class SaveData { public int Gold; }
 
         public string CaptureState()
         {
@@ -56,6 +70,7 @@ namespace Game.RPG
             if (data != null)
             {
                 _currentGold = data.Gold;
+                OnGoldChanged?.Invoke();
             }
         }
     }

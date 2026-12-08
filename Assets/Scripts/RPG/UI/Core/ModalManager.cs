@@ -169,11 +169,15 @@ namespace Game.RPG
 
         private void OnEscPressed(InputAction.CallbackContext ctx)
         {
-            // Esc закрывает только Interactive (по твоему правилу).
-            // Info закрывается своими хоткеями Tab/J/C в самих окнах.
-            // System не закрывается Esc (Death, MainMenu имеют свои кнопки).
             if (_currentInteractive != ModalType.None)
             {
+                // 🛠 Если это воровство — вызываем ExitByUser, чтобы посчитать штраф
+                if (_currentInteractive == ModalType.Pickpocket && PickpocketManager.Instance != null)
+                {
+                    PickpocketManager.Instance.ExitByUser();
+                    return;
+                }
+
                 CloseCurrent(ModalCategory.Interactive);
             }
         }
@@ -189,17 +193,10 @@ namespace Game.RPG
             if (_currentSystem != ModalType.None) return;
             if (_currentInteractive != ModalType.None) return;
 
-            // Оставляем только Lockpicking до его рефакторинга
-            if (LockpickingManager.Instance != null && LockpickingManager.Instance.IsActive) return;
-
             if (_currentInfo == window.Type)
-            {
                 CloseModal(window);
-            }
             else
-            {
                 OpenModal(window);
-            }
         }
 
         // ==== ГЛОБАЛЬНЫЕ ЭФФЕКТЫ ====
@@ -208,7 +205,12 @@ namespace Game.RPG
         {
             var snap = BuildSnapshot();
 
-            Time.timeScale = snap.IsPaused ? 0f : 1f;
+            // 🛠 Для Death (System) timeScale = 1 (мир продолжает жить)
+            if (_currentSystem == ModalType.Death)
+                Time.timeScale = 1f;
+            else
+                Time.timeScale = snap.IsPaused ? 0f : 1f;
+
             Cursor.lockState = snap.HasAny ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = snap.HasAny;
 
@@ -222,6 +224,7 @@ namespace Game.RPG
             if (logStateChanges)
                 Debug.Log($"[ModalManager] System={_currentSystem}, Info={_currentInfo}, Interactive={_currentInteractive}, Paused={snap.IsPaused}");
         }
+
 
         // ==== ВСПОМОГАТЕЛЬНОЕ ====
 

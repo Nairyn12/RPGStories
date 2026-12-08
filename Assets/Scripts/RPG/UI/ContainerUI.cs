@@ -11,6 +11,7 @@ namespace Game.RPG
         [SerializeField] private GameObject containerPanel;
         [SerializeField] private Transform containerGridParent;
         [SerializeField] private GameObject containerSlotPrefab;
+        [SerializeField] private UnityEngine.UI.Button takeAllButton;
 
         // ==== IModalWindow ====
         public ModalType Type => ModalType.Chest;
@@ -20,7 +21,6 @@ namespace Game.RPG
         public ContainerBase CurrentContainer => _currentContainer;
 
         private ContainerBase _currentContainer;
-        private List<ContainerSlot> _slotsToShow;
         private List<ChestSlotUI> _spawnedSlots = new();
 
         private void Awake()
@@ -33,6 +33,9 @@ namespace Game.RPG
         {
             if (containerPanel != null) containerPanel.SetActive(false);
             IsOpen = false;
+
+            if (takeAllButton != null)
+                takeAllButton.onClick.AddListener(TakeAll);
 
             if (ModalManager.Instance != null)
                 ModalManager.Instance.Register(this);
@@ -50,11 +53,6 @@ namespace Game.RPG
 
         public void Open(ContainerBase container)
         {
-            Open(container, null);
-        }
-
-        public void Open(ContainerBase container, List<ContainerSlot> slots)
-        {
             if (container == null) return;
             if (ModalManager.Instance == null)
             {
@@ -66,7 +64,6 @@ namespace Game.RPG
                 _currentContainer.OnChanged -= RefreshUI;
 
             _currentContainer = container;
-            _slotsToShow = slots ?? container.GetLootableSlots();
             _currentContainer.OnChanged += RefreshUI;
 
             ModalManager.Instance.OpenModal(this);
@@ -86,11 +83,9 @@ namespace Game.RPG
             if (containerPanel != null) containerPanel.SetActive(true);
             RefreshUI();
 
-            // 🛠 Открываем инвентарь БЕЗ экипировки
             if (InventoryUI.Instance != null)
                 InventoryUI.Instance.ForceOpenInventoryOnly();
         }
-
 
         public void OnModalHide()
         {
@@ -102,9 +97,7 @@ namespace Game.RPG
                 _currentContainer.OnChanged -= RefreshUI;
                 _currentContainer = null;
             }
-            _slotsToShow = null;
 
-            // Композит: закрываем инвентарь
             if (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen)
                 InventoryUI.Instance.ForceClose();
         }
@@ -116,9 +109,12 @@ namespace Game.RPG
             foreach (var s in _spawnedSlots) Destroy(s.gameObject);
             _spawnedSlots.Clear();
 
-            if (_slotsToShow == null) return;
+            if (_currentContainer == null) return;
 
-            foreach (var slot in _slotsToShow)
+            // 🛠 Каждый раз берём АКТУАЛЬНЫЙ список из контейнера
+            var slots = _currentContainer.GetLootableSlots();
+
+            foreach (var slot in slots)
             {
                 if (slot.IsEmpty) continue;
                 var obj = Instantiate(containerSlotPrefab, containerGridParent);
@@ -127,6 +123,22 @@ namespace Game.RPG
                     slotUI.Setup(slot, _currentContainer);
                     _spawnedSlots.Add(slotUI);
                 }
+            }
+        }
+
+        private void TakeAll()
+        {
+            if (_currentContainer == null) return;
+
+            var inventory = FindFirstObjectByType<PlayerInventory>();
+            if (inventory == null) return;
+
+            var toTake = new List<ContainerSlot>(_currentContainer.GetLootableSlots());
+            foreach (var slot in toTake)
+            {
+                if (slot.IsEmpty) continue;
+                inventory.AddItem(slot.Item, slot.Amount);
+                _currentContainer.RemoveItem(slot, slot.Amount);
             }
         }
 

@@ -2,39 +2,50 @@ using UnityEngine;
 
 namespace Game.RPG
 {
-    public class DeathScreen : MonoBehaviour
+    public class DeathScreen : MonoBehaviour, IModalWindow
     {
-        [SerializeField] private GameObject screenPanel;
+        public ModalType Type => ModalType.Death;
+        public ModalCategory Category => ModalCategory.System;
+        public bool IsOpen { get; private set; }
+
         [SerializeField] private PlayerHealth playerHealth;
-        [SerializeField] private SaveManager saveManager;
 
         private void Start()
         {
             if (playerHealth == null) playerHealth = FindFirstObjectByType<PlayerHealth>();
-            if (saveManager == null) saveManager = FindFirstObjectByType<SaveManager>();
 
-            if (playerHealth != null) playerHealth.OnDeath += ShowScreen;
+            if (playerHealth != null)
+                playerHealth.OnDeath += OnPlayerDeath;
+
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.Register(this);
         }
 
         private void OnDestroy()
         {
             if (playerHealth != null)
-                playerHealth.OnDeath -= ShowScreen;
+                playerHealth.OnDeath -= OnPlayerDeath;
+
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.Unregister(this);
         }
 
-        private void ShowScreen()
+        private void OnPlayerDeath()
         {
-            if (screenPanel != null) screenPanel.SetActive(true);
-            Time.timeScale = 0f; // Останавливаем время
-            Cursor.lockState = CursorLockMode.None; // Освобождаем мышку
-            Cursor.visible = true;
+            Debug.Log("[DeathScreen] Игрок погиб.");
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.OpenModal(this);
         }
 
-        public void OnLoadButtonClicked()
+        public void OnModalShow()
         {
-            Time.timeScale = 1f; // Возвращаем время
-            if (saveManager != null) saveManager.LoadGame();
-            else Debug.Log("SaveManager не назначен!");
+            IsOpen = true;
+            // Пока никакого UI — просто блокируем управление.
+        }
+
+        public void OnModalHide()
+        {
+            IsOpen = false;
         }
     }
 }

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Game.RPG
@@ -34,6 +35,9 @@ namespace Game.RPG
         public float AttentionPerDifficultyLevel = 10f;
         public float StealCostIncrement = 5f;
 
+        [Header("Plant Cost")]
+        public float plantAttentionMultiplier = 1.5f;
+
         [Header("Decay")]
         public float BaseDecayRate = 1.5f;
         public float BaseTimerDuration = 8f;
@@ -43,9 +47,10 @@ namespace Game.RPG
         public float SkillTimerBonus = 0.5f;
         public float SkillCostReduction = 0.05f;
 
-        [Header("Repeat Penalty")]
-        public float RepeatPenalty = 20f;
-        public float PenaltyCooldown = 120f;
+        [Header("Penalty Settings")]
+        public float PenaltyOnCleanExit = 10f;
+        public float PenaltyOnSuspiciousExit = 20f;
+        public float PenaltyOnCaught = 50f;
 
         [Header("Environment")]
         public float NpcScanRadius = 8f;
@@ -70,16 +75,23 @@ namespace Game.RPG
         public PickpocketInfo CurrentTarget => _currentTarget;
         public IReadOnlyList<PickpocketSlotState> SessionSlots => _sessionSlots;
 
+        private class Transaction
+        {
+            public ContainerSlot Slot;
+            public bool IsStolen;
+        }
+        private List<Transaction> _transactions = new();
+
         private PickpocketInfo _currentTarget;
         private ContainerBase _container;
         private PlayerStats _stats;
         private PlayerInventory _inventory;
-        private PlayerController _playerController;
         private float _decayRate;
         private float _attentionFloor;
         private int _thresholdCrossings;
         private int _revealCount;
         private int _stealCount;
+        private float _maxAttentionThisSession; // 🛠 Трекинг максимального внимания
         private Action<bool> _onComplete;
         private bool _isEnding;
 
@@ -105,17 +117,26 @@ namespace Game.RPG
             _onComplete = onComplete;
             _isEnding = false;
 
+            // 🛠 Обновляем затухание штрафа перед стартом
+            _currentTarget.UpdatePenaltyDecay();
+            // 🛠 Схлопываем стаки в контейнере перед генерацией слотов
+            _container.ConsolidateStacks();
+
             SkillValue = stats != null ? stats.GetStat(StatType.Stealth) : 0;
             _decayRate = BaseDecayRate + (SkillValue * SkillDecayBonus);
             TimerDuration = BaseTimerDuration + (SkillValue * SkillTimerBonus);
 
-            CurrentAttention = target.HasRecentAttempt(PenaltyCooldown) ? RepeatPenalty : 0f;
+            // 🛠 Стартовое внимание берем из PenaltyLevel
+            CurrentAttention = _currentTarget.PenaltyLevel;
+            _maxAttentionThisSession = CurrentAttention;
+
             if (CurrentAttention >= CriticalThreshold) CurrentAttention = CriticalThreshold - 1f;
 
             _attentionFloor = CurrentAttention;
             _thresholdCrossings = 0;
             _revealCount = 0;
             _stealCount = 0;
+            _transactions.Clear();
 
             BuildSessionSlots();
 
@@ -124,7 +145,6 @@ namespace Game.RPG
                 : PickpocketState.Watching;
             if (CurrentState == PickpocketState.Suspicious) TimerRemaining = TimerDuration;
 
-            // 🛠 Вместо ручного управления — открываем через ModalManager
             if (ModalManager.Instance != null && PickpocketUI.Instance != null)
                 ModalManager.Instance.OpenModal(PickpocketUI.Instance);
 
@@ -145,12 +165,10 @@ namespace Game.RPG
             foreach (var s in equipped)
                 _sessionSlots.Add(new PickpocketSlotState { RealSlot = s, IsEquipped = true });
 
-            // Пустые слоты (обманки)
             int realCount = _sessionSlots.Count;
             for (int i = 0; i < realCount; i++)
                 _sessionSlots.Add(new PickpocketSlotState { RealSlot = null, IsEquipped = false });
 
-            // Перемешиваем
             for (int i = _sessionSlots.Count - 1; i > 0; i--)
             {
                 int j = UnityEngine.Random.Range(0, i + 1);
@@ -168,6 +186,10 @@ namespace Game.RPG
             {
                 CurrentAttention -= _decayRate * Time.unscaledDeltaTime;
                 CurrentAttention = Mathf.Max(_attentionFloor, CurrentAttention);
+
+                // 🛠 Обновляем максимальное внимание за сессию
+                if (CurrentAttention > _maxAttentionThisSession)
+                    _maxAttentionThisSession = CurrentAttention;
             }
 
             if (IsTimerActive)
@@ -236,7 +258,54 @@ namespace Game.RPG
 
             _inventory.AddItem(state.RealSlot.Item, state.RealSlot.Amount);
             _container.RemoveItem(state.RealSlot, state.RealSlot.Amount);
+
+            _transactions.Add(new Transaction { Slot = state.RealSlot, IsStolen = true });
             state.IsStolen = true;
+
+            OnStateChanged?.Invoke();
+            return true;
+        }
+
+        public bool TryPlantSlot(PlayerInventory.InventorySlot playerSlot, PickpocketSlotState targetSlot)
+        {
+            if (!IsActive || playerSlot == null || playerSlot.Item == null) return false;
+            if (targetSlot == null || targetSlot.IsStolen) return false;
+            if (CurrentState == PickpocketState.Caught) return false;
+            if (!targetSlot.IsRevealed || !targetSlot.IsEmpty) return false;
+
+            if (targetSlot.RealSlot != null && !targetSlot.RealSlot.CanPlant) return false;
+
+            float baseCost = playerSlot.Item.PickpocketDifficulty * AttentionPerDifficultyLevel * plantAttentionMultiplier;
+            float cost = baseCost;
+            cost *= (1f - SkillValue * SkillCostReduction);
+            cost *= ComputeEnvironmentMultiplier();
+            if (_currentTarget.IsSleeping) cost *= SleepingMultiplier;
+            cost = Mathf.Max(1f, cost);
+
+            float newAttention = CurrentAttention + cost;
+            if (newAttention >= CriticalThreshold) { CatchPlayer("Внимание критично при подкладывании"); return false; }
+
+            CurrentAttention = newAttention;
+
+            var newSlot = new ContainerSlot(playerSlot.Item, playerSlot.Amount);
+            newSlot.CanSteal = true;
+            newSlot.CanTrade = false;
+            newSlot.CanLoot = true;
+            newSlot.CanPlant = false;
+            newSlot.IsEquipped = false;
+            newSlot.WasPlanted = true;
+
+            // 🛠 Передаем preventStacking = true
+            var actualSlot = _container.AddItem(newSlot.Item, newSlot.Amount, preventStacking: true);
+            actualSlot.CanSteal = true;
+            actualSlot.WasPlanted = true;
+
+            _inventory.RemoveItem(playerSlot, playerSlot.Amount);
+
+            targetSlot.RealSlot = actualSlot;
+            targetSlot.IsRevealed = true;
+
+            _transactions.Add(new Transaction { Slot = actualSlot, IsStolen = false });
 
             OnStateChanged?.Invoke();
             return true;
@@ -260,7 +329,10 @@ namespace Game.RPG
         {
             if (_isEnding) return;
             _isEnding = true;
-            Debug.Log($"[Pickpocket] ПОПАЛСЯ! {reason}");
+
+            // 🛠 При поимке штраф сразу 50
+            if (_currentTarget != null) _currentTarget.SetPenalty(PenaltyOnCaught);
+
             CurrentState = PickpocketState.Caught;
             OnStateChanged?.Invoke();
             StartCoroutine(EndAfterDelay(1.5f));
@@ -274,28 +346,57 @@ namespace Game.RPG
 
         public void ExitByUser()
         {
-            if (IsCaught) EndSession(false);
-            else EndSession(true);
+            if (!IsActive) return;
+            bool success = CurrentAttention < CriticalThreshold && CurrentState != PickpocketState.Caught;
+            EndSession(success);
         }
 
         public void EndSession(bool success)
         {
             if (!IsActive) return;
 
-            // 🛠 Вместо ручного управления — закрываем через ModalManager
+            // 🛠 1. СНАЧАЛА начисляем штраф (пока _currentTarget еще существует)
+            if (_currentTarget != null)
+            {
+                if (success) // Успешный выход
+                {
+                    if (_maxAttentionThisSession >= SuspiciousThreshold)
+                        _currentTarget.AddPenalty(PenaltyOnSuspiciousExit); // +20
+                    else
+                        _currentTarget.AddPenalty(PenaltyOnCleanExit); // +10
+                }
+                else // Провал (если по какой-то причине не сработало в CatchPlayer)
+                {
+                    if (_currentTarget.PenaltyLevel < PenaltyOnCaught)
+                        _currentTarget.SetPenalty(PenaltyOnCaught); // 50
+                }
+            }
+
+            // 🛠 2. Откат транзакций при провале
+            if (!success)
+            {
+                foreach (var t in _transactions)
+                {
+                    if (t.IsStolen)
+                    {
+                        var pSlot = _inventory.Slots.FirstOrDefault(s => s.Item == t.Slot.Item);
+                        if (pSlot != null) _inventory.RemoveItem(pSlot, t.Slot.Amount);
+                        _container.AddItem(t.Slot.Item, t.Slot.Amount);
+                    }
+                    else
+                    {
+                        _container.RemoveItem(t.Slot, t.Slot.Amount);
+                        _inventory.AddItem(t.Slot.Item, t.Slot.Amount);
+                    }
+                }
+                Debug.Log("[Pickpocket] Транзакции отменены из-за провала.");
+            }
+
+            // 🛠 3. Закрываем UI (это вызовет ForceCleanup)
             if (ModalManager.Instance != null && PickpocketUI.Instance != null)
                 ModalManager.Instance.CloseModal(PickpocketUI.Instance);
 
-            _onComplete?.Invoke(success);
-
-        }
-
-        // 🛠 Вызывается из PickpocketUI.OnModalHide() — очищает состояние без закрытия окна
-        public void ForceCleanup()
-        {
-            if (!IsActive) return;
-
-            if (_currentTarget != null) _currentTarget.LastPickpocketEndTime = Time.time;
+            // 🛠 4. Очистка
             _currentTarget = null;
             _container = null;
             _sessionSlots.Clear();
@@ -305,8 +406,24 @@ namespace Game.RPG
             _thresholdCrossings = 0;
             _revealCount = 0;
             _stealCount = 0;
-            _isEnding = false;
+            _transactions.Clear();
 
+            _onComplete?.Invoke(success);
+            _isEnding = false;
+        }
+
+        public void ForceCleanup()
+        {
+            if (!IsActive) return;
+
+            // Сброс без штрафов (вызывается из OnModalHide, если окно закрыли извне)
+            _currentTarget = null;
+            _container = null;
+            _sessionSlots.Clear();
+            CurrentState = PickpocketState.Idle;
+            CurrentAttention = 0f;
+            _transactions.Clear();
+            _isEnding = false;
         }
     }
 }

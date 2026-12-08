@@ -1,19 +1,17 @@
-using System;
-using System.Collections.Generic;
+п»їusing System.Collections.Generic;
 using UnityEngine;
 
 namespace Game.RPG
 {
-    /// <summary>
-    /// Правила воровства для NPC. Данные о предметах — в ContainerBase на том же объекте.
-    /// </summary>
     [RequireComponent(typeof(ContainerBase))]
     public class PickpocketInfo : MonoBehaviour
     {
         [Header("State")]
         public bool IsSleeping = false;
 
-        [HideInInspector] public float LastPickpocketEndTime = -999f;
+        [Header("Runtime Penalty")]
+        public float PenaltyLevel = 0f;
+        private float _lastPenaltyUpdateTime;
 
         private ContainerBase _container;
 
@@ -26,18 +24,47 @@ namespace Game.RPG
             }
         }
 
-        public bool HasRecentAttempt(float cooldown)
+        private void Awake()
         {
-            return (Time.time - LastPickpocketEndTime) < cooldown;
+            _container = GetComponent<ContainerBase>();
+            if (_container == null)
+            {
+                Debug.LogError($"[PickpocketInfo] {gameObject.name}: РѕС‚СЃСѓС‚СЃС‚РІСѓРµС‚ ContainerBase!");
+                enabled = false;
+            }
+            _lastPenaltyUpdateTime = Time.time;
         }
 
-        // Слоты, доступные для воровства (CanSteal + не IsEquipped)
+        // рџ›  Р’С‹С‡РёСЃР»СЏРµРј Р·Р°С‚СѓС…Р°РЅРёРµ (1 РІ РјРёРЅСѓС‚Сѓ) РїСЂРё РѕР±СЂР°С‰РµРЅРёРё
+        public void UpdatePenaltyDecay()
+        {
+            float timePassed = Time.time - _lastPenaltyUpdateTime;
+            if (timePassed > 0)
+            {
+                float decay = timePassed / 60f; // 1 РµРґРёРЅРёС†Р° Р·Р° 60 СЃРµРєСѓРЅРґ
+                PenaltyLevel = Mathf.Max(0f, PenaltyLevel - decay);
+                _lastPenaltyUpdateTime = Time.time;
+            }
+        }
+
+        public void AddPenalty(float amount)
+        {
+            UpdatePenaltyDecay(); // РЎРЅР°С‡Р°Р»Р° РїСЂРёРјРµРЅСЏРµРј СЃС‚Р°СЂРѕРµ Р·Р°С‚СѓС…Р°РЅРёРµ
+            PenaltyLevel += amount;
+            _lastPenaltyUpdateTime = Time.time;
+        }
+
+        public void SetPenalty(float amount)
+        {
+            PenaltyLevel = amount;
+            _lastPenaltyUpdateTime = Time.time;
+        }
+
         public List<ContainerSlot> GetStealableSlots()
         {
             return Container.GetSlotsFor(s => s.CanSteal && !s.IsEmpty && !s.IsEquipped);
         }
 
-        // Слоты надетого (IsEquipped)
         public List<ContainerSlot> GetEquippedSlots()
         {
             return Container.GetSlotsFor(s => s.IsEquipped && !s.IsEmpty);

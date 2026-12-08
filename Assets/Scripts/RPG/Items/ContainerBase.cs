@@ -1,4 +1,4 @@
-using System;
+п»їusing System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -6,8 +6,8 @@ using UnityEngine;
 namespace Game.RPG
 {
     /// <summary>
-    /// Универсальный контейнер: сундук, карман NPC, труп, торговый прилавок.
-    /// Данные — в slots с флагами. Правила доступа — в отдельных компонентах (Chest, PickpocketInfo, MerchantInfo).
+    /// РЈРЅРёРІРµСЂСЃР°Р»СЊРЅС‹Р№ РєРѕРЅС‚РµР№РЅРµСЂ: СЃСѓРЅРґСѓРє, РєР°СЂРјР°РЅ NPC, С‚СЂСѓРї, С‚РѕСЂРіРѕРІС‹Р№ РїСЂРёР»Р°РІРѕРє.
+    /// Р”Р°РЅРЅС‹Рµ вЂ” РІ slots СЃ С„Р»Р°РіР°РјРё. РџСЂР°РІРёР»Р° РґРѕСЃС‚СѓРїР° вЂ” РІ РѕС‚РґРµР»СЊРЅС‹С… РєРѕРјРїРѕРЅРµРЅС‚Р°С… (Chest, PickpocketInfo, MerchantInfo).
     /// </summary>
     public class ContainerBase : MonoBehaviour, IContainer, ISaveable
     {
@@ -15,7 +15,7 @@ namespace Game.RPG
         [SerializeField] protected List<ContainerSlot> _slots = new();
 
         [Header("Identity")]
-        [Tooltip("Уникальный ID для сохранения. Если пусто — генерируется из имени и позиции")]
+        [Tooltip("РЈРЅРёРєР°Р»СЊРЅС‹Р№ ID РґР»СЏ СЃРѕС…СЂР°РЅРµРЅРёСЏ. Р•СЃР»Рё РїСѓСЃС‚Рѕ вЂ” РіРµРЅРµСЂРёСЂСѓРµС‚СЃСЏ РёР· РёРјРµРЅРё Рё РїРѕР·РёС†РёРё")]
         [SerializeField] private string _containerId;
 
         [Header("State")]
@@ -29,13 +29,14 @@ namespace Game.RPG
 
         public event Action OnChanged;
 
-        // ==== ДОБАВЛЕНИЕ / УДАЛЕНИЕ ====
-        public virtual void AddItem(ItemDataSO item, int amount = 1)
+        // ==== Р”РћР‘РђР’Р›Р•РќРР• / РЈР”РђР›Р•РќРР• ====
+        // рџ›  Р”РѕР±Р°РІРёР»Рё РїР°СЂР°РјРµС‚СЂ preventStacking
+        public virtual ContainerSlot AddItem(ItemDataSO item, int amount = 1, bool preventStacking = false)
         {
-            if (item == null || amount <= 0) return;
+            if (item == null || amount <= 0) return null;
 
-            // Стаки
-            if (item.MaxStack > 1)
+            // РЎС‚Р°РєРё (РµСЃР»Рё РЅРµ Р·Р°РїСЂРµС‰РµРЅРѕ)
+            if (!preventStacking && item.MaxStack > 1)
             {
                 foreach (var slot in _slots)
                 {
@@ -43,15 +44,52 @@ namespace Game.RPG
                     {
                         slot.Amount += amount;
                         OnChanged?.Invoke();
-                        return;
+                        return slot;
                     }
                 }
             }
 
-            // Новый слот
+            // РќРѕРІС‹Р№ СЃР»РѕС‚
             var newSlot = new ContainerSlot(item, amount);
             ApplyDefaultFlags(newSlot);
             _slots.Add(newSlot);
+            OnChanged?.Invoke();
+            return newSlot;
+        }
+
+        // рџ›  РЎС…Р»РѕРїС‹РІР°РЅРёРµ РѕРґРёРЅР°РєРѕРІС‹С… РїСЂРµРґРјРµС‚РѕРІ РІ СЃС‚РѕРїРєРё (РґР»СЏ РїРµСЂРµР·Р°С…РѕРґР°)
+        public void ConsolidateStacks()
+        {
+            var consolidated = new List<ContainerSlot>();
+
+            foreach (var slot in _slots)
+            {
+                if (slot.IsEmpty) continue;
+
+                // РС‰РµРј СѓР¶Рµ РґРѕР±Р°РІР»РµРЅРЅС‹Р№ СЃР»РѕС‚ СЃ С‚Р°РєРёРј Р¶Рµ РїСЂРµРґРјРµС‚РѕРј, РєСѓРґР° РјРѕР¶РЅРѕ РґРѕРЅР°СЃС‹РїР°С‚СЊ
+                var existing = consolidated.FirstOrDefault(s => s.Item == slot.Item && s.Amount < s.Item.MaxStack);
+
+                if (existing != null && slot.Item.MaxStack > 1)
+                {
+                    int spaceLeft = existing.Item.MaxStack - existing.Amount;
+                    int amountToMove = Mathf.Min(spaceLeft, slot.Amount);
+
+                    existing.Amount += amountToMove;
+                    slot.Amount -= amountToMove;
+
+                    if (slot.Amount > 0) // Р•СЃР»Рё РЅРµ РІР»РµР·Р»Рѕ РІСЃС‘, РѕСЃС‚Р°РІР»СЏРµРј РѕСЃС‚Р°С‚РѕРє РєР°Рє РЅРѕРІС‹Р№ СЃР»РѕС‚
+                    {
+                        consolidated.Add(slot);
+                    }
+                }
+                else
+                {
+                    consolidated.Add(slot);
+                }
+            }
+
+            _slots.Clear();
+            _slots.AddRange(consolidated);
             OnChanged?.Invoke();
         }
 
@@ -65,7 +103,7 @@ namespace Game.RPG
             return true;
         }
 
-        // ==== СОСТОЯНИЕ ВЛАДЕЛЬЦА ====
+        // ==== РЎРћРЎРўРћРЇРќРР• Р’Р›РђР”Р•Р›Р¬Р¦Рђ ====
         public void SetOwnerDead(bool dead)
         {
             if (_isOwnerDead == dead) return;
@@ -73,7 +111,7 @@ namespace Game.RPG
             OnChanged?.Invoke();
         }
 
-        // ==== ФИЛЬТРАЦИЯ (для UI) ====
+        // ==== Р¤РР›Р¬РўР РђР¦РРЇ (РґР»СЏ UI) ====
         public List<ContainerSlot> GetSlotsFor(Func<ContainerSlot, bool> filter)
         {
             return _slots.Where(filter).ToList();
@@ -83,7 +121,7 @@ namespace Game.RPG
         public List<ContainerSlot> GetTradeableSlots() => GetSlotsFor(s => s.CanTrade && !s.IsEmpty);
         public List<ContainerSlot> GetLootableSlots() => GetSlotsFor(s => s.CanLoot && !s.IsEmpty);
 
-        // ==== ФЛАГИ ПО УМОЛЧАНИЮ (переопределяется в наследниках) ====
+        // ==== Р¤Р›РђР“Р РџРћ РЈРњРћР›Р§РђРќРР® (РїРµСЂРµРѕРїСЂРµРґРµР»СЏРµС‚СЃСЏ РІ РЅР°СЃР»РµРґРЅРёРєР°С…) ====
         protected virtual void ApplyDefaultFlags(ContainerSlot slot)
         {
             slot.CanSteal = true;
@@ -91,7 +129,23 @@ namespace Game.RPG
             slot.CanLoot = true;
         }
 
-        // ==== СОХРАНЕНИЕ ====
+        // ==== РЎРћРҐР РђРќР•РќРР• ====
+
+        private static readonly HashSet<string> _existingIds = new();
+
+        protected virtual void OnEnable()
+        {
+            if (!_existingIds.Add(ContainerId))
+            {
+                Debug.LogError($"[ContainerBase] Р”СѓР±Р»РёСЂСѓСЋС‰РёР№СЃСЏ ContainerId: '{ContainerId}' РЅР° {gameObject.name}. " +
+                    "РЎРµР№РІ РјРѕР¶РµС‚ РєРѕРЅС„Р»РёРєС‚РѕРІР°С‚СЊ. РЈРЅРёРєР°Р»РёР·РёСЂСѓР№ РёРјСЏ РёР»Рё РїРѕР·РёС†РёСЋ РѕР±СЉРµРєС‚Р°.");
+            }
+        }
+
+        protected virtual void OnDisable()
+        {
+            _existingIds.Remove(ContainerId);
+        }
         public string SaveKey => $"Container_{ContainerId}";
 
         [Serializable]
@@ -152,15 +206,15 @@ namespace Game.RPG
             OnChanged?.Invoke();
         }
 
-        // ==== УТИЛИТЫ ДЛЯ ИНСПЕКТОРА ====
-        [ContextMenu("Заполнить тестовыми предметами (сундук)")]
+        // ==== РЈРўРР›РРўР« Р”Р›РЇ РРќРЎРџР•РљРўРћР Рђ ====
+        [ContextMenu("Р—Р°РїРѕР»РЅРёС‚СЊ С‚РµСЃС‚РѕРІС‹РјРё РїСЂРµРґРјРµС‚Р°РјРё (СЃСѓРЅРґСѓРє)")]
         private void FillWithTestLoot()
         {
             _slots.Clear();
             var allItems = Resources.LoadAll<ItemDataSO>("Items");
             if (allItems.Length == 0)
             {
-                Debug.LogWarning("[ContainerBase] Нет предметов в Resources/Items");
+                Debug.LogWarning("[ContainerBase] РќРµС‚ РїСЂРµРґРјРµС‚РѕРІ РІ Resources/Items");
                 return;
             }
 
@@ -170,7 +224,7 @@ namespace Game.RPG
                 ApplyDefaultFlags(slot);
                 _slots.Add(slot);
             }
-            Debug.Log($"[ContainerBase] Заполнено {_slots.Count} предметами");
+            Debug.Log($"[ContainerBase] Р—Р°РїРѕР»РЅРµРЅРѕ {_slots.Count} РїСЂРµРґРјРµС‚Р°РјРё");
         }
     }
 }

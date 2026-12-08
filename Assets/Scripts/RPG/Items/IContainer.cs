@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace Game.RPG
@@ -8,7 +8,8 @@ namespace Game.RPG
         IReadOnlyList<ContainerSlot> Slots { get; }
         event Action OnChanged;
 
-        void AddItem(ItemDataSO item, int amount = 1);
+        // 🛠 Добавили bool preventStacking = false
+        ContainerSlot AddItem(ItemDataSO item, int amount = 1, bool preventStacking = false);
         bool RemoveItem(ContainerSlot slot, int amount = 1);
     }
 }

@@ -26,51 +26,33 @@ namespace Game.RPG
 
         [Header("Core Settings")]
         [SerializeField] private float depthMultiplier = 1f;
-
-        [Tooltip("Чувствительность мыши по горизонтали (скорость вращения отмычки)")]
         [SerializeField] private float turnMultiplier = 0.8f;
 
-        [Header("Angle Range (расширенный диапазон)")]
-        [Tooltip("Максимальный угол вращения отмычки (было 90, стало 100)")]
+        [Header("Angle Range")]
         [SerializeField] private float maxAngle = 100f;
-
-        [Tooltip("С какого угла начинается зона вибрации (по умолчанию 85)")]
         [SerializeField] private float safeZoneAngle = 85f;
-
-        [Tooltip("Максимальный угол, на котором может быть паз (в градусах от центра)")]
         [SerializeField] private float maxTargetAngle = 35f;
 
         [Header("Depth")]
         [SerializeField] private float maxDepth = 150f;
 
-        [Header("Gap Progression (прогрессия паза)")]
-        [Tooltip("Базовый допуск паза на минимальном навыке (в градусах)")]
+        [Header("Gap Progression")]
         [SerializeField] private float minAngleTolerance = 6f;
-
-        [Tooltip("Во сколько раз первый штифт шире (2 = в два раза)")]
         [SerializeField] private float startGapMultiplier = 2f;
-
-        [Tooltip("На сколько градусов уменьшается паз с каждым новым штифтом")]
         [SerializeField] private float gapDecreasePerLevel = 1f;
-
-        [Tooltip("На сколько градусов увеличивается паз за каждый уровень навыка взлома")]
         [SerializeField] private float skillBonusPerPoint = 1f;
-
-        [Tooltip("Минимально допустимый паз (защита от невидимого паза)")]
         [SerializeField] private float minToleranceCap = 1.5f;
 
-        [Header("Gap Push Settings")]
+        [Header("Gap Push")]
         [SerializeField] private float gapPushDistance = 25f;
 
-        [Header("Danger Zones (Warning only near the end)")]
-        [Tooltip("До этого % от maxPressure опасность НЕ показывается")]
+        [Header("Danger Zones")]
         [SerializeField] private float safePressurePercent = 0.5f;
 
-        [Header("Pressure Settings")]
-        [Tooltip("Сколько пикселей мыши вверх можно сдвинуть до поломки")]
+        [Header("Pressure")]
         [SerializeField] private float maxPressureDistance = 100f;
 
-        [Header("Speed Thresholds (Break if exceeded)")]
+        [Header("Speed Thresholds")]
         [SerializeField] private float breakForwardSpeed = 25f;
         [SerializeField] private float breakSidewaysSpeed = 20f;
 
@@ -80,10 +62,6 @@ namespace Game.RPG
         [Header("Failure Delay")]
         [SerializeField] private float failureMessageDelay = 2f;
 
-        [Header("UI Panels To Hide")]
-        [SerializeField] private GameObject playerHUD;
-        [SerializeField] private GameObject hotbarPanel;
-
         private int _totalPins;
         private int _currentPin;
 
@@ -92,7 +70,6 @@ namespace Game.RPG
         private float _currentAngle;
         private float _targetAngle;
         private float _angleTolerance = 6f;
-        private float _skillValue = 0f; // 🛠 Храним навык для пересчёта при новом штифте
 
         private float _pinPressure = 0f;
 
@@ -103,7 +80,7 @@ namespace Game.RPG
         private bool _isEnding = false;
 
         private Action<bool> _onComplete;
-        private PlayerController _playerController;
+        private float _skillValue;
 
         public event Action OnStateChanged;
         public event Action<int, int> OnPinChanged;
@@ -116,9 +93,8 @@ namespace Game.RPG
 
         public void StartLockpick(int lockDifficulty, PlayerStats stats, Action<bool> onComplete)
         {
-            _currentDepth = 0f; // 🛠 КРИТИЧНЫЙ ФИКС: сбрасываем глубину
             _totalPins = Mathf.Clamp(lockDifficulty, 2, 8);
-            _currentPin = 0;           
+            _currentPin = 0;
             _onComplete = onComplete;
             _isEnding = false;
             DangerLevel = 0f;
@@ -129,22 +105,20 @@ namespace Game.RPG
             if (requireSkill && _skillValue < _totalPins)
             {
                 onComplete?.Invoke(false);
-                ResetToGame();
                 return;
             }
 
-            _playerController = FindFirstObjectByType<PlayerController>();
-            if (_playerController != null) _playerController.enabled = false;
+            if (LockpickingUI.Instance == null || ModalManager.Instance == null)
+            {
+                Debug.LogError("[Lockpick] Не найден LockpickingUI или ModalManager!");
+                onComplete?.Invoke(false);
+                return;
+            }
+
+            // Открываем окно через ModalManager
+            ModalManager.Instance.OpenModal(LockpickingUI.Instance);
 
             StartNextPin();
-
-            Time.timeScale = 0f;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-
-            if (LockpickingUI.Instance != null) LockpickingUI.Instance.Show();
-            if (playerHUD != null) playerHUD.SetActive(false);
-            if (hotbarPanel != null) hotbarPanel.SetActive(false);
 
             OnPinChanged?.Invoke(_currentPin, _totalPins);
             OnStateChanged?.Invoke();
@@ -152,8 +126,6 @@ namespace Game.RPG
 
         private void StartNextPin()
         {
-            // 🛠 НЕ сбрасываем _currentDepth - отмычка продолжает путь вглубь
-
             _currentAngle = 0f;
             _pinPressure = 0f;
             DangerLevel = 0f;
@@ -165,33 +137,22 @@ namespace Game.RPG
 
             if (pinsRemaining <= 1)
             {
-                // Последний штифт - идем до максимума
                 _targetDepth = maxDepth;
             }
             else
             {
-                // Равномерное распределение: каждый штифт съедает 1/pinsRemaining от остатка
                 float baseStep = remainingDistance / pinsRemaining;
                 float step = UnityEngine.Random.Range(baseStep * 0.75f, baseStep * 1.25f);
                 _targetDepth = _currentDepth + step;
-
                 if (_targetDepth > maxDepth) _targetDepth = maxDepth;
             }
 
-            // 🛠 Защита: цель ОБЯЗАТЕЛЬНО должна быть впереди
             if (_targetDepth <= _currentDepth + 5f)
-            {
                 _targetDepth = Mathf.Min(_currentDepth + 5f, maxDepth);
-            }
 
-            // Логируем для отладки (можно удалить позже)
-            Debug.Log($"[Lockpick] Штифт {_currentPin + 1}/{_totalPins}: глубина {_currentDepth:F1} → {_targetDepth:F1}");
-
-            // Расчёт допуска паза (без изменений)
             float baseTol = minAngleTolerance * startGapMultiplier;
             float skillBonus = _skillValue * skillBonusPerPoint;
             float pinPenalty = _currentPin * gapDecreasePerLevel;
-
             _angleTolerance = Mathf.Max(minToleranceCap, baseTol + skillBonus - pinPenalty);
 
             float safeMaxAngle = safeZoneAngle - _angleTolerance;
@@ -249,9 +210,7 @@ namespace Game.RPG
             if (Mathf.Abs(delta.x) > breakSidewaysSpeed) { BreakPick("Слишком резко крутанули!"); return; }
 
             if (currentMouseY < _pushStartMouseY)
-            {
                 _pushStartMouseY = currentMouseY;
-            }
             _pinPressure = currentMouseY - _pushStartMouseY;
 
             _currentAngle += delta.x * turnMultiplier;
@@ -293,16 +252,12 @@ namespace Game.RPG
 
             float angleDanger = 0f;
             if (Mathf.Abs(_currentAngle) > safeZoneAngle)
-            {
                 angleDanger = (Mathf.Abs(_currentAngle) - safeZoneAngle) / (maxAngle - safeZoneAngle);
-            }
 
             float pressureDanger = 0f;
             float safePressure = maxPressureDistance * safePressurePercent;
             if (_pinPressure > safePressure)
-            {
                 pressureDanger = (_pinPressure - safePressure) / (maxPressureDistance - safePressure);
-            }
 
             DangerLevel = Mathf.Clamp01(Mathf.Max(angleDanger, pressureDanger));
             OnStateChanged?.Invoke();
@@ -335,23 +290,12 @@ namespace Game.RPG
 
         private void EndLockpick(bool success)
         {
-            ResetToGame();
+            if (LockpickingUI.Instance != null && ModalManager.Instance != null)
+                ModalManager.Instance.CloseModal(LockpickingUI.Instance);
+
             _onComplete?.Invoke(success);
             CurrentState = LockState.Idle;
             _isEnding = false;
-        }
-
-        private void ResetToGame()
-        {
-            Time.timeScale = 1f;
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-
-            if (_playerController != null) _playerController.enabled = true;
-            if (LockpickingUI.Instance != null) LockpickingUI.Instance.Hide();
-
-            if (playerHUD != null) playerHUD.SetActive(true);
-            if (hotbarPanel != null) hotbarPanel.SetActive(true);
         }
     }
 }
