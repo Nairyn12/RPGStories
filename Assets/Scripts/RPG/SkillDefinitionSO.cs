@@ -6,30 +6,29 @@ namespace Game.RPG
     public class SkillDefinitionSO : ScriptableObject
     {
         [Header("Identity")]
-        public StatType Stat;
-        [Tooltip("Стабильный строковый id для сейвов и условий. Должен совпадать между билдами.")]
-        public string Id;
+        [Tooltip("Уникальный ID для сохранений (например, nimbleness, sword_mastery)")]
+        public string SkillId;
         public string DisplayName;
         [TextArea] public string Description;
         public Sprite Icon;
 
-        [Header("Progression")]
+        [Header("Hierarchy")]
+        [Tooltip("Ветка (категория), к которой относится этот навык")]
         public SkillBranchSO Branch;
-        [Range(1, 30)] public int MaxValue = 20;
 
-        [Header("Skill Point Cost (в очках)")]
-        public int CostLow = 1;   // значение 0-9
-        public int CostMid = 2;   // значение 10-14
-        public int CostHigh = 3;   // значение 15+
+        [Header("Progression")]
+        [Range(1, 10)] public int MaxValue = 5;
+        [Tooltip("Стоимость повышения на каждом уровне (0->1, 1->2 и т.д.)")]
+        public int[] CostPerLevel = { 1, 1, 2, 2, 3 };
 
-        [Header("Tags (для проверок и гейтинга)")]
-        public string[] CheckTags = { };
+        [Header("Teacher Requirement")]
+        [Tooltip("Если включено, навык нельзя качать в меню, только через учителя")]
+        public bool RequiresTeacher = false;
 
-        public int GetCostForNextPoint(int currentValue)
+        public int GetCostForNextPoint(int currentLevel)
         {
-            if (currentValue < 10) return CostLow;
-            if (currentValue < 15) return CostMid;
-            return CostHigh;
+            if (currentLevel < 0 || currentLevel >= CostPerLevel.Length) return 999;
+            return CostPerLevel[currentLevel];
         }
     }
 }

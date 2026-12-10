@@ -18,8 +18,8 @@ namespace Game.RPG
         [Range(0.1f, 10f)]
         public float Multiplier = 1f;
 
-        [Range(2, 50)]
-        public int MaxLevel = 20;
+        [Range(0, 120)]
+        public int MaxLevel = 120;
 
         public int GetXpForLevel(int level)
         {

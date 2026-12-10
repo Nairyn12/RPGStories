@@ -1,12 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Game.RPG
 {
     public class PlayerStats : MonoBehaviour, ISaveable
     {
-        [Header("Base Resources")]
+        [Header("Base Resources (Уровень 0)")]
         [SerializeField] private float baseHealth = 100f;
         [SerializeField] private float baseStamina = 50f;
         [SerializeField] private float baseMana = 30f;
@@ -15,18 +16,20 @@ namespace Game.RPG
         [Header("Per-Level Growth")]
         [SerializeField] private float healthPerLevel = 10f;
         [SerializeField] private float staminaPerLevel = 5f;
-        [SerializeField] private float manaPerLevel = 5f;
+        [SerializeField] private float manaPerLevel = 2f;
 
-        [Header("Magic Scaling")]
-        [Tooltip("Сколько маны дает 1 уровень любого магического навыка")]
-        [SerializeField] private float manaPerMagicPoint = 2f; // <-- ДОБАВИТЬ
+        [Header("Attribute Scaling")]
+        [SerializeField] private float speedPerAgility = 0.1f;
+        [SerializeField] private float manaPerMagic = 0.5f;
+        [SerializeField] private float healthPerEndurance = 0.5f;
+        [SerializeField] private float staminaPerEndurance = 0.25f;
 
         [Header("Level")]
-        [SerializeField] private int level = 1;
+        [SerializeField] private int level = 0;
         [SerializeField] private int skillPoints = 0;
-        [SerializeField] private int startingSkillPoints = 0;
 
-        private readonly Dictionary<StatType, int> _baseSkillValues = new();
+        // 🛠 Теперь ключ - это строковый ID навыка (например, "nimbleness")
+        private readonly Dictionary<string, int> _baseSkillValues = new();
         private readonly List<StatModifier> _modifiers = new();
 
         public event Action OnStatsChanged;
@@ -37,7 +40,7 @@ namespace Game.RPG
 
         private void Awake()
         {
-            skillPoints = startingSkillPoints;
+            skillPoints = 4; // 🛠 Стартовые 4 очка
             SkillCheckService.Register(this);
         }
 
@@ -45,7 +48,21 @@ namespace Game.RPG
 
         public float GetStat(StatType stat)
         {
-            float baseVal = stat.IsResource() ? GetResourceBase(stat) : GetBaseSkillValue(stat);
+            float baseVal;
+
+            if (stat.IsResource())
+            {
+                baseVal = GetResourceBase(stat);
+            }
+            else if (stat.IsAttribute()) // Это Характеристика (Ловкость, Боевые)
+            {
+                baseVal = GetAttributeSum(stat);
+            }
+            else // Это Ветка (Акробатика, Ближний бой)
+            {
+                baseVal = GetBranchSum(stat);
+            }
+
             float flat = 0f, percent = 0f;
             foreach (var m in _modifiers)
             {
@@ -53,32 +70,73 @@ namespace Game.RPG
                 if (m.Type == ModifierType.Flat) flat += m.Value;
                 else percent += m.Value;
             }
+
             return (baseVal + flat) * (1f + percent);
         }
 
-        public int GetBaseSkillValue(StatType skill) => _baseSkillValues.TryGetValue(skill, out var v) ? v : 0;
-
-        private float GetResourceBase(StatType resource) => resource switch
+        public int GetBaseSkillValue(string skillId)
         {
-            StatType.HealthMax => baseHealth + (level - 1) * healthPerLevel,
-            StatType.StaminaMax => baseStamina + (level - 1) * staminaPerLevel,
+            return _baseSkillValues.TryGetValue(skillId, out var v) ? v : 0;
+        }
 
-            // Мана зависит от уровня и от суммы всех магических навыков
-            StatType.ManaMax => baseMana + (level - 1) * manaPerLevel + (GetTotalMagicSkill() * manaPerMagicPoint),
-
-            StatType.Speed => baseSpeed,
-            _ => 0f
-        };
-
-        // НОВЫЙ МЕТОД
-        public int GetTotalMagicSkill()
+        // 🛠 Суммирует все навыки в конкретной ветке (например, всю Акробатику)
+        private int GetBranchSum(StatType branchType)
         {
-            return GetBaseSkillValue(StatType.Elemental)
-                 + GetBaseSkillValue(StatType.Restoration)
-                 + GetBaseSkillValue(StatType.Manipulation);
+            // Нам нужно найти все навыки, у которых Branch.AttributeType == branchType
+            // Для этого в коде мы можем пробежаться по всем ассетам (или закешировать их при старте)
+            // Для оптимизации лучше сделать кеш, но для MVP сгодится и так:
+            int sum = 0;
+            var allBranches = Resources.LoadAll<SkillBranchSO>("Branches"); // Папка с ветками
+            foreach (var branch in allBranches)
+            {
+                // Если это та самая ветка (например, Акробатика)
+                if (branch.name == branchType.ToString() || branch.Id == branchType.ToString().ToLower())
+                {
+                    foreach (var skill in branch.Skills)
+                    {
+                        sum += GetBaseSkillValue(skill.SkillId);
+                    }
+                }
+            }
+            return sum;
+        }
+
+        // 🛠 Суммирует все ветки внутри Характеристики (например, всю Ловкость)
+        private int GetAttributeSum(StatType attributeType)
+        {
+            int sum = 0;
+            var allBranches = Resources.LoadAll<SkillBranchSO>("Branches");
+            foreach (var branch in allBranches)
+            {
+                if (branch.AttributeType == attributeType)
+                {
+                    foreach (var skill in branch.Skills)
+                    {
+                        sum += GetBaseSkillValue(skill.SkillId);
+                    }
+                }
+            }
+            return sum;
+        }
+
+        private float GetResourceBase(StatType resource)
+        {
+            float agility = GetAttributeSum(StatType.Agility);
+            float magic = GetAttributeSum(StatType.Magic);
+            float endurance = GetAttributeSum(StatType.Endurance);
+
+            return resource switch
+            {
+                StatType.HealthMax => baseHealth + (level * healthPerLevel) + (endurance * healthPerEndurance),
+                StatType.StaminaMax => baseStamina + (level * staminaPerLevel) + (endurance * staminaPerEndurance),
+                StatType.ManaMax => baseMana + (level * manaPerLevel) + (magic * manaPerMagic),
+                StatType.Speed => baseSpeed + (agility * speedPerAgility),
+                _ => 0f
+            };
         }
 
         public void AddModifier(StatModifier m) { _modifiers.Add(m); NotifyStatChanged(m.Stat); }
+
         public void RemoveModifiersBySource(string sourceId)
         {
             if (string.IsNullOrEmpty(sourceId)) return;
@@ -88,53 +146,54 @@ namespace Game.RPG
             if (removed) OnStatsChanged?.Invoke();
         }
 
-        // ▼▼▼ ДОБАВЬ ВОТ ЭТУ СТРОКУ ▼▼▼
         public IReadOnlyList<StatModifier> GetAllModifiers() => _modifiers;
-        // ▲▲▲ ---------------------- ▲▲▲
 
-        public bool TrySpendSkillPoint(StatType skill, int cost, int maxValue)
-        {
-            if (!skill.IsSkill() || cost <= 0 || skillPoints < cost) return false;
-            int current = GetBaseSkillValue(skill);
-            if (current >= maxValue) return false;
-            skillPoints -= cost; _baseSkillValues[skill] = current + 1;
-            NotifyStatChanged(skill);
-            // Если прокачали магию - пересчитываем максимальную ману
-            if (skill.IsMagicSkill())
-            {
-                NotifyStatChanged(StatType.ManaMax);
-            }
-            return true;
-        }
-
+        // 🛠 Тратим очки на конкретный навык (SkillDefinitionSO)
         public bool TrySpendSkillPoint(SkillDefinitionSO skillDef)
         {
             if (skillDef == null) return false;
-            int current = GetBaseSkillValue(skillDef.Stat);
+            int current = GetBaseSkillValue(skillDef.SkillId);
+
             int cost = skillDef.GetCostForNextPoint(current);
-            return TrySpendSkillPoint(skillDef.Stat, cost, skillDef.MaxValue);
+            if (cost <= 0 || skillPoints < cost) return false;
+            if (current >= skillDef.MaxValue) return false;
+
+            skillPoints -= cost;
+            _baseSkillValues[skillDef.SkillId] = current + 1;
+
+            // Уведомляем UI и другие системы
+            NotifyStatChanged(StatType.None);
+
+            return true;
         }
 
         public void AddSkillPoints(int amount) { if (amount > 0) { skillPoints += amount; OnStatsChanged?.Invoke(); } }
 
-        public void LevelUp(int pointsGranted = 1)
+        public void LevelUp(int pointsGranted = 2)
         {
-            level++; skillPoints += pointsGranted;
+            level++;
+            skillPoints += pointsGranted;
+
             NotifyStatChanged(StatType.HealthMax);
             NotifyStatChanged(StatType.StaminaMax);
             NotifyStatChanged(StatType.ManaMax);
             OnStatsChanged?.Invoke();
         }
 
-        // ==== ISaveable ====
+        // ==== СОХРАНЕНИЕ ====
         public string SaveKey => "PlayerStats";
+
         public string CaptureState()
         {
             var state = new RPGState { Level = level, SkillPoints = skillPoints };
-            foreach (var kv in _baseSkillValues) state.BaseSkills.Add(new SkillEntry { Stat = kv.Key, Value = kv.Value });
+            // Сохраняем словарь как список
+            foreach (var kv in _baseSkillValues)
+                state.Skills.Add(new SkillSaveEntry { Id = kv.Key, Value = kv.Value });
+
             foreach (var m in _modifiers)
                 if (m.Source is ModifierSource.PermanentBoost or ModifierSource.QuestReward)
                     state.PermanentModifiers.Add(new ModifierEntry { Stat = m.Stat, Type = m.Type, Value = m.Value, SourceId = m.SourceId, Source = m.Source });
+
             return JsonUtility.ToJson(state);
         }
 
@@ -142,10 +201,19 @@ namespace Game.RPG
         {
             var state = JsonUtility.FromJson<RPGState>(json);
             if (state == null) return;
-            _baseSkillValues.Clear(); _modifiers.Clear();
-            level = state.Level; skillPoints = state.SkillPoints;
-            foreach (var e in state.BaseSkills) _baseSkillValues[e.Stat] = e.Value;
-            foreach (var m in state.PermanentModifiers) _modifiers.Add(new StatModifier(m.Stat, m.Type, m.Value, m.SourceId, m.Source));
+
+            _baseSkillValues.Clear();
+            _modifiers.Clear();
+
+            level = state.Level;
+            skillPoints = state.SkillPoints;
+
+            foreach (var e in state.Skills)
+                _baseSkillValues[e.Id] = e.Value;
+
+            foreach (var m in state.PermanentModifiers)
+                _modifiers.Add(new StatModifier(m.Stat, m.Type, m.Value, m.SourceId, m.Source));
+
             OnStatsChanged?.Invoke();
         }
 
@@ -156,12 +224,19 @@ namespace Game.RPG
         }
     }
 
+    // ==== СОХРАНЯЕМЫЕ СТРУКТУРЫ ====
     [Serializable]
     public class RPGState
     {
-        public int Level; public int SkillPoints;
-        public List<SkillEntry> BaseSkills = new(); public List<ModifierEntry> PermanentModifiers = new();
+        public int Level;
+        public int SkillPoints;
+        public List<SkillSaveEntry> Skills = new();
+        public List<ModifierEntry> PermanentModifiers = new();
     }
-    [Serializable] public class SkillEntry { public StatType Stat; public int Value; }
-    [Serializable] public class ModifierEntry { public StatType Stat; public ModifierType Type; public float Value; public string SourceId; public ModifierSource Source; }
+
+    [Serializable]
+    public class SkillSaveEntry { public string Id; public int Value; }
+
+    [Serializable]
+    public class ModifierEntry { public StatType Stat; public ModifierType Type; public float Value; public string SourceId; public ModifierSource Source; }
 }

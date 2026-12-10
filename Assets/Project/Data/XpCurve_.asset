@@ -198,5 +198,5 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  Multiplier: 1
-  MaxLevel: 20
+  Multiplier: 0.1
+  MaxLevel: 50

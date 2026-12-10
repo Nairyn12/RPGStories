@@ -1,14 +1,5 @@
-namespace Game.RPG
+п»їnamespace Game.RPG
 {
-    /// <summary>
-    /// Все статы игры — ресурсы (HealthMax и т.д.) и навыки.
-    ///
-    /// ВАЖНО:
-    /// - НИКОГДА не переупорядочивать и не перенумеровывать существующие значения
-    ///   (они сериализуются в сейвах и ассетах как int).
-    /// - ВСЕГДА добавлять новые значения в конец своей группы, следующим свободным номером.
-    /// - Группы разделены с запасом (0-99 ресурсы, 100-199 ловкость, ...).
-    /// </summary>
     public enum StatType
     {
         None = -1,
@@ -17,45 +8,61 @@ namespace Game.RPG
         HealthMax = 0,
         StaminaMax = 1,
         ManaMax = 2,
-        Speed = 3,
-        // 4-99 зарезервировано
+        Speed = 3, // РЎРєРѕСЂРѕСЃС‚СЊ РїРµСЂРµРґРІРёР¶РµРЅРёСЏ (Р±Р°Р·РѕРІР°СЏ + РѕС‚ РјРѕРґРёС„РёРєР°С‚РѕСЂРѕРІ)
 
-        // ===== Agility skills (100-199) =====
-        Acrobatics = 100,
-        Perception = 101,
-        Stealth = 102,
-        Reaction = 103,
-        // 104-199 зарезервировано
+        // ===== Branches (100-199) =====
+        Agility = 100,
+        Combat = 101,
+        Magic = 102,
+        Charisma = 103,
+        Endurance = 104,
+        Craft = 105,
 
-        // ===== Combat skills (200-299) =====
-        Melee = 200,
-        Ranged = 201,
-        Defense = 202,
+        // ===== Skills: Agility (200-299) =====
+        Acrobatics = 200,
+        Stealth = 201,
+        Theft = 202,
+        LockPicking = 203,
 
-        // ===== Magic skills (300-399) =====
-        Elemental = 300,
-        Restoration = 301,
-        Manipulation = 302,
+        // ===== Skills: Combat (300-399) =====
+        Strength = 300,
+        Melee = 301,
+        Ranged = 302,
+        Defense = 303,
 
-        // ===== Social skills (400-499) =====
-        Persuasion = 400,
-        Deception = 401,
-        Trade = 402,
+        // ===== Skills: Magic (400-499) =====
+        Elemental = 400,
+        Restoration = 401,
+        Manipulation = 402,
+        Telekinesis = 403,
+        MagicFashion = 404, // Р’РѕР»С€РµР±РЅС‹Р№ РјРѕРґРЅРёРє
 
-        // ===== Endurance skills (500-599) =====
-        Resilience = 500,
-        Regeneration = 501,
-        Breathing = 502,
+        // ===== Skills: Charisma (500-599) =====
+        Persuasion = 500,
+        Deception = 501,
+        Trade = 502,
+
+        // ===== Skills: Endurance (600-699) =====
+        Resilience = 600,
+        Regeneration = 601,
+
+        // ===== Skills: Craft (700-799) =====
+        Alchemy = 700,
+        Blacksmithing = 701,
+        Counterfeit = 702,
+
+        // ===== No Branch (800-899) =====
+        Perception = 800,
     }
 
     public static class StatTypeExtensions
     {
         public static bool IsResource(this StatType s) => (int)s >= 0 && (int)s < 100;
-        public static bool IsSkill(this StatType s) => (int)s >= 100;
-        public static bool IsAgilitySkill(this StatType s) => (int)s >= 100 && (int)s < 200;
-        public static bool IsCombatSkill(this StatType s) => (int)s >= 200 && (int)s < 300;
-        public static bool IsMagicSkill(this StatType s) => (int)s >= 300 && (int)s < 400;
-        public static bool IsSocialSkill(this StatType s) => (int)s >= 400 && (int)s < 500;
-        public static bool IsEnduranceSkill(this StatType s) => (int)s >= 500 && (int)s < 600;
+
+        // рџ›  Р”РѕР±Р°РІРёР»Рё РїСЂРѕРІРµСЂРєСѓ РЅР° С…Р°СЂР°РєС‚РµСЂРёСЃС‚РёРєСѓ
+        public static bool IsAttribute(this StatType s) => (int)s >= 100 && (int)s < 200;
+
+        // Р’СЃС‘, С‡С‚Рѕ РѕС‚ 200 Рё РІС‹С€Рµ - СЌС‚Рѕ РІРµС‚РєРё (РЅР°РІС‹РєРё)
+        public static bool IsSkill(this StatType s) => (int)s >= 200;
     }
 }

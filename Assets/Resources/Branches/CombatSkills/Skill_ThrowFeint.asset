@@ -10,16 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ec4e0911e8d814f4b83237a3e61f454b, type: 3}
-  m_Name: Skill_Acrobatics
+  m_Name: Skill_ThrowFeint
   m_EditorClassIdentifier: Assembly-CSharp::Game.RPG.SkillDefinitionSO
-  Stat: 100
-  Id: acrobatics
-  DisplayName: "\u0410\u043A\u0440\u0430\u0442\u0438\u043A\u0430"
+  SkillId: 
+  DisplayName: 
   Description: 
   Icon: {fileID: 0}
   Branch: {fileID: 0}
-  MaxValue: 20
-  CostLow: 1
-  CostMid: 2
-  CostHigh: 3
-  CheckTags: []
+  MaxValue: 5
+  CostPerLevel: 0100000001000000020000000200000003000000
+  RequiresTeacher: 0
