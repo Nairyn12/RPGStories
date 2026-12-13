@@ -88,6 +88,7 @@ namespace Game.RPG
         private PlayerInventory _inventory;
         private float _decayRate;
         private float _attentionFloor;
+        private float _environmentMultiplier = 1f;
         private int _thresholdCrossings;
         private int _revealCount;
         private int _stealCount;
@@ -99,6 +100,15 @@ namespace Game.RPG
 
         public event Action OnStateChanged;
         public event Action<PickpocketInfo> OnSessionStarted;
+        public event Action<string> OnActionFailed;
+        public event Action<string> OnCaught;
+
+        public float SuspicionThreshold => SuspiciousThreshold;
+        public float CriticalAttentionThreshold => CriticalThreshold;
+        public float EnvironmentMultiplier => _environmentMultiplier;
+        public float ExpectedExitPenalty => _maxAttentionThisSession >= SuspiciousThreshold
+            ? PenaltyOnSuspiciousExit
+            : PenaltyOnCleanExit;
 
         private void Awake()
         {
@@ -121,6 +131,7 @@ namespace Game.RPG
             _currentTarget.UpdatePenaltyDecay();
             // 🛠 Схлопываем стаки в контейнере перед генерацией слотов
             _container.ConsolidateStacks();
+            _environmentMultiplier = ComputeEnvironmentMultiplier();
 
             SkillValue = stats != null ? stats.GetStat(StatType.Stealth) : 0;
             _decayRate = BaseDecayRate + (SkillValue * SkillDecayBonus);
@@ -216,19 +227,58 @@ namespace Game.RPG
             OnStateChanged?.Invoke();
         }
 
+        public float GetRevealCost()
+        {
+            float cost = BaseRevealCost + (_revealCount * RevealCostIncrement);
+            cost *= (1f - SkillValue * SkillCostReduction);
+            cost *= _environmentMultiplier;
+            if (_currentTarget != null && _currentTarget.IsSleeping) cost *= SleepingMultiplier;
+            return Mathf.Max(0.5f, cost);
+        }
+
+        public float GetStealCost(PickpocketSlotState state)
+        {
+            if (state == null || state.RealSlot == null || state.RealSlot.Item == null) return 0f;
+
+            float baseCost = state.RealSlot.Item.PickpocketDifficulty *
+                             AttentionPerDifficultyLevel * StealCostMultiplier;
+            float cost = baseCost + (_stealCount * StealCostIncrement);
+            cost *= (1f - SkillValue * SkillCostReduction);
+            cost *= _environmentMultiplier;
+            if (_currentTarget != null && _currentTarget.IsSleeping) cost *= SleepingMultiplier;
+            return Mathf.Max(1f, cost);
+        }
+
+        public float GetPlantCost(PlayerInventory.InventorySlot playerSlot)
+        {
+            if (playerSlot == null || playerSlot.Item == null) return 0f;
+
+            float cost = playerSlot.Item.PickpocketDifficulty *
+                         AttentionPerDifficultyLevel * plantAttentionMultiplier;
+            cost *= (1f - SkillValue * SkillCostReduction);
+            cost *= _environmentMultiplier;
+            if (_currentTarget != null && _currentTarget.IsSleeping) cost *= SleepingMultiplier;
+            return Mathf.Max(1f, cost);
+        }
+
+        public bool WouldBeCaught(float additionalAttention)
+        {
+            return CurrentAttention + additionalAttention >= CriticalThreshold;
+        }
+
         public bool TryRevealSlot(PickpocketSlotState state)
         {
             if (!IsActive || state == null || state.IsRevealed || state.IsStolen) return false;
             if (CurrentState == PickpocketState.Caught) return false;
 
-            float cost = BaseRevealCost + (_revealCount * RevealCostIncrement);
-            cost *= (1f - SkillValue * SkillCostReduction);
-            cost *= ComputeEnvironmentMultiplier();
-            if (_currentTarget.IsSleeping) cost *= SleepingMultiplier;
-            cost = Mathf.Max(0.5f, cost);
-
+            float cost = GetRevealCost();
             float newAttention = CurrentAttention + cost;
-            if (newAttention >= CriticalThreshold) { CatchPlayer("Внимание критично при осмотре"); return false; }
+            if (newAttention >= CriticalThreshold)
+            {
+                OnActionFailed?.Invoke("Слишком рискованно: вас заметят");
+                CatchPlayer("Внимание критично при осмотре");
+                return false;
+            }
 
             CurrentAttention = newAttention;
             _revealCount++;
@@ -240,18 +290,22 @@ namespace Game.RPG
 
         public bool TryStealSlot(PickpocketSlotState state)
         {
-            if (!IsActive || state == null || !state.IsRevealed || state.IsEmpty || state.IsStolen) return false;
+            if (!IsActive || state == null || !state.IsRevealed || state.IsEmpty || state.IsStolen)
+            {
+                if (state != null && !state.IsRevealed)
+                    OnActionFailed?.Invoke("Сначала обыщите этот слот");
+                return false;
+            }
             if (CurrentState == PickpocketState.Caught) return false;
 
-            float baseCost = state.RealSlot.Item.PickpocketDifficulty * AttentionPerDifficultyLevel * StealCostMultiplier;
-            float cost = baseCost + (_stealCount * StealCostIncrement);
-            cost *= (1f - SkillValue * SkillCostReduction);
-            cost *= ComputeEnvironmentMultiplier();
-            if (_currentTarget.IsSleeping) cost *= SleepingMultiplier;
-            cost = Mathf.Max(1f, cost);
-
+            float cost = GetStealCost(state);
             float newAttention = CurrentAttention + cost;
-            if (newAttention >= CriticalThreshold) { CatchPlayer("Внимание критично при краже"); return false; }
+            if (newAttention >= CriticalThreshold)
+            {
+                OnActionFailed?.Invoke("Слишком рискованно: вас заметят");
+                CatchPlayer("Внимание критично при краже");
+                return false;
+            }
 
             CurrentAttention = newAttention;
             _stealCount++;
@@ -271,19 +325,27 @@ namespace Game.RPG
             if (!IsActive || playerSlot == null || playerSlot.Item == null) return false;
             if (targetSlot == null || targetSlot.IsStolen) return false;
             if (CurrentState == PickpocketState.Caught) return false;
-            if (!targetSlot.IsRevealed || !targetSlot.IsEmpty) return false;
 
-            if (targetSlot.RealSlot != null && !targetSlot.RealSlot.CanPlant) return false;
+            if (!targetSlot.IsRevealed || !targetSlot.IsEmpty)
+            {
+                OnActionFailed?.Invoke("Нужен пустой раскрытый слот");
+                return false;
+            }
 
-            float baseCost = playerSlot.Item.PickpocketDifficulty * AttentionPerDifficultyLevel * plantAttentionMultiplier;
-            float cost = baseCost;
-            cost *= (1f - SkillValue * SkillCostReduction);
-            cost *= ComputeEnvironmentMultiplier();
-            if (_currentTarget.IsSleeping) cost *= SleepingMultiplier;
-            cost = Mathf.Max(1f, cost);
+            if (targetSlot.RealSlot != null && !targetSlot.RealSlot.CanPlant)
+            {
+                OnActionFailed?.Invoke("Сюда нельзя подложить предмет");
+                return false;
+            }
 
+            float cost = GetPlantCost(playerSlot);
             float newAttention = CurrentAttention + cost;
-            if (newAttention >= CriticalThreshold) { CatchPlayer("Внимание критично при подкладывании"); return false; }
+            if (newAttention >= CriticalThreshold)
+            {
+                OnActionFailed?.Invoke("Слишком рискованно: вас заметят");
+                CatchPlayer("Внимание критично при подкладывании");
+                return false;
+            }
 
             CurrentAttention = newAttention;
 
@@ -334,6 +396,7 @@ namespace Game.RPG
             if (_currentTarget != null) _currentTarget.SetPenalty(PenaltyOnCaught);
 
             CurrentState = PickpocketState.Caught;
+            OnCaught?.Invoke(reason);
             OnStateChanged?.Invoke();
             StartCoroutine(EndAfterDelay(1.5f));
         }
@@ -399,6 +462,7 @@ namespace Game.RPG
             // 🛠 4. Очистка
             _currentTarget = null;
             _container = null;
+            _environmentMultiplier = 1f;
             _sessionSlots.Clear();
             CurrentState = PickpocketState.Idle;
             CurrentAttention = 0f;
@@ -419,6 +483,7 @@ namespace Game.RPG
             // Сброс без штрафов (вызывается из OnModalHide, если окно закрыли извне)
             _currentTarget = null;
             _container = null;
+            _environmentMultiplier = 1f;
             _sessionSlots.Clear();
             CurrentState = PickpocketState.Idle;
             CurrentAttention = 0f;

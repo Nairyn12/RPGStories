@@ -14,6 +14,7 @@ namespace Game.RPG
 
         private PlayerControls _controls;
         private PickpocketInfo _currentTarget;
+        private readonly Collider[] _npcBuffer = new Collider[16];
 
         private void Awake() => _controls = new PlayerControls();
 
@@ -41,14 +42,19 @@ namespace Game.RPG
                 return;
             }
 
-            var targets = Physics.OverlapSphere(transform.position, searchRadius, npcLayer);
+            int count = Physics.OverlapSphereNonAlloc(
+                transform.position, searchRadius, _npcBuffer, npcLayer, QueryTriggerInteraction.Ignore);
+
             PickpocketInfo nearest = null;
             float bestDist = float.MaxValue;
-            foreach (var col in targets)
+            for (int i = 0; i < count; i++)
             {
+                var col = _npcBuffer[i];
+                if (col == null) continue;
+
                 var info = col.GetComponentInParent<PickpocketInfo>();
                 if (info == null) continue;
-                // Нельзя обокрасть мёртвого через воровство (только лут)
+                // РќРµР»СЊР·СЏ РѕР±РѕРєСЂР°СЃС‚СЊ РјС‘СЂС‚РІРѕРіРѕ С‡РµСЂРµР· РІРѕСЂРѕРІСЃС‚РІРѕ (С‚РѕР»СЊРєРѕ Р»СѓС‚)
                 if (info.Container != null && info.Container.IsOwnerDead) continue;
                 float dist = Vector3.Distance(transform.position, info.transform.position);
                 if (dist < bestDist) { bestDist = dist; nearest = info; }
@@ -63,7 +69,7 @@ namespace Game.RPG
             _currentTarget = target;
 
             if (target != null)
-                OnPickpocketPromptChanged?.Invoke("[F] Обокрасть");
+                OnPickpocketPromptChanged?.Invoke("[F] РћР±РѕРєСЂР°СЃС‚СЊ");
             else
                 OnPickpocketPromptChanged?.Invoke(null);
         }
@@ -74,7 +80,7 @@ namespace Game.RPG
 
             if (PickpocketManager.Instance == null)
             {
-                Debug.LogError("[Pickpocket] PickpocketManager не найден!");
+                Debug.LogError("[Pickpocket] PickpocketManager РЅРµ РЅР°Р№РґРµРЅ!");
                 return;
             }
 
@@ -84,8 +90,8 @@ namespace Game.RPG
 
             PickpocketManager.Instance.StartPickpocket(_currentTarget, stats, inventory, (success) =>
             {
-                if (success) Debug.Log("[Pickpocket] Успех.");
-                else Debug.Log("[Pickpocket] Провал.");
+                if (success) Debug.Log("[Pickpocket] РЈСЃРїРµС….");
+                else Debug.Log("[Pickpocket] РџСЂРѕРІР°Р».");
             });
         }
     }

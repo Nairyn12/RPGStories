@@ -67,6 +67,10 @@ namespace Game.RPG
         private float _maxFallHeight;
         private bool _wasGroundedLastFrame;
 
+        // Кэш статов: не дергаем PlayerStats.GetStat каждый FixedUpdate
+        private float _speedStatMultiplier = 1f;
+        private float _acrobaticsValue = 0f;
+
         [SerializeField] private PlayerAnimator playerAnimator;
 
         private void Awake()
@@ -176,6 +180,18 @@ namespace Game.RPG
             _maxFallHeight = transform.position.y;
 
             if (health != null) health.OnDamaged += HandleDamageStun;
+            if (stats != null)
+            {
+                stats.OnStatsChanged += RefreshStatCache;
+                RefreshStatCache();
+            }
+        }
+
+        private void RefreshStatCache()
+        {
+            if (stats == null) return;
+            _speedStatMultiplier = 1f + stats.GetStat(StatType.Speed) * speedBonusPerPoint;
+            _acrobaticsValue = stats.GetStat(StatType.Acrobatics);
         }
 
         private void Update()
@@ -213,7 +229,7 @@ namespace Game.RPG
             Vector3 desiredDir = (camForward * _moveInput.y + camRight * _moveInput.x);
             if (desiredDir.sqrMagnitude > 1f) desiredDir.Normalize();
 
-            float statSpeedMultiplier = 1f + (stats.GetStat(StatType.Speed) * speedBonusPerPoint);
+            float statSpeedMultiplier = _speedStatMultiplier;
 
             float targetSpeed = 0f;
             if (desiredDir.sqrMagnitude > 0.01f)
@@ -301,7 +317,7 @@ namespace Game.RPG
 
             if (!_isGrounded || _isJumpingAnticipation) return;
 
-            float acroMult = 1f + (stats.GetStat(StatType.Acrobatics) * acrobaticsBonusPerPoint);
+            float acroMult = 1f + (_acrobaticsValue * acrobaticsBonusPerPoint);
 
             // Кувырок (Dodge) оставляем мгновенным, чтобы был отзывчивым
             if (combatState != null && combatState.IsInCombat)
@@ -377,7 +393,7 @@ namespace Game.RPG
                     float fallDistance = _maxFallHeight - transform.position.y;
 
                     // Считаем безопасную высоту с учетом Акробатики
-                    float currentSafeHeight = baseSafeFallHeight + (stats.GetStat(StatType.Acrobatics) * acrobaticsFallResistance);
+                    float currentSafeHeight = baseSafeFallHeight + (_acrobaticsValue * acrobaticsFallResistance);
 
                     if (fallDistance > currentSafeHeight)
                     {
@@ -421,6 +437,7 @@ namespace Game.RPG
         private void OnDestroy()
         {
             if (health != null) health.OnDamaged -= HandleDamageStun;
+            if (stats != null) stats.OnStatsChanged -= RefreshStatCache;
         }
 
         private void HandleDamageStun()

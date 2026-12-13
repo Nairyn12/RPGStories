@@ -32,6 +32,7 @@ namespace Game.RPG
 
         public event Action OnInventoryChanged;
         public event Action OnEquipmentChanged;
+        public event Action<string> OnEquipBlocked;
 
         private void Awake()
         {
@@ -92,32 +93,208 @@ namespace Game.RPG
         }
 
         // ==== ЭКИПИРОВКА ====
+        public bool IsEquippable(ItemDataSO item)
+        {
+            return item is WeaponItemSO
+                || item is ArmorItemSO
+                || item is HelmetItemSO
+                || item is ShieldItemSO
+                || item is RingItemSO;
+        }
+
+        private EquipmentType FreeRingSlot()
+        {
+            if (GetEquippedSlot(EquipmentType.Ring1) == null) return EquipmentType.Ring1;
+            if (GetEquippedSlot(EquipmentType.Ring2) == null) return EquipmentType.Ring2;
+            return EquipmentType.Ring1;
+        }
+
+        private EquipmentType GetDefaultTargetSlot(ItemDataSO item)
+        {
+            if (item is WeaponItemSO) return EquipmentType.Weapon;
+            if (item is ArmorItemSO) return EquipmentType.Armor;
+            if (item is HelmetItemSO) return EquipmentType.Helmet;
+            if (item is ShieldItemSO) return EquipmentType.Shield;
+            if (item is RingItemSO) return FreeRingSlot();
+            return item != null ? item.EquipSlot : EquipmentType.None;
+        }
+
+        public bool IsSlotBlocked(EquipmentType type)
+        {
+            if (type != EquipmentType.Shield) return false;
+
+            var weaponSlot = GetEquippedSlot(EquipmentType.Weapon);
+            var weapon = weaponSlot != null ? weaponSlot.Item as WeaponItemSO : null;
+            return weapon != null && weapon.BlocksShield;
+        }
+
+        public void NotifyEquipBlocked(string reason)
+        {
+            if (!string.IsNullOrEmpty(reason))
+                OnEquipBlocked?.Invoke(reason);
+        }
+
         public void EquipItem(InventorySlot targetSlot)
         {
-            if (targetSlot == null || targetSlot.Item == null || targetSlot.Item.EquipSlot == EquipmentType.None) return;
+            if (targetSlot == null || targetSlot.Item == null) return;
+            if (!IsEquippable(targetSlot.Item)) return;
 
-            EquipmentType type = targetSlot.Item.EquipSlot;
+            TryEquipItem(targetSlot, GetDefaultTargetSlot(targetSlot.Item));
+        }
 
-            var currentEquipped = _slots.Find(s => s.EquippedSlot == type);
+        public bool TryEquipItem(InventorySlot targetSlot, EquipmentType targetType)
+        {
+            if (targetSlot == null || targetSlot.Item == null) return false;
+            if (!IsEquippable(targetSlot.Item)) return false;
 
-            if (currentEquipped != null && currentEquipped != targetSlot)
+            if (targetType == EquipmentType.None)
+                targetType = GetDefaultTargetSlot(targetSlot.Item);
+
+            if (targetSlot.Item is RingItemSO &&
+                targetType != EquipmentType.Ring1 &&
+                targetType != EquipmentType.Ring2)
             {
-                UnequipItem(type);
+                targetType = FreeRingSlot();
             }
 
-            targetSlot.EquippedSlot = type;
-
-            if (targetSlot.Item is ArmorItemSO armor)
+            string reason;
+            if (!CanEquipInSlot(targetSlot.Item, targetType, out reason))
             {
-                foreach (var mod in armor.Modifiers) stats.AddModifier(mod);
+                OnEquipBlocked?.Invoke(reason);
+                return false;
             }
-            else if (targetSlot.Item is WeaponItemSO weapon)
-            {
+
+            // Если этот предмет уже надет — снимаем, чтобы не задвоить модификаторы
+            if (targetSlot.EquippedSlot != EquipmentType.None)
+                UnequipItem(targetSlot.EquippedSlot);
+
+            // Освобождаем целевой слот
+            var current = _slots.Find(s => s.EquippedSlot == targetType && s != targetSlot);
+            if (current != null)
+                UnequipItem(targetType);
+
+            targetSlot.EquippedSlot = targetType;
+            ApplyItemModifiers(targetSlot.Item, targetSlot);
+
+            if (targetSlot.Item is WeaponItemSO weapon && combat != null)
                 combat.EquipWeapon(weapon);
-            }
 
             OnInventoryChanged?.Invoke();
             OnEquipmentChanged?.Invoke();
+            return true;
+        }
+
+        private bool CanEquipInSlot(ItemDataSO item, EquipmentType targetType, out string reason)
+        {
+            reason = null;
+
+            if (item is WeaponItemSO weapon)
+            {
+                if (targetType != EquipmentType.Weapon)
+                {
+                    reason = "Оружие надевается только в слот оружия";
+                    return false;
+                }
+
+                if (weapon.BlocksShield && GetEquippedSlot(EquipmentType.Shield) != null)
+                {
+                    reason = "Снимите щит, чтобы взять двуручное или стрелковое оружие";
+                    return false;
+                }
+
+                return true;
+            }
+
+            if (item is ArmorItemSO)
+            {
+                if (targetType != EquipmentType.Armor)
+                {
+                    reason = "Броня надевается только в слот брони";
+                    return false;
+                }
+                return true;
+            }
+
+            if (item is HelmetItemSO)
+            {
+                if (targetType != EquipmentType.Helmet)
+                {
+                    reason = "Шлем надевается только в слот шлема";
+                    return false;
+                }
+                return true;
+            }
+
+            if (item is ShieldItemSO)
+            {
+                if (targetType != EquipmentType.Shield)
+                {
+                    reason = "Щит надевается только в слот щита";
+                    return false;
+                }
+
+                var weaponSlot = GetEquippedSlot(EquipmentType.Weapon);
+                var equippedWeapon = weaponSlot != null ? weaponSlot.Item as WeaponItemSO : null;
+                if (equippedWeapon != null && equippedWeapon.BlocksShield)
+                {
+                    reason = "Нельзя взять щит с двуручным или стрелковым оружием";
+                    return false;
+                }
+
+                return true;
+            }
+
+            if (item is RingItemSO)
+            {
+                if (targetType != EquipmentType.Ring1 && targetType != EquipmentType.Ring2)
+                {
+                    reason = "Кольцо надевается только в слот кольца";
+                    return false;
+                }
+                return true;
+            }
+
+            reason = "Этот предмет нельзя надеть";
+            return false;
+        }
+
+        private List<StatModifier> GetItemModifiers(ItemDataSO item)
+        {
+            if (item is ArmorItemSO armor) return armor.Modifiers;
+            if (item is HelmetItemSO helmet) return helmet.Modifiers;
+            if (item is ShieldItemSO shield) return shield.Modifiers;
+            if (item is RingItemSO ring) return ring.Modifiers;
+            return null;
+        }
+
+        private string UniqueModifierSource(StatModifier modifier, InventorySlot owner)
+        {
+            string baseId = string.IsNullOrEmpty(modifier.SourceId) ? "item" : modifier.SourceId;
+            return baseId + "#" + (owner != null ? owner.GetHashCode() : 0);
+        }
+
+        private void ApplyItemModifiers(ItemDataSO item, InventorySlot owner)
+        {
+            if (stats == null) return;
+            var modifiers = GetItemModifiers(item);
+            if (modifiers == null) return;
+
+            foreach (var mod in modifiers)
+            {
+                var copy = mod;
+                copy.SourceId = UniqueModifierSource(mod, owner);
+                stats.AddModifier(copy);
+            }
+        }
+
+        private void RemoveItemModifiers(ItemDataSO item, InventorySlot owner)
+        {
+            if (stats == null) return;
+            var modifiers = GetItemModifiers(item);
+            if (modifiers == null) return;
+
+            foreach (var mod in modifiers)
+                stats.RemoveModifiersBySource(UniqueModifierSource(mod, owner));
         }
 
         public void UnequipItem(EquipmentType type)
@@ -126,15 +303,10 @@ namespace Game.RPG
             if (equipped == null) return;
 
             equipped.EquippedSlot = EquipmentType.None;
+            RemoveItemModifiers(equipped.Item, equipped);
 
-            if (equipped.Item is ArmorItemSO armor)
-            {
-                foreach (var mod in armor.Modifiers) stats.RemoveModifiersBySource(mod.SourceId);
-            }
-            else if (equipped.Item is WeaponItemSO)
-            {
+            if (equipped.Item is WeaponItemSO && combat != null)
                 combat.EquipWeapon(null);
-            }
 
             OnInventoryChanged?.Invoke();
             OnEquipmentChanged?.Invoke();
@@ -187,7 +359,7 @@ namespace Game.RPG
                 consumable.Use(gameObject);
                 RemoveItem(slot, 1);
             }
-            else if (slot.Item.EquipSlot != EquipmentType.None)
+            else if (IsEquippable(slot.Item))
             {
                 if (slot.EquippedSlot != EquipmentType.None) UnequipItem(slot.EquippedSlot);
                 else EquipItem(slot);
@@ -262,10 +434,8 @@ namespace Game.RPG
             // 1. Снимаем старые модификаторы
             foreach (var slot in _slots)
             {
-                if (slot.EquippedSlot != EquipmentType.None && slot.Item is ArmorItemSO armor && stats != null)
-                {
-                    foreach (var mod in armor.Modifiers) stats.RemoveModifiersBySource(mod.SourceId);
-                }
+                if (slot.EquippedSlot != EquipmentType.None)
+                    RemoveItemModifiers(slot.Item, slot);
             }
 
             _slots.Clear();
@@ -297,14 +467,9 @@ namespace Game.RPG
                 // Возвращаем модификаторы
                 if (newSlot.EquippedSlot != EquipmentType.None)
                 {
-                    if (item is ArmorItemSO armor && stats != null)
-                    {
-                        foreach (var mod in armor.Modifiers) stats.AddModifier(mod);
-                    }
-                    else if (item is WeaponItemSO weapon && combat != null)
-                    {
+                    ApplyItemModifiers(item, newSlot);
+                    if (item is WeaponItemSO weapon && combat != null)
                         combat.EquipWeapon(weapon);
-                    }
                 }
             }
 

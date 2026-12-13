@@ -171,15 +171,27 @@ namespace Game.RPG
         {
             if (_currentInteractive != ModalType.None)
             {
-                // 🛠 Если это воровство — вызываем ExitByUser, чтобы посчитать штраф
+                // Воровство — выход со штрафом
                 if (_currentInteractive == ModalType.Pickpocket && PickpocketManager.Instance != null)
                 {
                     PickpocketManager.Instance.ExitByUser();
                     return;
                 }
 
+                // Взлом — отмена без поломки отмычки
+                if (_currentInteractive == ModalType.Lockpick && LockpickingManager.Instance != null)
+                {
+                    LockpickingManager.Instance.CancelLockpick();
+                    return;
+                }
+
                 CloseCurrent(ModalCategory.Interactive);
+                return;
             }
+
+            // Esc закрывает и информационные окна (инвентарь, журнал, статы)
+            if (_currentInfo != ModalType.None)
+                CloseCurrent(ModalCategory.Info);
         }
 
         /// <summary>
@@ -219,7 +231,12 @@ namespace Game.RPG
 
             if (playerHUD != null) playerHUD.SetActive(snap.ShowHUD);
             if (hotbarPanel != null) hotbarPanel.SetActive(snap.ShowHUD);
-            if (interactionUI != null) interactionUI.SetActive(snap.ShowPrompts);
+
+            // Панелью подсказок владеет InteractionUI. Здесь можно только скрыть её
+            // на время модального окна; включать обратно нельзя — иначе после
+            // закрытия окна всплывает устаревшая подсказка.
+            if (interactionUI != null && !snap.ShowPrompts)
+                interactionUI.SetActive(false);
 
             if (logStateChanges)
                 Debug.Log($"[ModalManager] System={_currentSystem}, Info={_currentInfo}, Interactive={_currentInteractive}, Paused={snap.IsPaused}");

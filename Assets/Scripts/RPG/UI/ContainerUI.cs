@@ -13,6 +13,9 @@ namespace Game.RPG
         [SerializeField] private GameObject containerSlotPrefab;
         [SerializeField] private UnityEngine.UI.Button takeAllButton;
 
+        [Tooltip("Минимум видимых ячеек сундука, даже если он пуст")]
+        [SerializeField] private int minSlots = 16;
+
         // ==== IModalWindow ====
         public ModalType Type => ModalType.Chest;
         public ModalCategory Category => ModalCategory.Interactive;
@@ -114,6 +117,13 @@ namespace Game.RPG
             // 🛠 Каждый раз берём АКТУАЛЬНЫЙ список из контейнера
             var slots = _currentContainer.GetLootableSlots();
 
+            int itemCount = 0;
+            foreach (var slot in slots)
+                if (!slot.IsEmpty) itemCount++;
+
+            int targetCount = Mathf.Max(minSlots, itemCount);
+            int spawned = 0;
+
             foreach (var slot in slots)
             {
                 if (slot.IsEmpty) continue;
@@ -122,6 +132,17 @@ namespace Game.RPG
                 {
                     slotUI.Setup(slot, _currentContainer);
                     _spawnedSlots.Add(slotUI);
+                    spawned++;
+                }
+            }
+
+            for (int i = spawned; i < targetCount; i++)
+            {
+                var obj = Instantiate(containerSlotPrefab, containerGridParent);
+                if (obj.TryGetComponent(out ChestSlotUI emptyUI))
+                {
+                    emptyUI.Setup(null, _currentContainer);
+                    _spawnedSlots.Add(emptyUI);
                 }
             }
         }

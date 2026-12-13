@@ -23,7 +23,7 @@ namespace Game.RPG
 
         public string GetInteractionText()
         {
-            return isLocked ? $"Взломать замок (Сложность: {lockDifficulty})" : "Открыть";
+            return isLocked ? $"Взломать замок · сложность {lockDifficulty}" : "Открыть сундук";
         }
 
         public void Interact(GameObject interactor)

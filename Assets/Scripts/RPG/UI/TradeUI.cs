@@ -18,12 +18,14 @@ namespace Game.RPG
         [SerializeField] private Transform playerOfferGrid;
         [SerializeField] private Slider playerGoldSlider;
         [SerializeField] private TextMeshProUGUI playerGoldText;
+        [SerializeField] private TextMeshProUGUI playerTotalGoldText;
 
         [Header("Merchant UI")]
         [SerializeField] private Transform merchantInvGrid;
         [SerializeField] private Transform merchantOfferGrid;
         [SerializeField] private Slider merchantGoldSlider;
         [SerializeField] private TextMeshProUGUI merchantGoldText;
+        [SerializeField] private TextMeshProUGUI merchantTotalGoldText;
 
         [Header("Deal UI")]
         [SerializeField] private TextMeshProUGUI statusText;
@@ -31,6 +33,9 @@ namespace Game.RPG
         [SerializeField] private Button balanceButton;
         [SerializeField] private Button closeButton;
         [SerializeField] private GameObject tradeSlotPrefab;
+
+        [Tooltip("Минимум видимых ячеек в инвентарных сетках торговли")]
+        [SerializeField] private int minInventorySlots = 16;
 
         // ==== IModalWindow ====
         public ModalType Type => ModalType.Trade;
@@ -51,6 +56,7 @@ namespace Game.RPG
         private int _merchantTotalGold;
 
         private List<GameObject> _spawnedSlots = new();
+        private bool _suppressInventoryRefresh;
 
         private void Awake()
         {
@@ -112,6 +118,12 @@ namespace Game.RPG
             _playerGoldAmount = 0;
             _merchantGoldAmount = 0;
 
+            if (_playerInventory != null)
+            {
+                _playerInventory.OnInventoryChanged -= HandlePlayerInventoryChanged;
+                _playerInventory.OnInventoryChanged += HandlePlayerInventoryChanged;
+            }
+
             SetupSliders();
 
             balanceButton.onClick.RemoveAllListeners();
@@ -134,11 +146,21 @@ namespace Game.RPG
             IsOpen = false;
             if (tradePanel != null) tradePanel.SetActive(false);
 
+            if (_playerInventory != null)
+                _playerInventory.OnInventoryChanged -= HandlePlayerInventoryChanged;
+
             // 🛠 УБРАЛИ: InventoryUI.Instance.ForceClose();
 
             _merchant = null;
             _playerOffer.Clear();
             _merchantOffer.Clear();
+            _suppressInventoryRefresh = false;
+        }
+
+        private void HandlePlayerInventoryChanged()
+        {
+            if (_suppressInventoryRefresh || !IsOpen) return;
+            RefreshUI();
         }
 
 
@@ -169,14 +191,36 @@ namespace Game.RPG
             foreach (var s in _spawnedSlots) Destroy(s);
             _spawnedSlots.Clear();
 
+            int playerCount = 0;
             foreach (var slot in _playerInventory.Slots)
             {
-                if (slot.EquippedSlot != EquipmentType.None || slot.Item.ItemId == "gold" || _playerOffer.Contains(slot)) continue;
+                if (slot.Item == null || _playerOffer.Contains(slot)) continue;
 
-                int price = TradeManager.CalculateSellPrice(slot.Item, _stats, _rep, _merchant.Faction);
-                CreateSlot(playerInvGrid, slot.Item, slot.Amount, price, () => { _playerOffer.Add(slot); RefreshUI(); });
+                if (slot.EquippedSlot != EquipmentType.None)
+                {
+                    CreateSlot(playerInvGrid, slot.Item, slot.Amount, 0, null,
+                        "", "Надето — снимите, чтобы продать",
+                        new Color(0.62f, 0.62f, 0.62f, 1f));
+                }
+                else if (slot.Item.ItemId == "gold")
+                {
+                    CreateSlot(playerInvGrid, slot.Item, slot.Amount, 0, null,
+                        "", "Валюта",
+                        new Color(1f, 0.9f, 0.55f, 1f));
+                }
+                else
+                {
+                    int price = TradeManager.CalculateSellPrice(slot.Item, _stats, _rep, _merchant.Faction);
+                    CreateSlot(playerInvGrid, slot.Item, slot.Amount, price,
+                        () => { _playerOffer.Add(slot); RefreshUI(); });
+                }
+
+                playerCount++;
             }
+            for (int i = playerCount; i < Mathf.Max(minInventorySlots, playerCount); i++)
+                CreateEmptySlot(playerInvGrid);
 
+            int merchantCount = 0;
             var merchantItems = _merchant.Container.GetTradeableSlots();
             foreach (var slot in merchantItems)
             {
@@ -184,9 +228,21 @@ namespace Game.RPG
                 if (slot.Item.IsUnique && _stats.GetStat(StatType.Persuasion) < _merchant.RequiredPersuasionForUnique || _merchantOffer.Contains(slot))
                     continue;
 
+                string status = slot.WasPlanted
+                    ? "Подложено вами"
+                    : slot.WasSoldByPlayer
+                        ? "Продано вами"
+                        : slot.IsEquipped
+                            ? "Надето на торговце"
+                            : "Товар торговца";
+
                 int price = TradeManager.CalculateBuyPrice(slot.Item, _stats, _rep, _merchant.Faction);
-                CreateSlot(merchantInvGrid, slot.Item, slot.Amount, price, () => { _merchantOffer.Add(slot); RefreshUI(); });
+                CreateSlot(merchantInvGrid, slot.Item, slot.Amount, price,
+                    () => { _merchantOffer.Add(slot); RefreshUI(); }, "", status);
+                merchantCount++;
             }
+            for (int i = merchantCount; i < Mathf.Max(minInventorySlots, merchantCount); i++)
+                CreateEmptySlot(merchantInvGrid);
 
             foreach (var slot in _playerOffer)
             {
@@ -201,12 +257,45 @@ namespace Game.RPG
             }
 
             UpdateDealStatus();
+            UpdateScrollbars();
         }
 
-        private void CreateSlot(Transform parent, ItemDataSO item, int amount, int price, System.Action onClick, string overrideText = "")
+        private void UpdateScrollbars()
+        {
+            UpdateScrollbar(playerInvGrid);
+            UpdateScrollbar(merchantInvGrid);
+        }
+
+        private void UpdateScrollbar(Transform content)
+        {
+            if (content == null) return;
+
+            var scroll = content.GetComponentInParent<UnityEngine.UI.ScrollRect>();
+            var rt = content as RectTransform;
+            if (scroll == null || scroll.viewport == null || rt == null) return;
+
+            Canvas.ForceUpdateCanvases();
+            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
+
+            bool overflow = rt.rect.height > scroll.viewport.rect.height + 1f;
+            if (scroll.verticalScrollbar != null)
+                scroll.verticalScrollbar.gameObject.SetActive(overflow);
+
+            if (!overflow)
+                scroll.verticalNormalizedPosition = 1f;
+        }
+
+        private void CreateSlot(Transform parent, ItemDataSO item, int amount, int price, System.Action onClick, string overrideText = "", string tooltipStatus = null, Color? iconColor = null)
         {
             var obj = Instantiate(tradeSlotPrefab, parent);
-            obj.GetComponent<TradeSlotUI>().Setup(item, amount, price, onClick, overrideText);
+            obj.GetComponent<TradeSlotUI>().Setup(item, amount, price, onClick, overrideText, tooltipStatus, iconColor);
+            _spawnedSlots.Add(obj);
+        }
+
+        private void CreateEmptySlot(Transform parent)
+        {
+            var obj = Instantiate(tradeSlotPrefab, parent);
+            obj.GetComponent<TradeSlotUI>().Setup(null, 0, 0, null);
             _spawnedSlots.Add(obj);
         }
 
@@ -218,8 +307,15 @@ namespace Game.RPG
             int difference = merchantItemsValue - playerItemsValue;
             int finalBalance = difference - _playerGoldAmount + _merchantGoldAmount;
 
-            playerGoldText.text = $"Вы даете: {_playerGoldAmount} g";
-            merchantGoldText.text = $"Торговец дает: {_merchantGoldAmount} g";
+            if (playerTotalGoldText != null)
+                playerTotalGoldText.text = $"У вас: {_playerTotalGold} g";
+            if (merchantTotalGoldText != null)
+                merchantTotalGoldText.text = $"У торговца: {_merchantTotalGold} g";
+
+            if (playerGoldText != null)
+                playerGoldText.text = $"Вы даете: {_playerGoldAmount} g";
+            if (merchantGoldText != null)
+                merchantGoldText.text = $"Торговец дает: {_merchantGoldAmount} g";
 
             if (_playerOffer.Count == 0 && _merchantOffer.Count == 0 && _playerGoldAmount == 0 && _merchantGoldAmount == 0)
             {
@@ -290,11 +386,27 @@ namespace Game.RPG
             _playerOffer.Clear();
             _merchantOffer.Clear();
 
+            bool previousSuppress = _suppressInventoryRefresh;
+            _suppressInventoryRefresh = true;
+
             foreach (var slot in pOffer)
             {
                 int amount = slot.Amount;
                 _playerInventory.RemoveItem(slot, amount);
-                _merchant.Container.AddItem(slot.Item, amount);
+
+                // Проданный товар должен попасть в ассортимент торговца,
+                // а не в дефолтный «лут, который можно только украсть».
+                var added = _merchant.Container.AddItem(slot.Item, amount, preventStacking: true);
+                if (added != null)
+                {
+                    added.CanSteal = true;
+                    added.CanTrade = true;
+                    added.CanLoot = true;
+                    added.CanPlant = false;
+                    added.IsEquipped = false;
+                    added.WasPlanted = false;
+                    added.WasSoldByPlayer = true;
+                }
             }
 
             foreach (var slot in mOffer)
@@ -326,6 +438,8 @@ namespace Game.RPG
 
             _playerGoldAmount = 0;
             _merchantGoldAmount = 0;
+
+            _suppressInventoryRefresh = previousSuppress;
 
             SetupSliders();
             RefreshUI();

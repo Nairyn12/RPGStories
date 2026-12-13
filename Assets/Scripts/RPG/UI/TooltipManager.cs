@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Game.RPG
 {
@@ -21,6 +22,11 @@ namespace Game.RPG
 
         public void ShowTooltip(ItemDataSO item, Vector2 position)
         {
+            ShowTooltip(item, position, null);
+        }
+
+        public void ShowTooltip(ItemDataSO item, Vector2 position, string statusLine)
+        {
             if (item == null || tooltipPanel == null) return;
 
             tooltipPanel.SetActive(true);
@@ -35,11 +41,32 @@ namespace Game.RPG
             }
             else if (item is WeaponItemSO weapon)
             {
-                statsText.text += $"Урон: {weapon.BaseDamage}\n";
+                statsText.text += $"РЈСЂРѕРЅ: {weapon.BaseDamage}\n";
             }
 
-            // Двигаем панель (делаем небольшой отступ от курсора)
-            tooltipPanel.transform.position = position + new Vector2(20, -20);
+            if (!string.IsNullOrEmpty(statusLine))
+                statsText.text += statusLine + "\n";
+
+            // Р”РІРёРіР°РµРј РїР°РЅРµР»СЊ (РЅРµР±РѕР»СЊС€РѕР№ РѕС‚СЃС‚СѓРї РѕС‚ РєСѓСЂСЃРѕСЂР°) Рё РґРµСЂР¶РёРј РµС‘ РІ РїСЂРµРґРµР»Р°С… СЌРєСЂР°РЅР°
+            var rt = tooltipPanel.transform as RectTransform;
+            if (rt != null)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
+
+                var canvas = tooltipPanel.GetComponentInParent<Canvas>();
+                float scale = canvas != null ? canvas.scaleFactor : 1f;
+                Vector2 size = rt.rect.size * scale;
+
+                Vector2 pos = position + new Vector2(20f, -20f);
+                pos.x = Mathf.Clamp(pos.x, 0f, Mathf.Max(0f, Screen.width - size.x));
+                pos.y = Mathf.Clamp(pos.y, Mathf.Min(size.y, Screen.height), Screen.height);
+
+                tooltipPanel.transform.position = pos;
+            }
+            else
+            {
+                tooltipPanel.transform.position = position + new Vector2(20, -20);
+            }
         }
 
         public void HideTooltip()

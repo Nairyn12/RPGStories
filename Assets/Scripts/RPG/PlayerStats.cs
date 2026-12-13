@@ -32,6 +32,9 @@ namespace Game.RPG
         private readonly Dictionary<string, int> _baseSkillValues = new();
         private readonly List<StatModifier> _modifiers = new();
 
+        // Кэш веток: Resources.LoadAll вызывается один раз, а не на каждый GetStat
+        private SkillBranchSO[] _branches;
+
         public event Action OnStatsChanged;
         public event Action<StatType, float> OnStatChanged;
 
@@ -41,6 +44,10 @@ namespace Game.RPG
         private void Awake()
         {
             skillPoints = 4; // 🛠 Стартовые 4 очка
+
+            // Один раз грузим каталог веток. Дальше GetStat работает без Resources.LoadAll.
+            _branches = Resources.LoadAll<SkillBranchSO>("Branches");
+
             SkillCheckService.Register(this);
         }
 
@@ -86,7 +93,9 @@ namespace Game.RPG
             // Для этого в коде мы можем пробежаться по всем ассетам (или закешировать их при старте)
             // Для оптимизации лучше сделать кеш, но для MVP сгодится и так:
             int sum = 0;
-            var allBranches = Resources.LoadAll<SkillBranchSO>("Branches"); // Папка с ветками
+            var allBranches = _branches;
+            if (allBranches == null) return 0;
+
             foreach (var branch in allBranches)
             {
                 // Если это та самая ветка (например, Акробатика)
@@ -105,7 +114,9 @@ namespace Game.RPG
         private int GetAttributeSum(StatType attributeType)
         {
             int sum = 0;
-            var allBranches = Resources.LoadAll<SkillBranchSO>("Branches");
+            var allBranches = _branches;
+            if (allBranches == null) return 0;
+
             foreach (var branch in allBranches)
             {
                 if (branch.AttributeType == attributeType)

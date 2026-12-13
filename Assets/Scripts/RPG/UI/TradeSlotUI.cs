@@ -16,13 +16,17 @@ namespace Game.RPG
         private int _amount;
         private Action _onClick;
         private string _priceOverride;
+        private string _tooltipStatus;
+        private Color? _iconColor;
 
-        public void Setup(ItemDataSO item, int amount, int price, Action onClick, string priceOverride = "")
+        public void Setup(ItemDataSO item, int amount, int price, Action onClick, string priceOverride = "", string tooltipStatus = null, Color? iconColor = null)
         {
             _item = item;
             _amount = amount;
             _onClick = onClick;
             _priceOverride = priceOverride;
+            _tooltipStatus = tooltipStatus;
+            _iconColor = iconColor;
 
             if (_item == null || _amount <= 0)
             {
@@ -38,6 +42,7 @@ namespace Game.RPG
                 iconImage.sprite = _item.Icon;
                 iconImage.raycastTarget = false;
                 iconImage.preserveAspect = true;
+                iconImage.color = _iconColor ?? Color.white;
             }
 
             if (amountText != null)
@@ -61,7 +66,7 @@ namespace Game.RPG
         public void OnPointerEnter(PointerEventData eventData)
         {
             if (_item != null && TooltipManager.Instance != null)
-                TooltipManager.Instance.ShowTooltip(_item, transform.position);
+                TooltipManager.Instance.ShowTooltip(_item, transform.position, _tooltipStatus);
         }
 
         public void OnPointerExit(PointerEventData eventData)

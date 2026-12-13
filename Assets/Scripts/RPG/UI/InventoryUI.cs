@@ -1,6 +1,9 @@
-﻿using System.Collections.Generic;
+﻿using System.Collections;
+using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace Game.RPG
 {
@@ -21,6 +24,14 @@ namespace Game.RPG
         [Header("References")]
         [SerializeField] private PlayerInventory inventory;
 
+        [Header("Equip Feedback")]
+        [SerializeField] private TextMeshProUGUI equipHintText;
+
+        [Tooltip("Минимум видимых слотов, даже если инвентарь пуст")]
+        [SerializeField] private int minSlots = 36;
+
+        private Coroutine _hintRoutine;
+
         // ==== IModalWindow ====
         public ModalType Type => ModalType.Inventory;
         public ModalCategory Category => ModalCategory.Info;
@@ -29,6 +40,8 @@ namespace Game.RPG
         // ==== Runtime ====
         private List<InventorySlotUI> _spawnedSlots = new();
         private PlayerControls _controls;
+        private int _lastKnownSlotCount = -1;
+        private bool _newItemsWhileClosed;
 
         private void Awake()
         {
@@ -40,7 +53,12 @@ namespace Game.RPG
         private void Start()
         {
             if (inventory == null) inventory = FindFirstObjectByType<PlayerInventory>();
-            if (inventory != null) inventory.OnInventoryChanged += MarkDirty;
+            if (inventory != null)
+            {
+                inventory.OnInventoryChanged += MarkDirty;
+                inventory.OnEquipBlocked += ShowEquipHint;
+                _lastKnownSlotCount = inventory.Slots.Count;
+            }
 
             if (inventoryPanel != null) inventoryPanel.SetActive(false);
             IsOpen = false;
@@ -63,7 +81,11 @@ namespace Game.RPG
 
         private void OnDestroy()
         {
-            if (inventory != null) inventory.OnInventoryChanged -= MarkDirty;
+            if (inventory != null)
+            {
+                inventory.OnInventoryChanged -= MarkDirty;
+                inventory.OnEquipBlocked -= ShowEquipHint;
+            }
             if (ModalManager.Instance != null) ModalManager.Instance.Unregister(this);
         }
 
@@ -74,6 +96,15 @@ namespace Game.RPG
             if (inventoryPanel != null) inventoryPanel.SetActive(true);
             if (characterPreviewPanel != null) characterPreviewPanel.SetActive(_showEquipmentOnOpen);
             UpdateUI();
+
+            // Если предметы добавились, пока инвентарь был закрыт,
+            // открываем его на последних ячейках, чтобы новые вещи не терялись.
+            if (_newItemsWhileClosed)
+            {
+                ScrollToNewest();
+                _newItemsWhileClosed = false;
+            }
+
             _showEquipmentOnOpen = true; // сброс для следующего открытия
         }
 
@@ -121,19 +152,44 @@ namespace Game.RPG
         // ==== ОБНОВЛЕНИЕ UI ====
         private void MarkDirty()
         {
-            if (IsOpen) UpdateUI();
+            bool hasNewItems = inventory != null && inventory.Slots.Count > _lastKnownSlotCount;
+            if (inventory != null)
+                _lastKnownSlotCount = inventory.Slots.Count;
+
+            // Иногда панель уже видима, но IsOpen ещё/уже false из-за смены модалок.
+            // В таком случае UI всё равно должен обновиться.
+            if (IsOpen || (inventoryPanel != null && inventoryPanel.activeSelf))
+            {
+                UpdateUI();
+                if (hasNewItems) ScrollToNewest();
+            }
+            else if (hasNewItems)
+            {
+                _newItemsWhileClosed = true;
+            }
+        }
+
+        private void ScrollToNewest()
+        {
+            if (gridParent == null) return;
+
+            var scroll = gridParent.GetComponentInParent<ScrollRect>();
+            var content = gridParent as RectTransform;
+            if (scroll == null || scroll.viewport == null || content == null) return;
+
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+            if (content.rect.height > scroll.viewport.rect.height + 1f)
+                scroll.verticalNormalizedPosition = 0f;
         }
 
         public void UpdateUI()
         {
             if (inventory == null || gridParent == null || slotPrefab == null) return;
 
-            foreach (var slot in _spawnedSlots)
-            {
-                if (slot != null) slot.gameObject.SetActive(false);
-            }
+            int targetCount = Mathf.Max(minSlots, inventory.Slots.Count);
 
-            for (int i = 0; i < inventory.Slots.Count; i++)
+            for (int i = 0; i < targetCount; i++)
             {
                 InventorySlotUI slotUI;
                 if (i < _spawnedSlots.Count)
@@ -149,8 +205,54 @@ namespace Game.RPG
 
                 slotUI.gameObject.SetActive(true);
                 slotUI.transform.SetAsLastSibling();
-                slotUI.Setup(inventory.Slots[i], inventory);
+                slotUI.Setup(i < inventory.Slots.Count ? inventory.Slots[i] : null, inventory);
             }
+
+            for (int i = targetCount; i < _spawnedSlots.Count; i++)
+            {
+                if (_spawnedSlots[i] != null)
+                    _spawnedSlots[i].gameObject.SetActive(false);
+            }
+
+            UpdateScrollbarState();
+        }
+
+        private void UpdateScrollbarState()
+        {
+            if (gridParent == null) return;
+
+            var scroll = gridParent.GetComponentInParent<ScrollRect>();
+            var content = gridParent as RectTransform;
+            if (scroll == null || scroll.viewport == null || content == null) return;
+
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+
+            bool overflow = content.rect.height > scroll.viewport.rect.height + 1f;
+            if (scroll.verticalScrollbar != null)
+                scroll.verticalScrollbar.gameObject.SetActive(overflow);
+
+            if (!overflow)
+                scroll.verticalNormalizedPosition = 1f;
+        }
+
+        private void ShowEquipHint(string message)
+        {
+            if (equipHintText == null || string.IsNullOrEmpty(message)) return;
+
+            equipHintText.text = message;
+            equipHintText.color = new Color(1f, 0.55f, 0.35f);
+            equipHintText.gameObject.SetActive(true);
+
+            if (_hintRoutine != null) StopCoroutine(_hintRoutine);
+            _hintRoutine = StartCoroutine(HideEquipHintRoutine());
+        }
+
+        private IEnumerator HideEquipHintRoutine()
+        {
+            yield return new WaitForSecondsRealtime(2.5f);
+            if (equipHintText != null) equipHintText.text = string.Empty;
+            _hintRoutine = null;
         }
 
         // ==== Проверка для Drag&Drop из ContainerUI ====

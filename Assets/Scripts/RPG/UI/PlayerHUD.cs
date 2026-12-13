@@ -18,10 +18,14 @@ namespace Game.RPG
         [SerializeField] private Image manaFill;
         [SerializeField] private Image xpFill;
         [SerializeField] private TextMeshProUGUI levelText;
+        [SerializeField] private TextMeshProUGUI healthText;
+        [SerializeField] private TextMeshProUGUI staminaText;
+        [SerializeField] private TextMeshProUGUI manaText;
+        [SerializeField] private TextMeshProUGUI xpText;
 
         private void Start()
         {
-            // АВТОПОИСК
+            // РђР’РўРћРџРћРРЎРљ
             if (health == null) health = FindFirstObjectByType<PlayerHealth>();
             if (stamina == null) stamina = FindFirstObjectByType<PlayerStamina>();
             if (leveling == null) leveling = FindFirstObjectByType<PlayerLeveling>();
@@ -29,18 +33,17 @@ namespace Game.RPG
 
             if (health == null || stamina == null || leveling == null) return;
 
-            // Подписываемся на события
+            // РџРѕРґРїРёСЃС‹РІР°РµРјСЃСЏ РЅР° СЃРѕР±С‹С‚РёСЏ
             health.OnHealthChanged += UpdateHealth;
             stamina.OnStaminaChanged += UpdateStamina;
             leveling.OnXpChanged += UpdateXp;
             leveling.OnLevelUp += UpdateLevel;
 
-            // Инициализируем при старте
+            // РРЅРёС†РёР°Р»РёР·РёСЂСѓРµРј РїСЂРё СЃС‚Р°СЂС‚Рµ
             UpdateHealth(health.CurrentHealth, health.MaxHealth);
             UpdateStamina(stamina.CurrentStamina, stamina.MaxStamina);
             UpdateXp(leveling.CurrentXp, leveling.XpForNextLevel);
-            UpdateLevel(leveling.MaxLevel > 0 ? leveling.CurrentXp : 1); // Просто передаем текущий уровень
-            levelText.text = $"Level {health.GetComponent<PlayerStats>().Level}";
+            UpdateLevel(leveling.MaxLevel > 0 ? leveling.CurrentXp : 1);
 
             mana.OnManaChanged += UpdateMana;
             UpdateMana(mana.CurrentMana, mana.MaxMana);
@@ -48,7 +51,7 @@ namespace Game.RPG
 
         private void OnDestroy()
         {
-            // Отписываемся, чтобы не было утечек памяти
+            // РћС‚РїРёСЃС‹РІР°РµРјСЃСЏ, С‡С‚РѕР±С‹ РЅРµ Р±С‹Р»Рѕ СѓС‚РµС‡РµРє РїР°РјСЏС‚Рё
             if (health != null) health.OnHealthChanged -= UpdateHealth;
             if (stamina != null) stamina.OnStaminaChanged -= UpdateStamina;
             if (leveling != null) leveling.OnXpChanged -= UpdateXp;
@@ -58,29 +61,36 @@ namespace Game.RPG
 
         private void UpdateHealth(float current, float max)
         {
-            healthFill.fillAmount = current / max;
+            if (healthFill != null && max > 0f) healthFill.fillAmount = current / max;
+            if (healthText != null)
+                healthText.text = $"HP {Mathf.CeilToInt(current)}/{Mathf.CeilToInt(max)}";
         }
 
         private void UpdateStamina(float current, float max)
         {
-            staminaFill.fillAmount = current / max;
+            if (staminaFill != null && max > 0f) staminaFill.fillAmount = current / max;
+            if (staminaText != null)
+                staminaText.text = $"ST {Mathf.CeilToInt(current)}/{Mathf.CeilToInt(max)}";
         }
 
         private void UpdateMana(float current, float max)
         {
-            manaFill.fillAmount = current / max;
+            if (manaFill != null && max > 0f) manaFill.fillAmount = current / max;
+            if (manaText != null)
+                manaText.text = $"MN {Mathf.CeilToInt(current)}/{Mathf.CeilToInt(max)}";
         }
 
         private void UpdateXp(int current, int required)
         {
-            xpFill.fillAmount = (float)current / required;
+            if (xpFill != null && required > 0) xpFill.fillAmount = (float)current / required;
+            if (xpText != null)
+                xpText.text = $"XP {current}/{required}";
         }
 
         private void UpdateLevel(int newLevel)
         {
-            // Обновляем текст при повышении уровня
             var stats = health.GetComponent<PlayerStats>();
-            if (stats != null) levelText.text = $"Level {stats.Level}";
+            if (stats != null && levelText != null) levelText.text = $"LVL {stats.Level}";
         }
     }
 }

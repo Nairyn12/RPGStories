@@ -23,4 +23,6 @@ MonoBehaviour:
     \u0442\u0435\u043B\u0435\u043A\u0438\u043D\u0435\u0437\u0430"
   Icon: {fileID: 0}
   AttributeType: 102
-  Skills: []
+  Skills:
+  - {fileID: 11400000, guid: 2c4aad0e7eb898d40832d4d6933c2db9, type: 2}
+  - {fileID: 11400000, guid: e4027f7225e6f734983e5329702ad98b, type: 2}
