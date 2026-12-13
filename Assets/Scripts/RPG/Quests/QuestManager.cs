@@ -36,14 +36,36 @@ namespace Game.RPG
         // НОВОЕ: Список сданных квестов, чтобы не брать их повторно
         [SerializeField] private List<QuestDataSO> _completedQuests = new();
 
+        [Header("Catalog")]
+        [SerializeField] private QuestCatalogSO _questCatalog;
+
         [Header("References")]
         [SerializeField] private PlayerLeveling _playerLeveling;
         [SerializeField] private PlayerInventory _playerInventory;
+
+        private const int QuestSaveVersion = 1;
+
+        [Serializable]
+        public class QuestSaveData
+        {
+            public int Version = QuestSaveVersion;
+            public List<ActiveQuestSaveData> ActiveQuests = new();
+            public List<string> CompletedQuestIds = new();
+        }
+
+        [Serializable]
+        public class ActiveQuestSaveData
+        {
+            public string QuestId;
+            public List<int> Progress = new();
+            public bool IsReadyToTurnIn;
+        }
 
         public event Action OnQuestsChanged;
 
         // Публичное свойство для UI (если понадобится)
         public IReadOnlyList<ActiveQuest> ActiveQuests => _activeQuests;
+        public QuestCatalogSO QuestCatalog => _questCatalog;
 
         private void Awake()
         {
@@ -65,6 +87,12 @@ namespace Game.RPG
             if (_activeQuests.Any(q => q.Quest == quest))
             {
                 Debug.LogWarning($"[Quest] Квест '{quest.Title}' уже взят!");
+                return;
+            }
+
+            if (_completedQuests.Contains(quest))
+            {
+                Debug.LogWarning($"[Quest] Квест '{quest.Title}' уже завершён.");
                 return;
             }
 
@@ -215,9 +243,139 @@ namespace Game.RPG
         }
 
         // ==== СОХРАНЕНИЕ (ISaveable) ====
-        // (Заглушки, чтобы не было ошибок компиляции. Напишем позже)
+
         public string SaveKey => "QuestManager";
-        public string CaptureState() => "{}";
-        public void RestoreState(string json) { }
+
+        public string CaptureState()
+        {
+            var data = new QuestSaveData { Version = QuestSaveVersion };
+
+            foreach (var active in _activeQuests)
+            {
+                if (active == null || active.Quest == null) continue;
+                if (string.IsNullOrWhiteSpace(active.Quest.QuestId))
+                {
+                    Debug.LogWarning($"[Quest] Не сохраняю квест '{active.Quest.name}': пустой QuestId.");
+                    continue;
+                }
+
+                var saved = new ActiveQuestSaveData
+                {
+                    QuestId = active.Quest.QuestId,
+                    IsReadyToTurnIn = active.IsReadyToTurnIn
+                };
+
+                for (int i = 0; i < active.Quest.Objectives.Count; i++)
+                {
+                    int value = i < active.Progress.Count ? active.Progress[i] : 0;
+                    saved.Progress.Add(Mathf.Clamp(value, 0, active.Quest.Objectives[i].RequiredAmount));
+                }
+
+                data.ActiveQuests.Add(saved);
+            }
+
+            foreach (var completed in _completedQuests)
+            {
+                if (completed == null || string.IsNullOrWhiteSpace(completed.QuestId)) continue;
+                if (!data.CompletedQuestIds.Contains(completed.QuestId))
+                    data.CompletedQuestIds.Add(completed.QuestId);
+            }
+
+            return JsonUtility.ToJson(data);
+        }
+
+        public void RestoreState(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return;
+
+            if (_questCatalog == null)
+            {
+                Debug.LogError("[Quest] Не назначен QuestCatalog — состояние квестов не восстановлено.");
+                return;
+            }
+
+            QuestSaveData data;
+            try
+            {
+                data = JsonUtility.FromJson<QuestSaveData>(json);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"[Quest] Не удалось прочитать сохранение квестов: {exception.Message}");
+                return;
+            }
+
+            if (data == null) return;
+
+            if (data.Version > QuestSaveVersion)
+                Debug.LogWarning($"[Quest] Сейв квестов новее ({data.Version} > {QuestSaveVersion}). Пробую загрузить.");
+
+            if (data.CompletedQuestIds == null) data.CompletedQuestIds = new List<string>();
+            if (data.ActiveQuests == null) data.ActiveQuests = new List<ActiveQuestSaveData>();
+
+            _activeQuests.Clear();
+            _completedQuests.Clear();
+
+            foreach (var questId in data.CompletedQuestIds)
+            {
+                var completed = ResolveQuest(questId);
+                if (completed == null) continue;
+                if (!_completedQuests.Contains(completed))
+                    _completedQuests.Add(completed);
+            }
+
+            foreach (var saved in data.ActiveQuests)
+            {
+                if (saved == null || string.IsNullOrWhiteSpace(saved.QuestId)) continue;
+
+                var quest = ResolveQuest(saved.QuestId);
+                if (quest == null) continue;
+
+                // Завершённый квест не должен одновременно висеть в активных.
+                if (_completedQuests.Contains(quest)) continue;
+                if (_activeQuests.Any(q => q.Quest == quest)) continue;
+
+                var progress = BuildProgress(quest, saved.Progress);
+                _activeQuests.Add(new ActiveQuest
+                {
+                    Quest = quest,
+                    Progress = progress,
+                    IsReadyToTurnIn = IsObjectivesComplete(quest, progress)
+                });
+            }
+
+            OnQuestsChanged?.Invoke();
+        }
+
+        private QuestDataSO ResolveQuest(string questId)
+        {
+            var quest = _questCatalog != null ? _questCatalog.GetById(questId) : null;
+            if (quest == null)
+                Debug.LogWarning($"[Quest] В каталоге не найден квест с QuestId '{questId}'.");
+            return quest;
+        }
+
+        private static List<int> BuildProgress(QuestDataSO quest, List<int> savedProgress)
+        {
+            var progress = new List<int>(quest.Objectives.Count);
+            for (int i = 0; i < quest.Objectives.Count; i++)
+            {
+                int value = savedProgress != null && i < savedProgress.Count ? savedProgress[i] : 0;
+                progress.Add(Mathf.Clamp(value, 0, quest.Objectives[i].RequiredAmount));
+            }
+            return progress;
+        }
+
+        private static bool IsObjectivesComplete(QuestDataSO quest, IReadOnlyList<int> progress)
+        {
+            if (quest == null || quest.Objectives.Count == 0) return false;
+
+            for (int i = 0; i < quest.Objectives.Count; i++)
+            {
+                if (i >= progress.Count || progress[i] < quest.Objectives[i].RequiredAmount)
+                    return false;
+            }
+            return true;
+        }
     }
 }
