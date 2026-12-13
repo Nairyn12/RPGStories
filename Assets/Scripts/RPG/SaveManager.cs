@@ -19,9 +19,10 @@ namespace Game.RPG
 
         public void SaveGame()
         {
-            // ЗАМЕНЕНО: FindFirstObjectByType вместо устаревшего FindObjectOfType
-            var player = FindFirstObjectByType<PlayerStats>();
-            if (player == null) { Debug.LogError("Игрок не найден!"); return; }
+            // РџРѕР·РёС†РёСЏ РёРіСЂРѕРєР° вЂ” Сѓ PlayerController, РґР°РЅРЅС‹Рµ СѓСЂРѕРІРЅСЏ вЂ” Сѓ PlayerStats.
+            var stats = FindFirstObjectByType<PlayerStats>();
+            var player = FindFirstObjectByType<PlayerController>();
+            if (stats == null || player == null) { Debug.LogError("РРіСЂРѕРє РЅРµ РЅР°Р№РґРµРЅ!"); return; }
 
             GameSaveData data = new GameSaveData
             {
@@ -29,7 +30,7 @@ namespace Game.RPG
                 PlayerPosition = player.transform.position,
                 PlayerRotation = player.transform.rotation,
                 SaveDate = System.DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
-                PlayerLevel = player.Level
+                PlayerLevel = stats.Level
             };
 
             MonoBehaviour[] allScripts = FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
@@ -42,12 +43,12 @@ namespace Game.RPG
             }
 
             File.WriteAllText(SavePath, JsonUtility.ToJson(data, true));
-            Debug.Log($"[SaveManager] Сохранено. Объектов: {data.Entries.Count}");
+            Debug.Log($"[SaveManager] РЎРѕС…СЂР°РЅРµРЅРѕ. РћР±СЉРµРєС‚РѕРІ: {data.Entries.Count}");
         }
 
         public void LoadGame()
         {
-            if (!File.Exists(SavePath)) { Debug.LogWarning("Сейв не найден!"); return; }
+            if (!File.Exists(SavePath)) { Debug.LogWarning("РЎРµР№РІ РЅРµ РЅР°Р№РґРµРЅ!"); return; }
             GameSaveData data = JsonUtility.FromJson<GameSaveData>(File.ReadAllText(SavePath));
             if (data != null) StartCoroutine(LoadSceneAndApplyData(data));
         }
@@ -57,8 +58,8 @@ namespace Game.RPG
             yield return SceneManager.LoadSceneAsync(data.SceneName);
             yield return null;
 
-            // ЗАМЕНЕНО: FindFirstObjectByType вместо устаревшего FindObjectOfType
-            var player = FindFirstObjectByType<PlayerStats>();
+            // РџРѕР·РёС†РёСЋ РІРѕСЃСЃС‚Р°РЅР°РІР»РёРІР°РµРј РЅР° РѕР±СЉРµРєС‚Рµ РёРіСЂРѕРєР°, Р° РЅРµ РЅР° РґР°РЅРЅС‹С… СЃС‚Р°С‚РѕРІ.
+            var player = FindFirstObjectByType<PlayerController>();
             if (player != null)
             {
                 var rb = player.GetComponent<Rigidbody>();
@@ -75,7 +76,7 @@ namespace Game.RPG
                     if (entry != null) saveable.RestoreState(entry.Json);
                 }
             }
-            Debug.Log("[SaveManager] Игра загружена.");
+            Debug.Log("[SaveManager] РРіСЂР° Р·Р°РіСЂСѓР¶РµРЅР°.");
         }
     }
 }

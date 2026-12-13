@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 
 namespace Game.RPG
 {
-    [RequireComponent(typeof(PlayerStats))]
+    
     public class PlayerCombat : MonoBehaviour
     {
         [Header("References")]

@@ -21,7 +21,7 @@ namespace Game.RPG
 
         private float _lastAttackTime;
         private Vector3 _startPosition;
-        private float _wanderRadius = 5f; // Радиус патрулирования
+        private float _wanderRadius = 5f; // Р Р°РґРёСѓСЃ РїР°С‚СЂСѓР»РёСЂРѕРІР°РЅРёСЏ
 
         [SerializeField] private GameObject healthBarPrefab;
 
@@ -37,13 +37,13 @@ namespace Game.RPG
                 _agent.stoppingDistance = data.AttackRange - 0.5f;
             }
 
-            // 1. Поиск игрока
-            var playerStats = FindFirstObjectByType<PlayerStats>();
-            if (playerStats != null) _playerTransform = playerStats.transform;
+            // 1. РџРѕРёСЃРє РёРіСЂРѕРєР° (PlayerStats Р¶РёРІС‘С‚ РЅР° Manager, РїРѕР·РёС†РёСЏ вЂ” РЅР° PlayerController)
+            var playerController = FindFirstObjectByType<PlayerController>();
+            if (playerController != null) _playerTransform = playerController.transform;
             _playerHealth = FindFirstObjectByType<PlayerHealth>();
             _playerCombatState = FindFirstObjectByType<CombatState>();
 
-            // 2. Спавн полоски здоровья (то, что мы случайно удалили)
+            // 2. РЎРїР°РІРЅ РїРѕР»РѕСЃРєРё Р·РґРѕСЂРѕРІСЊСЏ (С‚Рѕ, С‡С‚Рѕ РјС‹ СЃР»СѓС‡Р°Р№РЅРѕ СѓРґР°Р»РёР»Рё)
             if (healthBarPrefab != null)
             {
                 Canvas canvas = FindFirstObjectByType<Canvas>();
@@ -68,17 +68,17 @@ namespace Game.RPG
             switch (_currentState)
             {
                 case State.Idle:
-                    // Если игрок в радиусе обнаружения, начинаем погоню
+                    // Р•СЃР»Рё РёРіСЂРѕРє РІ СЂР°РґРёСѓСЃРµ РѕР±РЅР°СЂСѓР¶РµРЅРёСЏ, РЅР°С‡РёРЅР°РµРј РїРѕРіРѕРЅСЋ
                     if (distanceToPlayer <= data.DetectionRadius && CanSeePlayer())
                     {
                         _currentState = State.Chasing;
                         if (_playerCombatState != null) _playerCombatState.EnterCombat();
-                        Debug.Log($"[ИИ] {gameObject.name} заметил игрока!");
+                        Debug.Log($"[РР] {gameObject.name} Р·Р°РјРµС‚РёР» РёРіСЂРѕРєР°!");
                     }
                     break;
 
                 case State.Chasing:
-                    // Если игрок убежал слишком далеко, возвращаемся в Idle
+                    // Р•СЃР»Рё РёРіСЂРѕРє СѓР±РµР¶Р°Р» СЃР»РёС€РєРѕРј РґР°Р»РµРєРѕ, РІРѕР·РІСЂР°С‰Р°РµРјСЃСЏ РІ Idle
                     if (distanceToPlayer > data.DetectionRadius * 1.5f)
                     {
                         _currentState = State.Idle;
@@ -86,10 +86,10 @@ namespace Game.RPG
                         break;
                     }
 
-                    // Бежим к игроку
+                    // Р‘РµР¶РёРј Рє РёРіСЂРѕРєСѓ
                     _agent.SetDestination(_playerTransform.position);
 
-                    // Если подошли на дистанцию удара — атакуем
+                    // Р•СЃР»Рё РїРѕРґРѕС€Р»Рё РЅР° РґРёСЃС‚Р°РЅС†РёСЋ СѓРґР°СЂР° вЂ” Р°С‚Р°РєСѓРµРј
                     if (distanceToPlayer <= data.AttackRange)
                     {
                         _currentState = State.Attacking;
@@ -99,20 +99,20 @@ namespace Game.RPG
                     break;
 
                 case State.Attacking:
-                    // Стоим на месте и смотрим на игрока
+                    // РЎС‚РѕРёРј РЅР° РјРµСЃС‚Рµ Рё СЃРјРѕС‚СЂРёРј РЅР° РёРіСЂРѕРєР°
                     _agent.SetDestination(transform.position);
                     Vector3 lookPos = _playerTransform.position - transform.position;
                     lookPos.y = 0;
                     transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(lookPos), Time.deltaTime * 5f);
 
-                    // Если игрок отошел, снова бежим за ним
+                    // Р•СЃР»Рё РёРіСЂРѕРє РѕС‚РѕС€РµР», СЃРЅРѕРІР° Р±РµР¶РёРј Р·Р° РЅРёРј
                     if (distanceToPlayer > data.AttackRange)
                     {
                         _currentState = State.Chasing;
                         break;
                     }
 
-                    // Бьем с кулдауном
+                    // Р‘СЊРµРј СЃ РєСѓР»РґР°СѓРЅРѕРј
                     if (Time.time >= _lastAttackTime + data.AttackCooldown)
                     {
                         PerformAttack();
@@ -129,10 +129,10 @@ namespace Game.RPG
             Vector3 dirToPlayer = (_playerTransform.position - transform.position).normalized;
             float angle = Vector3.Angle(transform.forward, dirToPlayer);
 
-            // Если игрок в пределах угла обзора (например, 120 градусов, значит +/- 60 от центра)
+            // Р•СЃР»Рё РёРіСЂРѕРє РІ РїСЂРµРґРµР»Р°С… СѓРіР»Р° РѕР±Р·РѕСЂР° (РЅР°РїСЂРёРјРµСЂ, 120 РіСЂР°РґСѓСЃРѕРІ, Р·РЅР°С‡РёС‚ +/- 60 РѕС‚ С†РµРЅС‚СЂР°)
             if (angle < data.FieldOfView / 2f)
             {
-                // Можно добавить Raycast, чтобы враг не видел сквозь стены, но для теста пока хватит угла
+                // РњРѕР¶РЅРѕ РґРѕР±Р°РІРёС‚СЊ Raycast, С‡С‚РѕР±С‹ РІСЂР°Рі РЅРµ РІРёРґРµР» СЃРєРІРѕР·СЊ СЃС‚РµРЅС‹, РЅРѕ РґР»СЏ С‚РµСЃС‚Р° РїРѕРєР° С…РІР°С‚РёС‚ СѓРіР»Р°
                 return true;
             }
             return false;
@@ -140,9 +140,9 @@ namespace Game.RPG
 
         private void PerformAttack()
         {
-            Debug.Log($"[ИИ] {gameObject.name} наносит удар!");
+            Debug.Log($"[РР] {gameObject.name} РЅР°РЅРѕСЃРёС‚ СѓРґР°СЂ!");
 
-            // Убрали проверку дистанции, так как State.Attacking уже проверяет её
+            // РЈР±СЂР°Р»Рё РїСЂРѕРІРµСЂРєСѓ РґРёСЃС‚Р°РЅС†РёРё, С‚Р°Рє РєР°Рє State.Attacking СѓР¶Рµ РїСЂРѕРІРµСЂСЏРµС‚ РµС‘
             if (_playerHealth != null)
             {
                 _playerHealth.TakeDamage(data.Damage);
