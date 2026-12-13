@@ -13,13 +13,17 @@ namespace Game.RPG
 
         [Header("Equipment Sub-Panel (внутри InventoryPanel)")]
         [SerializeField] private GameObject characterPreviewPanel;
+        [SerializeField] private GameObject equipLabel;
+        [SerializeField] private GameObject headerDivider;
 
         private bool _showEquipmentOnOpen = true;
+        private bool _containerMode;
 
         [Header("Panel")]
         [SerializeField] private GameObject inventoryPanel;
         [SerializeField] private Transform gridParent;
         [SerializeField] private GameObject slotPrefab;
+        [SerializeField] private Button closeButton;
 
         [Header("References")]
         [SerializeField] private PlayerInventory inventory;
@@ -31,6 +35,8 @@ namespace Game.RPG
         [SerializeField] private int minSlots = 36;
 
         private Coroutine _hintRoutine;
+        private UnityEngine.UI.Image _panelBackground;
+        private UnityEngine.UI.Outline _panelOutline;
 
         // ==== IModalWindow ====
         public ModalType Type => ModalType.Inventory;
@@ -60,8 +66,19 @@ namespace Game.RPG
                 _lastKnownSlotCount = inventory.Slots.Count;
             }
 
-            if (inventoryPanel != null) inventoryPanel.SetActive(false);
+            if (inventoryPanel != null)
+            {
+                inventoryPanel.SetActive(false);
+                _panelBackground = inventoryPanel.GetComponent<UnityEngine.UI.Image>();
+                _panelOutline = inventoryPanel.GetComponent<UnityEngine.UI.Outline>();
+            }
             IsOpen = false;
+
+            if (closeButton != null)
+            {
+                closeButton.onClick.RemoveAllListeners();
+                closeButton.onClick.AddListener(ForceClose);
+            }
 
             if (ModalManager.Instance != null)
                 ModalManager.Instance.Register(this);
@@ -94,7 +111,7 @@ namespace Game.RPG
         {
             IsOpen = true;
             if (inventoryPanel != null) inventoryPanel.SetActive(true);
-            if (characterPreviewPanel != null) characterPreviewPanel.SetActive(_showEquipmentOnOpen);
+            ApplyPanelChrome();
             UpdateUI();
 
             // Если предметы добавились, пока инвентарь был закрыт,
@@ -113,6 +130,35 @@ namespace Game.RPG
             IsOpen = false;
             if (inventoryPanel != null) inventoryPanel.SetActive(false);
             if (TooltipManager.Instance != null) TooltipManager.Instance.HideTooltip();
+            _containerMode = false;
+        }
+
+        private void ApplyPanelChrome()
+        {
+            bool showExtras = !_containerMode;
+
+            if (characterPreviewPanel != null)
+                characterPreviewPanel.SetActive(showExtras && _showEquipmentOnOpen);
+            if (equipLabel != null)
+                equipLabel.SetActive(showExtras);
+            if (headerDivider != null)
+                headerDivider.SetActive(showExtras);
+
+            // В режиме сундука панель инвентаря не должна рисовать свой фон
+            // поверх окна сундука — остаются только сетка и подпись.
+            if (_panelBackground != null)
+            {
+                var color = _panelBackground.color;
+                color.a = _containerMode ? 0f : 0.98f;
+                _panelBackground.color = color;
+                _panelBackground.raycastTarget = !_containerMode;
+            }
+            if (_panelOutline != null)
+                _panelOutline.enabled = !_containerMode;
+
+            // У информационных окон один общий крестик в панели вкладок.
+            if (closeButton != null)
+                closeButton.gameObject.SetActive(false);
         }
 
         // ==== Хоткей Tab ====
@@ -121,6 +167,8 @@ namespace Game.RPG
             if (DialogueRunner.IsDialogueActive) return;
             if (ModalManager.Instance == null) return;
 
+            _containerMode = false;
+            _showEquipmentOnOpen = true;
             ModalManager.Instance.ToggleInfoWindow(this);
         }
 
@@ -130,6 +178,7 @@ namespace Game.RPG
             if (ModalManager.Instance == null) return;
             if (IsOpen) return;
             _showEquipmentOnOpen = true;
+            _containerMode = false;
             ModalManager.Instance.OpenModal(this, force: true);
         }
 
@@ -139,6 +188,7 @@ namespace Game.RPG
             if (ModalManager.Instance == null) return;
             if (IsOpen) return;
             _showEquipmentOnOpen = false;
+            _containerMode = true;
             ModalManager.Instance.OpenModal(this, force: true);
         }
 
@@ -204,7 +254,6 @@ namespace Game.RPG
                 }
 
                 slotUI.gameObject.SetActive(true);
-                slotUI.transform.SetAsLastSibling();
                 slotUI.Setup(i < inventory.Slots.Count ? inventory.Slots[i] : null, inventory);
             }
 
@@ -244,6 +293,9 @@ namespace Game.RPG
             equipHintText.color = new Color(1f, 0.55f, 0.35f);
             equipHintText.gameObject.SetActive(true);
 
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.ShowToast(message, ToastKind.Warning);
+
             if (_hintRoutine != null) StopCoroutine(_hintRoutine);
             _hintRoutine = StartCoroutine(HideEquipHintRoutine());
         }
@@ -251,7 +303,11 @@ namespace Game.RPG
         private IEnumerator HideEquipHintRoutine()
         {
             yield return new WaitForSecondsRealtime(2.5f);
-            if (equipHintText != null) equipHintText.text = string.Empty;
+            if (equipHintText != null)
+            {
+                equipHintText.text = string.Empty;
+                equipHintText.gameObject.SetActive(false);
+            }
             _hintRoutine = null;
         }
 

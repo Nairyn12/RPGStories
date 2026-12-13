@@ -12,6 +12,7 @@ namespace Game.RPG
         [SerializeField] private GameObject journalPanel;
         [SerializeField] private Transform questListParent;
         [SerializeField] private GameObject questEntryPrefab;
+        [SerializeField] private UnityEngine.UI.Button closeButton;
         [SerializeField] private TMPro.TextMeshProUGUI titleText;
         [SerializeField] private TMPro.TextMeshProUGUI descText;
         [SerializeField] private TMPro.TextMeshProUGUI objectivesText;
@@ -21,8 +22,9 @@ namespace Game.RPG
         public ModalCategory Category => ModalCategory.Info;
         public bool IsOpen { get; private set; }
 
-        private List<GameObject> _spawnedEntries = new();
+        private readonly List<GameObject> _spawnedEntries = new();
         private PlayerControls _controls;
+        private string _selectedQuestId;
 
         private void Awake()
         {
@@ -38,6 +40,12 @@ namespace Game.RPG
 
             if (QuestManager.Instance != null)
                 QuestManager.Instance.OnQuestsChanged += RefreshList;
+
+            if (closeButton != null)
+            {
+                closeButton.onClick.RemoveAllListeners();
+                closeButton.onClick.AddListener(Close);
+            }
 
             if (ModalManager.Instance != null)
                 ModalManager.Instance.Register(this);
@@ -77,14 +85,23 @@ namespace Game.RPG
         {
             IsOpen = true;
             if (journalPanel != null) journalPanel.SetActive(true);
+            _selectedQuestId = null;
             RefreshList();
             ClearDetails();
+        }
+
+        public void Close()
+        {
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.CloseModal(this);
         }
 
         public void OnModalHide()
         {
             IsOpen = false;
             if (journalPanel != null) journalPanel.SetActive(false);
+            if (TooltipManager.Instance != null)
+                TooltipManager.Instance.HideTooltip();
         }
 
         // ==== Логика UI (без изменений) ====
@@ -92,46 +109,103 @@ namespace Game.RPG
         {
             foreach (var entry in _spawnedEntries) Destroy(entry);
             _spawnedEntries.Clear();
-            ClearDetails();
 
-            if (QuestManager.Instance == null) return;
+            if (QuestManager.Instance == null)
+            {
+                ClearDetails();
+                return;
+            }
+
+            ActiveQuest selected = null;
 
             foreach (var activeQuest in QuestManager.Instance.ActiveQuests)
             {
+                if (activeQuest == null || activeQuest.Quest == null) continue;
+
                 GameObject entryObj = Instantiate(questEntryPrefab, questListParent);
                 var entryUI = entryObj.GetComponent<QuestJournalEntryUI>();
                 if (entryUI != null)
                 {
                     entryUI.Setup(activeQuest, this);
+                    entryUI.SetSelected(activeQuest.Quest.QuestId == _selectedQuestId);
                     _spawnedEntries.Add(entryObj);
                 }
+
+                if (activeQuest.Quest.QuestId == _selectedQuestId)
+                    selected = activeQuest;
+            }
+
+            if (selected != null)
+                ShowDetailsInternal(selected);
+            else
+            {
+                _selectedQuestId = null;
+                ClearDetails();
             }
         }
 
         public void ShowDetails(ActiveQuest activeQuest)
         {
-            if (activeQuest == null) return;
+            if (activeQuest == null || activeQuest.Quest == null) return;
 
-            titleText.text = activeQuest.Quest.Title;
-            descText.text = activeQuest.Quest.Description;
-            objectivesText.text = "";
+            _selectedQuestId = activeQuest.Quest.QuestId;
+            ShowDetailsInternal(activeQuest);
 
-            for (int i = 0; i < activeQuest.Quest.Objectives.Count; i++)
+            foreach (var entryObj in _spawnedEntries)
+            {
+                if (entryObj == null) continue;
+                var entryUI = entryObj.GetComponent<QuestJournalEntryUI>();
+                if (entryUI != null)
+                    entryUI.SetSelected(entryUI.QuestId == _selectedQuestId);
+            }
+        }
+
+        private void ShowDetailsInternal(ActiveQuest activeQuest)
+        {
+            if (titleText != null) titleText.text = activeQuest.Quest.Title;
+            if (descText != null) descText.text = activeQuest.Quest.Description;
+            if (objectivesText != null) objectivesText.text = "";
+
+            int count = Mathf.Min(activeQuest.Quest.Objectives.Count, activeQuest.Progress.Count);
+            for (int i = 0; i < count; i++)
             {
                 var obj = activeQuest.Quest.Objectives[i];
                 int current = activeQuest.Progress[i];
-                string objName = obj.TargetId;
+                string objName = FormatObjective(obj);
 
-                string color = (current >= obj.RequiredAmount) ? "green" : "white";
-                objectivesText.text += $"- <color={color}>{objName}: {current}/{obj.RequiredAmount}</color>\n";
+                string color = current >= obj.RequiredAmount ? "green" : "white";
+                if (objectivesText != null)
+                    objectivesText.text += $"- <color={color}>{objName}: {current}/{obj.RequiredAmount}</color>\n";
             }
+        }
+
+        private static string FormatObjective(QuestObjective obj)
+        {
+            if (obj == null) return "Цель";
+            if (!string.IsNullOrWhiteSpace(obj.DisplayText)) return obj.DisplayText;
+
+            string target = PrettyId(obj.TargetId);
+            return obj.Type switch
+            {
+                ObjectiveType.KillEnemy => $"Убить: {target}",
+                ObjectiveType.CollectItem => $"Собрать: {target}",
+                ObjectiveType.TalkToNPC => $"Поговорить: {target}",
+                _ => target
+            };
+        }
+
+        private static string PrettyId(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return "цель";
+            string text = id.Replace('_', ' ').Trim();
+            return char.ToUpperInvariant(text[0]) + text.Substring(1);
         }
 
         private void ClearDetails()
         {
-            titleText.text = "Выберите квест";
-            descText.text = "";
-            objectivesText.text = "";
+            if (titleText != null) titleText.text = "Выберите квест";
+            if (descText != null) descText.text = "";
+            if (objectivesText != null) objectivesText.text = "";
         }
     }
 }

@@ -47,6 +47,28 @@ namespace Game.RPG
             if (!string.IsNullOrEmpty(statusLine))
                 statsText.text += statusLine + "\n";
 
+            PlaceTooltip(position);
+        }
+
+        public void ShowSkillTooltip(SkillDefinitionSO skill, PlayerStats stats, Vector2 position)
+        {
+            if (skill == null || tooltipPanel == null) return;
+
+            tooltipPanel.SetActive(true);
+            titleText.text = string.IsNullOrEmpty(skill.DisplayName) ? skill.SkillId : skill.DisplayName;
+            descText.text = string.IsNullOrEmpty(skill.Description) ? "Описание отсутствует." : skill.Description;
+
+            int current = stats != null ? stats.GetBaseSkillValue(skill.SkillId) : 0;
+
+            statsText.text = $"Уровень: {current}/{skill.MaxValue}\n";
+            statsText.text += current >= skill.MaxValue ? "Максимум\n" : "Следующий: 1 ОП\n";
+            statsText.text += skill.RequiresTeacher ? "Требуется учитель" : "Можно изучить самостоятельно";
+
+            PlaceTooltip(position);
+        }
+
+        private void PlaceTooltip(Vector2 position)
+        {
             // Двигаем панель (небольшой отступ от курсора) и держим её в пределах экрана
             var rt = tooltipPanel.transform as RectTransform;
             if (rt != null)

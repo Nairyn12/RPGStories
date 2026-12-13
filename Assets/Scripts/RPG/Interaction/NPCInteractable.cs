@@ -1,20 +1,20 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 
 namespace Game.RPG
 {
     public class NPCInteractable : MonoBehaviour, IInteractable
     {
         [SerializeField] private DialogueSO dialogue;
-        [SerializeField] private FactionDataSO faction; // <-- ÍÎÂÎÅ
+        [SerializeField] private FactionDataSO faction; // <-- ÐÐžÐ’ÐžÐ•
 
         public string GetInteractionText()
         {
-            return $"Ïîãîâîðèòü ñ {dialogue.NpcName}";
+            return $"Ð“Ð¾Ð²Ð¾Ñ€Ð¸Ñ‚ÑŒ Â· {dialogue.NpcName}";
         }
 
         public void Interact(GameObject interactor)
         {
-            // Ïåðåäàåì ôðàêöèþ â Runner
+            // ÐŸÐµÑ€ÐµÐ´Ð°ÐµÐ¼ Ñ„Ñ€Ð°ÐºÑ†Ð¸ÑŽ Ð² Runner
             DialogueRunner.Instance.StartDialogue(dialogue, interactor, faction);
         }
     }

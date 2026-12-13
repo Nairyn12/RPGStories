@@ -10,8 +10,9 @@ namespace Game.RPG
         private EnemyHealth _enemyHealth;
         private Transform _target;
         private Camera _mainCamera;
+        private CanvasGroup _canvasGroup;
 
-        [SerializeField] private Vector3 offset = new Vector3(0, 2f, 0); // Высота над головой
+        [SerializeField] private Vector3 offset = new Vector3(0, 2f, 0); // Р’С‹СЃРѕС‚Р° РЅР°Рґ РіРѕР»РѕРІРѕР№
 
         public void Initialize(EnemyHealth health, Transform target)
         {
@@ -19,22 +20,42 @@ namespace Game.RPG
             _target = target;
             _mainCamera = Camera.main;
 
-            // Подписываемся на изменения здоровья врага
-            // (Нам нужно добавить событие в EnemyHealth, сделаем это чуть ниже)
+            // РџРѕРґРїРёСЃС‹РІР°РµРјСЃСЏ РЅР° РёР·РјРµРЅРµРЅРёСЏ Р·РґРѕСЂРѕРІСЊСЏ РІСЂР°РіР°
+            // (РќР°Рј РЅСѓР¶РЅРѕ РґРѕР±Р°РІРёС‚СЊ СЃРѕР±С‹С‚РёРµ РІ EnemyHealth, СЃРґРµР»Р°РµРј СЌС‚Рѕ С‡СѓС‚СЊ РЅРёР¶Рµ)
             _enemyHealth.OnHealthChanged += UpdateBar;
             gameObject.SetActive(true);
             UpdateBar(_enemyHealth.CurrentHealth, _enemyHealth.MaxHealth);
+        }
+
+        private void Start()
+        {
+            _canvasGroup = GetComponent<CanvasGroup>();
+            if (_canvasGroup == null) _canvasGroup = gameObject.AddComponent<CanvasGroup>();
+            _canvasGroup.blocksRaycasts = false;
+            _canvasGroup.interactable = false;
+
+            if (ModalManager.Instance != null)
+            {
+                ModalManager.Instance.OnStateChanged += HandleModalState;
+                HandleModalState(ModalManager.Instance.CurrentSnapshot);
+            }
+        }
+
+        private void HandleModalState(ModalSnapshot snapshot)
+        {
+            if (_canvasGroup != null)
+                _canvasGroup.alpha = snapshot.HasAny ? 0f : 1f;
         }
 
         private void LateUpdate()
         {
             if (_target == null || _mainCamera == null) return;
 
-            // 1. Переводим мировую позицию врага в координаты экрана (пиксели)
+            // 1. РџРµСЂРµРІРѕРґРёРј РјРёСЂРѕРІСѓСЋ РїРѕР·РёС†РёСЋ РІСЂР°РіР° РІ РєРѕРѕСЂРґРёРЅР°С‚С‹ СЌРєСЂР°РЅР° (РїРёРєСЃРµР»Рё)
             Vector3 screenPos = _mainCamera.WorldToScreenPoint(_target.position + offset);
 
-            // 2. Если враг находится за спиной камеры, прячем полоску
-            // (у WorldToScreenPoint Z становится отрицательным, если объект за камерой)
+            // 2. Р•СЃР»Рё РІСЂР°Рі РЅР°С…РѕРґРёС‚СЃСЏ Р·Р° СЃРїРёРЅРѕР№ РєР°РјРµСЂС‹, РїСЂСЏС‡РµРј РїРѕР»РѕСЃРєСѓ
+            // (Сѓ WorldToScreenPoint Z СЃС‚Р°РЅРѕРІРёС‚СЃСЏ РѕС‚СЂРёС†Р°С‚РµР»СЊРЅС‹Рј, РµСЃР»Рё РѕР±СЉРµРєС‚ Р·Р° РєР°РјРµСЂРѕР№)
             if (screenPos.z < 0)
             {
                 if (fillImage != null) fillImage.enabled = false;
@@ -45,18 +66,18 @@ namespace Game.RPG
                 if (fillImage != null && !_enemyHealth.IsDead) fillImage.enabled = true;
             }
 
-            // 3. Присваиваем позицию UI-элементу
+            // 3. РџСЂРёСЃРІР°РёРІР°РµРј РїРѕР·РёС†РёСЋ UI-СЌР»РµРјРµРЅС‚Сѓ
             transform.position = screenPos;
 
-            // ВАЖНО: удали строчку transform.rotation = _mainCamera.transform.rotation; 
-            // В режиме Screen Space - Overlay UI сам всегда смотрит на камеру. 
-            // Вращение может сломать отображение.
+            // Р’РђР–РќРћ: СѓРґР°Р»Рё СЃС‚СЂРѕС‡РєСѓ transform.rotation = _mainCamera.transform.rotation; 
+            // Р’ СЂРµР¶РёРјРµ Screen Space - Overlay UI СЃР°Рј РІСЃРµРіРґР° СЃРјРѕС‚СЂРёС‚ РЅР° РєР°РјРµСЂСѓ. 
+            // Р’СЂР°С‰РµРЅРёРµ РјРѕР¶РµС‚ СЃР»РѕРјР°С‚СЊ РѕС‚РѕР±СЂР°Р¶РµРЅРёРµ.
         }
 
         private void UpdateBar(float current, float max)
         {
             if (fillImage != null) fillImage.fillAmount = current / max;
-            // Выключаем ТОЛЬКО если враг реально мертв
+            // Р’С‹РєР»СЋС‡Р°РµРј РўРћР›Р¬РљРћ РµСЃР»Рё РІСЂР°Рі СЂРµР°Р»СЊРЅРѕ РјРµСЂС‚РІ
             if (_enemyHealth != null && _enemyHealth.IsDead)
             {
                 gameObject.SetActive(false);
@@ -66,6 +87,8 @@ namespace Game.RPG
         private void OnDestroy()
         {
             if (_enemyHealth != null) _enemyHealth.OnHealthChanged -= UpdateBar;
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.OnStateChanged -= HandleModalState;
         }
     }
 }

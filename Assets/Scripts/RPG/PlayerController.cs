@@ -62,6 +62,7 @@ namespace Game.RPG
         private bool _isGrounded;
         private bool _isStunned = false; // Флаг стана
         public bool IsGrounded => _isGrounded; // <-- ДОБАВИТЬ ЭТУ СТРОКУ
+        public bool IsCrouching => _isCrouching;
 
         private CapsuleCollider _capsule;
         private float _maxFallHeight;

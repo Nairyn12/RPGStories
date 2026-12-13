@@ -57,7 +57,7 @@ namespace Game.RPG
         public void OnPointerEnter(PointerEventData eventData)
         {
             if (Slot != null && Slot.Item != null && TooltipManager.Instance != null)
-                TooltipManager.Instance.ShowTooltip(Slot.Item, transform.position);
+                TooltipManager.Instance.ShowTooltip(Slot.Item, eventData.position);
         }
 
         public void OnPointerExit(PointerEventData eventData)

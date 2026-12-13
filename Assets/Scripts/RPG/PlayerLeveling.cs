@@ -15,6 +15,7 @@ namespace Game.RPG
         public event Action<int> OnLevelUp;          // (newLevel)
 
         public int CurrentXp => currentXp;
+        public int CurrentLevel => _stats != null ? _stats.Level : 1;
         public int MaxLevel => xpCurve ? xpCurve.MaxLevel : 99;
         public int XpForNextLevel => xpCurve ? xpCurve.GetXpForLevel(_stats.Level) : 100;
         public float XpProgress01 => XpForNextLevel > 0 ? Mathf.Clamp01((float)currentXp / XpForNextLevel) : 0f;

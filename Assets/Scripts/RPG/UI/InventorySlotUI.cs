@@ -1,6 +1,7 @@
 ﻿using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace Game.RPG
@@ -53,14 +54,29 @@ namespace Game.RPG
             if (TooltipManager.Instance != null) TooltipManager.Instance.HideTooltip();
             if (Slot == null || Slot.Item == null) return;
 
+            if (eventData.clickCount == 1 && IsShiftPressed())
+            {
+                var split = _inventory.SplitStack(Slot, Mathf.Max(1, Slot.Amount / 2));
+                if (split != null && ModalManager.Instance != null)
+                    ModalManager.Instance.ShowToast($"Отделено: {split.Amount}");
+                return;
+            }
+
             if (eventData.clickCount == 2) _inventory.UseItem(Slot);
+        }
+
+        private static bool IsShiftPressed()
+        {
+            var keyboard = Keyboard.current;
+            return keyboard != null &&
+                   (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
         }
 
         public void OnPointerEnter(PointerEventData eventData)
         {
             CurrentlyHoveredSlot = this;
             if (Slot != null && Slot.Item != null && TooltipManager.Instance != null)
-                TooltipManager.Instance.ShowTooltip(Slot.Item, transform.position);
+                TooltipManager.Instance.ShowTooltip(Slot.Item, eventData.position);
         }
 
         public void OnPointerExit(PointerEventData eventData)
@@ -101,10 +117,12 @@ namespace Game.RPG
             if (Slot == null || Slot.Item == null) return;
 
             // 1. Бросили на слот экипировки
-            if (eventData.pointerEnter != null && eventData.pointerEnter.TryGetComponent(out EquipmentSlotUI eqSlot)) return;
+            if (eventData.pointerEnter != null &&
+                eventData.pointerEnter.GetComponentInParent<EquipmentSlotUI>() != null) return;
 
             // 2. Бросили в хотбар
-            if (eventData.pointerEnter != null && eventData.pointerEnter.TryGetComponent(out QuickSlotUI quickSlot)) return;
+            if (eventData.pointerEnter != null &&
+                eventData.pointerEnter.GetComponentInParent<QuickSlotUI>() != null) return;
 
             // 🛠 Бросок в контейнер (сундук, труп, торговец)
             if (ContainerUI.Instance != null && ContainerUI.Instance.IsOpen &&
@@ -119,13 +137,25 @@ namespace Game.RPG
                 }
             }
 
-            // 4. Бросили на другой слот инвентаря (пока игнорируем)
-            if (eventData.pointerEnter != null && eventData.pointerEnter.TryGetComponent(out InventorySlotUI invSlot)) return;
+            // 4. Бросили на другой слот инвентаря — меняем местами
+            var targetSlot = eventData.pointerEnter != null
+                ? eventData.pointerEnter.GetComponentInParent<InventorySlotUI>()
+                : null;
+            if (targetSlot != null && targetSlot != this)
+            {
+                if (targetSlot.Slot == null)
+                    return;
+
+                if (!_inventory.SwapSlots(Slot, targetSlot.Slot) && ModalManager.Instance != null)
+                    ModalManager.Instance.ShowToast("Нельзя менять местами надетый предмет", ToastKind.Warning);
+                return;
+            }
 
             // 5. Бросили в пустоту вне UI (выброс на землю)
             if (!EventSystem.current.IsPointerOverGameObject())
             {
-                _inventory.DropItem(Slot, 1);
+                int amount = IsShiftPressed() ? Slot.Amount : 1;
+                _inventory.DropItem(Slot, amount);
             }
         }
     }

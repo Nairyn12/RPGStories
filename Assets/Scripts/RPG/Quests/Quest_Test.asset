@@ -21,6 +21,7 @@ MonoBehaviour:
   Objectives:
   - Type: 0
     TargetId: wolf
+    DisplayText: "\u0423\u0431\u0438\u0442\u044C \u0432\u043E\u043B\u043A\u0430"
     RequiredAmount: 1
   RewardXp: 100
   RewardItem: {fileID: 0}

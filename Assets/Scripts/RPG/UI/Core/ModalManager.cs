@@ -12,7 +12,9 @@ namespace Game.RPG
         [Header("HUD & Hotbar")]
         [SerializeField] private GameObject playerHUD;
         [SerializeField] private GameObject hotbarPanel;
-        [SerializeField] private GameObject interactionUI;
+
+        [Header("Feedback")]
+        [SerializeField] private ToastUI toastUI;
 
         [Header("Debug")]
         [SerializeField] private bool logStateChanges = false;
@@ -31,6 +33,14 @@ namespace Game.RPG
         public event Action<ModalSnapshot> OnStateChanged;
         public ModalSnapshot CurrentSnapshot => BuildSnapshot();
 
+        public void ShowToast(string message, ToastKind kind = ToastKind.Info)
+        {
+            if (toastUI != null)
+                toastUI.Show(message, kind);
+            else
+                Debug.Log($"[Toast] {message}");
+        }
+
         private void Awake()
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
@@ -43,9 +53,7 @@ namespace Game.RPG
             _playerController = FindFirstObjectByType<PlayerController>();
             if (_playerController != null) _playerController.enabled = true;
 
-            _controls.Player.Enable();
-            // Глобальные хоткеи
-            _controls.Player.Cancel.performed += OnEscPressed;
+            // Подписка на Cancel живёт в OnEnable/OnDisable, чтобы не дублироваться.
 
             // Применяем начальное состояние (всё закрыто, время идёт)
             ApplyGlobalEffects();
@@ -231,12 +239,6 @@ namespace Game.RPG
 
             if (playerHUD != null) playerHUD.SetActive(snap.ShowHUD);
             if (hotbarPanel != null) hotbarPanel.SetActive(snap.ShowHUD);
-
-            // Панелью подсказок владеет InteractionUI. Здесь можно только скрыть её
-            // на время модального окна; включать обратно нельзя — иначе после
-            // закрытия окна всплывает устаревшая подсказка.
-            if (interactionUI != null && !snap.ShowPrompts)
-                interactionUI.SetActive(false);
 
             if (logStateChanges)
                 Debug.Log($"[ModalManager] System={_currentSystem}, Info={_currentInfo}, Interactive={_currentInteractive}, Paused={snap.IsPaused}");

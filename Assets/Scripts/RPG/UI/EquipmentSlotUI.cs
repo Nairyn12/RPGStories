@@ -106,7 +106,7 @@ namespace Game.RPG
         {
             var slot = _inventory?.GetEquippedSlot(slotType);
             if (slot != null && slot.Item != null && TooltipManager.Instance != null)
-                TooltipManager.Instance.ShowTooltip(slot.Item, transform.position);
+                TooltipManager.Instance.ShowTooltip(slot.Item, eventData.position);
         }
 
         public void OnPointerExit(PointerEventData eventData)

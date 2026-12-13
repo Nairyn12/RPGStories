@@ -7,6 +7,7 @@ namespace Game.RPG
     {
         [SerializeField] private PlayerInteractor interactor;
         [SerializeField] private PlayerPickpocketer pickpocketer; // 🛠 НОВОЕ
+        [SerializeField] private PlayerController playerController;
         [SerializeField] private GameObject panel;
         [SerializeField] private TextMeshProUGUI promptText;
 
@@ -18,6 +19,7 @@ namespace Game.RPG
         {
             if (interactor == null) interactor = FindFirstObjectByType<PlayerInteractor>();
             if (pickpocketer == null) pickpocketer = FindFirstObjectByType<PlayerPickpocketer>();
+            if (playerController == null) playerController = FindFirstObjectByType<PlayerController>();
 
             if (panel != null)
             {
@@ -37,6 +39,11 @@ namespace Game.RPG
 
             if (pickpocketer != null)
                 pickpocketer.OnPickpocketPromptChanged += OnPickpocketPrompt;
+
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.OnStateChanged += OnModalStateChanged;
+
+            UpdatePanel();
         }
 
         private void OnDestroy()
@@ -46,6 +53,14 @@ namespace Game.RPG
 
             if (pickpocketer != null)
                 pickpocketer.OnPickpocketPromptChanged -= OnPickpocketPrompt;
+
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.OnStateChanged -= OnModalStateChanged;
+        }
+
+        private void OnModalStateChanged(ModalSnapshot snapshot)
+        {
+            UpdatePanel();
         }
 
         private void OnInteractPrompt(string text)
@@ -67,17 +82,22 @@ namespace Game.RPG
             bool show = false;
             string textToShow = null;
 
-            // Приоритет: сначала проверяем взаимодействие (E), потом воровство (F)
-            if (!string.IsNullOrEmpty(_interactPrompt))
+            bool modalOpen = ModalManager.Instance != null &&
+                             ModalManager.Instance.CurrentSnapshot.HasAny;
+            bool crouching = playerController != null && playerController.IsCrouching;
+            bool npcTarget = interactor != null && interactor.CurrentInteractable is NPCInteractable;
+
+            // В приседе на NPC показываем кражу, в остальное время — обычное действие.
+            if (!modalOpen && crouching && npcTarget && !string.IsNullOrEmpty(_pickpocketPrompt))
+            {
+                show = true;
+                textToShow = _pickpocketPrompt;
+            }
+            else if (!modalOpen && !string.IsNullOrEmpty(_interactPrompt))
             {
                 show = true;
                 textToShow = _interactPrompt;
                 if (!textToShow.StartsWith("[")) textToShow = "[E] " + textToShow;
-            }
-            else if (!string.IsNullOrEmpty(_pickpocketPrompt))
-            {
-                show = true;
-                textToShow = _pickpocketPrompt;
             }
 
             if (show && !panel.activeSelf)
@@ -96,8 +116,9 @@ namespace Game.RPG
             if (_canvasGroup != null)
             {
                 _canvasGroup.alpha = show ? 1f : 0f;
-                _canvasGroup.blocksRaycasts = show;
-                _canvasGroup.interactable = show;
+                // Подсказка не должна перехватывать клики/рейкасты.
+                _canvasGroup.blocksRaycasts = false;
+                _canvasGroup.interactable = false;
             }
         }
     }

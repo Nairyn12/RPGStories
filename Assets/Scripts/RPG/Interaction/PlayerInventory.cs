@@ -33,6 +33,7 @@ namespace Game.RPG
         public event Action OnInventoryChanged;
         public event Action OnEquipmentChanged;
         public event Action<string> OnEquipBlocked;
+        public event Action<int> OnQuickSlotUsed;
 
         private void Awake()
         {
@@ -76,6 +77,42 @@ namespace Game.RPG
             }
 
             OnInventoryChanged?.Invoke();
+        }
+
+        /// <summary>Меняет местами содержимое двух слотов. Надетые предметы не двигаем.</summary>
+        public bool SwapSlots(InventorySlot a, InventorySlot b)
+        {
+            if (a == null || b == null || a == b) return false;
+            if (a.Item == null || b.Item == null) return false;
+            if (a.EquippedSlot != EquipmentType.None || b.EquippedSlot != EquipmentType.None)
+                return false;
+
+            (a.Item, b.Item) = (b.Item, a.Item);
+            (a.Amount, b.Amount) = (b.Amount, a.Amount);
+            (a.HotbarIndex, b.HotbarIndex) = (b.HotbarIndex, a.HotbarIndex);
+
+            OnInventoryChanged?.Invoke();
+            return true;
+        }
+
+        /// <summary>Отделяет от стака указанное количество в новый слот.</summary>
+        public InventorySlot SplitStack(InventorySlot source, int amount)
+        {
+            if (source == null || source.Item == null || source.Amount <= 1) return null;
+
+            amount = Mathf.Clamp(amount, 1, source.Amount - 1);
+            source.Amount -= amount;
+
+            var split = new InventorySlot
+            {
+                Item = source.Item,
+                Amount = amount,
+                HotbarIndex = -1
+            };
+            _slots.Add(split);
+
+            OnInventoryChanged?.Invoke();
+            return split;
         }
 
         public bool RemoveItem(InventorySlot slot, int amount = 1)
@@ -347,6 +384,7 @@ namespace Game.RPG
             var slot = GetQuickSlot(index);
             if (slot == null) return;
             UseItem(slot);
+            OnQuickSlotUsed?.Invoke(index);
         }
 
         // ==== ИСПОЛЬЗОВАНИЕ ====
@@ -377,6 +415,7 @@ namespace Game.RPG
                 return;
             }
 
+            amount = Mathf.Clamp(amount, 1, slot.Amount);
             GameObject prefabToSpawn = slot.Item.WorldPrefab != null ? slot.Item.WorldPrefab : genericLootBagPrefab;
 
             if (prefabToSpawn != null && playerTransform != null)
@@ -385,10 +424,10 @@ namespace Game.RPG
                 GameObject spawnedObj = Instantiate(prefabToSpawn, dropPosition, Quaternion.identity);
 
                 var worldItem = spawnedObj.GetComponent<WorldItem>() ?? spawnedObj.AddComponent<WorldItem>();
-                worldItem.Setup(slot.Item, 1);
+                worldItem.Setup(slot.Item, amount);
             }
 
-            RemoveItem(slot, 1);
+            RemoveItem(slot, amount);
         }
 
         // ==========================================

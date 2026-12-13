@@ -9,6 +9,7 @@ namespace Game.RPG
         [Header("Settings")]
         [SerializeField] private float searchRadius = 2.5f;
         [SerializeField] private LayerMask npcLayer;
+        [SerializeField] private PlayerController playerController;
 
         public event Action<string> OnPickpocketPromptChanged;
 
@@ -16,7 +17,11 @@ namespace Game.RPG
         private PickpocketInfo _currentTarget;
         private readonly Collider[] _npcBuffer = new Collider[16];
 
-        private void Awake() => _controls = new PlayerControls();
+        private void Awake()
+        {
+            _controls = new PlayerControls();
+            playerController = FindFirstObjectByType<PlayerController>();
+        }
 
         private void OnEnable()
         {
@@ -31,6 +36,18 @@ namespace Game.RPG
 
         private void Update()
         {
+            if (playerController != null && !playerController.IsCrouching)
+            {
+                UpdatePrompt(null);
+                return;
+            }
+
+            if (ModalManager.Instance != null && ModalManager.Instance.CurrentSnapshot.HasAny)
+            {
+                UpdatePrompt(null);
+                return;
+            }
+
             if ((InventoryUI.Instance != null && InventoryUI.Instance.IsOpen) ||
                 (TradeUI.Instance != null && TradeUI.Instance.IsOpen) ||
                 (ContainerUI.Instance != null && ContainerUI.Instance.IsOpen) ||
@@ -69,13 +86,19 @@ namespace Game.RPG
             _currentTarget = target;
 
             if (target != null)
-                OnPickpocketPromptChanged?.Invoke("[F] Обокрасть");
+                OnPickpocketPromptChanged?.Invoke("[F] Воровать");
             else
                 OnPickpocketPromptChanged?.Invoke(null);
         }
 
         private void OnPickpocketPressed(InputAction.CallbackContext ctx)
         {
+            if (ModalManager.Instance != null && ModalManager.Instance.CurrentSnapshot.HasAny)
+                return;
+
+            if (playerController != null && !playerController.IsCrouching)
+                return;
+
             if (_currentTarget == null) return;
 
             if (PickpocketManager.Instance == null)

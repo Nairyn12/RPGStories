@@ -11,6 +11,7 @@ namespace Game.RPG
 
         [Header("Text UI")]
         [SerializeField] private GameObject panel;
+        [SerializeField] private Button closeButton;
         [SerializeField] private TextMeshProUGUI promptText;
         [SerializeField] private TextMeshProUGUI pinText;
         [SerializeField] private Image vibrationWarning;
@@ -44,6 +45,12 @@ namespace Game.RPG
             if (panel != null) panel.SetActive(false);
             if (promptText != null) promptText.gameObject.SetActive(false);
             IsOpen = false;
+
+            if (closeButton != null)
+            {
+                closeButton.onClick.RemoveAllListeners();
+                closeButton.onClick.AddListener(Close);
+            }
 
             if (ModalManager.Instance != null)
                 ModalManager.Instance.Register(this);
@@ -85,6 +92,12 @@ namespace Game.RPG
         {
             IsOpen = false;
             if (panel != null) panel.SetActive(false);
+        }
+
+        public void Close()
+        {
+            if (LockpickingManager.Instance != null)
+                LockpickingManager.Instance.CancelLockpick();
         }
 
         // ==== Остальной код без изменений ====

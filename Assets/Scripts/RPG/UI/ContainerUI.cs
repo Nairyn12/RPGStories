@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Game.RPG
 {
@@ -11,7 +12,12 @@ namespace Game.RPG
         [SerializeField] private GameObject containerPanel;
         [SerializeField] private Transform containerGridParent;
         [SerializeField] private GameObject containerSlotPrefab;
-        [SerializeField] private UnityEngine.UI.Button takeAllButton;
+        [SerializeField] private Button takeAllButton;
+        [SerializeField] private Button closeButton;
+
+        [Header("Scroll")]
+        [SerializeField] private ScrollRect containerScroll;
+        [SerializeField] private Scrollbar containerScrollbar;
 
         [Tooltip("Минимум видимых ячеек сундука, даже если он пуст")]
         [SerializeField] private int minSlots = 16;
@@ -24,7 +30,8 @@ namespace Game.RPG
         public ContainerBase CurrentContainer => _currentContainer;
 
         private ContainerBase _currentContainer;
-        private List<ChestSlotUI> _spawnedSlots = new();
+        private readonly List<ChestSlotUI> _spawnedSlots = new();
+        private bool _suppressRefresh;
 
         private void Awake()
         {
@@ -40,6 +47,17 @@ namespace Game.RPG
             if (takeAllButton != null)
                 takeAllButton.onClick.AddListener(TakeAll);
 
+            if (closeButton != null)
+            {
+                closeButton.onClick.RemoveAllListeners();
+                closeButton.onClick.AddListener(Close);
+            }
+
+            if (containerScroll == null && containerPanel != null)
+                containerScroll = containerPanel.GetComponentInChildren<ScrollRect>(true);
+            if (containerScrollbar == null && containerScroll != null)
+                containerScrollbar = containerScroll.verticalScrollbar;
+
             if (ModalManager.Instance != null)
                 ModalManager.Instance.Register(this);
         }
@@ -49,7 +67,12 @@ namespace Game.RPG
             if (ModalManager.Instance != null)
                 ModalManager.Instance.Unregister(this);
             if (_currentContainer != null)
-                _currentContainer.OnChanged -= RefreshUI;
+                _currentContainer.OnChanged -= HandleContainerChanged;
+        }
+
+        private void HandleContainerChanged()
+        {
+            RefreshUI();
         }
 
         // ==== ПУБЛИЧНЫЙ API ====
@@ -64,10 +87,10 @@ namespace Game.RPG
             }
 
             if (_currentContainer != null)
-                _currentContainer.OnChanged -= RefreshUI;
+                _currentContainer.OnChanged -= HandleContainerChanged;
 
             _currentContainer = container;
-            _currentContainer.OnChanged += RefreshUI;
+            _currentContainer.OnChanged += HandleContainerChanged;
 
             ModalManager.Instance.OpenModal(this);
         }
@@ -84,7 +107,7 @@ namespace Game.RPG
         {
             IsOpen = true;
             if (containerPanel != null) containerPanel.SetActive(true);
-            RefreshUI();
+            RefreshUI(resetScroll: true);
 
             if (InventoryUI.Instance != null)
                 InventoryUI.Instance.ForceOpenInventoryOnly();
@@ -97,54 +120,98 @@ namespace Game.RPG
 
             if (_currentContainer != null)
             {
-                _currentContainer.OnChanged -= RefreshUI;
+                _currentContainer.OnChanged -= HandleContainerChanged;
                 _currentContainer = null;
             }
 
             if (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen)
                 InventoryUI.Instance.ForceClose();
+
+            if (TooltipManager.Instance != null)
+                TooltipManager.Instance.HideTooltip();
         }
 
         // ==== UI ====
 
-        private void RefreshUI()
+        private void RefreshUI(bool resetScroll = false)
         {
-            foreach (var s in _spawnedSlots) Destroy(s.gameObject);
-            _spawnedSlots.Clear();
+            if (_suppressRefresh) return;
 
-            if (_currentContainer == null) return;
+            if (_currentContainer == null)
+            {
+                HideSlotsFrom(0);
+                UpdateScrollbarState();
+                return;
+            }
+
+            float previousScroll = containerScroll != null
+                ? containerScroll.verticalNormalizedPosition
+                : 1f;
 
             // 🛠 Каждый раз берём АКТУАЛЬНЫЙ список из контейнера
             var slots = _currentContainer.GetLootableSlots();
+            int targetCount = Mathf.Max(minSlots, slots.Count);
 
-            int itemCount = 0;
-            foreach (var slot in slots)
-                if (!slot.IsEmpty) itemCount++;
+            EnsureSlotCount(targetCount);
 
-            int targetCount = Mathf.Max(minSlots, itemCount);
-            int spawned = 0;
-
-            foreach (var slot in slots)
+            for (int i = 0; i < targetCount; i++)
             {
-                if (slot.IsEmpty) continue;
+                var slotUI = _spawnedSlots[i];
+                slotUI.gameObject.SetActive(true);
+                slotUI.Setup(i < slots.Count ? slots[i] : null, _currentContainer);
+            }
+
+            HideSlotsFrom(targetCount);
+            UpdateScrollbarState();
+
+            if (containerScroll != null && containerScroll.content != null &&
+                containerScroll.viewport != null)
+            {
+                bool overflow = containerScroll.content.rect.height >
+                                containerScroll.viewport.rect.height + 1f;
+                if (!overflow || resetScroll)
+                    containerScroll.verticalNormalizedPosition = 1f;
+                else
+                    containerScroll.verticalNormalizedPosition = Mathf.Clamp01(previousScroll);
+            }
+        }
+
+        private void EnsureSlotCount(int count)
+        {
+            while (_spawnedSlots.Count < count)
+            {
                 var obj = Instantiate(containerSlotPrefab, containerGridParent);
                 if (obj.TryGetComponent(out ChestSlotUI slotUI))
-                {
-                    slotUI.Setup(slot, _currentContainer);
                     _spawnedSlots.Add(slotUI);
-                    spawned++;
-                }
+                else
+                    Destroy(obj);
             }
+        }
 
-            for (int i = spawned; i < targetCount; i++)
+        private void HideSlotsFrom(int index)
+        {
+            for (int i = index; i < _spawnedSlots.Count; i++)
             {
-                var obj = Instantiate(containerSlotPrefab, containerGridParent);
-                if (obj.TryGetComponent(out ChestSlotUI emptyUI))
-                {
-                    emptyUI.Setup(null, _currentContainer);
-                    _spawnedSlots.Add(emptyUI);
-                }
+                if (_spawnedSlots[i] != null)
+                    _spawnedSlots[i].gameObject.SetActive(false);
             }
+        }
+
+        private void UpdateScrollbarState()
+        {
+            if (containerScroll == null || containerScroll.content == null ||
+                containerScroll.viewport == null)
+                return;
+
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(containerScroll.content);
+
+            bool overflow = containerScroll.content.rect.height >
+                            containerScroll.viewport.rect.height + 1f;
+            if (containerScrollbar != null)
+                containerScrollbar.gameObject.SetActive(overflow);
+            if (!overflow)
+                containerScroll.verticalNormalizedPosition = 1f;
         }
 
         private void TakeAll()
@@ -155,12 +222,27 @@ namespace Game.RPG
             if (inventory == null) return;
 
             var toTake = new List<ContainerSlot>(_currentContainer.GetLootableSlots());
-            foreach (var slot in toTake)
+            int takenAmount = 0;
+            _suppressRefresh = true;
+            try
             {
-                if (slot.IsEmpty) continue;
-                inventory.AddItem(slot.Item, slot.Amount);
-                _currentContainer.RemoveItem(slot, slot.Amount);
+                foreach (var slot in toTake)
+                {
+                    if (slot.IsEmpty) continue;
+                    takenAmount += slot.Amount;
+                    inventory.AddItem(slot.Item, slot.Amount);
+                    _currentContainer.RemoveItem(slot, slot.Amount);
+                }
             }
+            finally
+            {
+                _suppressRefresh = false;
+            }
+
+            RefreshUI();
+
+            if (takenAmount > 0 && ModalManager.Instance != null)
+                ModalManager.Instance.ShowToast($"Забрано предметов: {takenAmount}");
         }
 
         // ==== Drag & Drop ====

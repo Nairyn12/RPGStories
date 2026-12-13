@@ -43,10 +43,13 @@ namespace Game.RPG
             UpdateHealth(health.CurrentHealth, health.MaxHealth);
             UpdateStamina(stamina.CurrentStamina, stamina.MaxStamina);
             UpdateXp(leveling.CurrentXp, leveling.XpForNextLevel);
-            UpdateLevel(leveling.MaxLevel > 0 ? leveling.CurrentXp : 1);
+            UpdateLevel(leveling.CurrentLevel);
 
-            mana.OnManaChanged += UpdateMana;
-            UpdateMana(mana.CurrentMana, mana.MaxMana);
+            if (mana != null)
+            {
+                mana.OnManaChanged += UpdateMana;
+                UpdateMana(mana.CurrentMana, mana.MaxMana);
+            }
         }
 
         private void OnDestroy()
@@ -89,8 +92,7 @@ namespace Game.RPG
 
         private void UpdateLevel(int newLevel)
         {
-            var stats = health.GetComponent<PlayerStats>();
-            if (stats != null && levelText != null) levelText.text = $"LVL {stats.Level}";
+            if (levelText != null) levelText.text = $"LVL {newLevel}";
         }
     }
 }

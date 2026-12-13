@@ -25,6 +25,7 @@ namespace Game.RPG
         [Header("NPC Items")]
         [SerializeField] private Transform gridParent;
         [SerializeField] private GameObject slotPrefab;
+        [SerializeField] private Scrollbar npcScrollbar;
         [SerializeField] private TextMeshProUGUI titleText;
 
         [Header("Player Items (for planting)")]
@@ -168,7 +169,26 @@ namespace Game.RPG
                 }
             }
 
+            UpdateNpcScrollbar();
             RefreshPlantTargets();
+        }
+
+        private void UpdateNpcScrollbar()
+        {
+            if (gridParent == null) return;
+
+            var scroll = gridParent.GetComponentInParent<ScrollRect>();
+            var content = gridParent as RectTransform;
+            if (scroll == null || scroll.viewport == null || content == null) return;
+
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+
+            bool overflow = content.rect.height > scroll.viewport.rect.height + 1f;
+            if (npcScrollbar != null)
+                npcScrollbar.gameObject.SetActive(overflow);
+            if (!overflow)
+                scroll.verticalNormalizedPosition = 1f;
         }
 
         private void RefreshPlayerSlots()
@@ -369,7 +389,7 @@ namespace Game.RPG
             }
 
             if (exitButtonLabel != null)
-                exitButtonLabel.text = $"Уйти (+{m.ExpectedExitPenalty:F0})";
+                exitButtonLabel.text = "×";
 
             if (_lastState == PickpocketManager.PickpocketState.Suspicious &&
                 m.CurrentState == PickpocketManager.PickpocketState.Watching &&
@@ -505,6 +525,9 @@ namespace Game.RPG
                 if (m.CurrentTarget != null && m.CurrentTarget.IsSleeping)
                     text += (m.EnvironmentMultiplier > 1.01f ? " · " : "") + "NPC спит ×0.5";
             }
+
+            if (m.ExpectedExitPenalty > 0.5f)
+                text += $"\nКрестик — уйти (+{m.ExpectedExitPenalty:F0} внимания)";
 
             SetHint(text, risky ? new Color(1f, 0.85f, 0.3f) : new Color(0.85f, 0.85f, 0.85f));
         }

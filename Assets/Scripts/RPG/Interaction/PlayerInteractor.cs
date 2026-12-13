@@ -12,6 +12,7 @@ namespace Game.RPG
         [SerializeField] private LayerMask interactLayer;
 
         public event Action<string> OnInteractPromptChanged;
+        public IInteractable CurrentInteractable => _currentInteractable;
 
         private PlayerControls _controls;
         private IInteractable _currentInteractable;
@@ -40,6 +41,13 @@ namespace Game.RPG
         private void Update()
         {
             if (cameraTransform == null) return;
+
+            // Любое модальное окно (включая персонажа) блокирует наведение и взаимодействие.
+            if (ModalManager.Instance != null && ModalManager.Instance.CurrentSnapshot.HasAny)
+            {
+                ClearCurrentInteractable();
+                return;
+            }
 
             // 🛠 Заменено ContainerUI → ContainerUI
             if ((TradeUI.Instance != null && TradeUI.Instance.IsOpen) ||
@@ -104,6 +112,9 @@ namespace Game.RPG
 
         private void OnInteractPressed(InputAction.CallbackContext ctx)
         {
+            if (ModalManager.Instance != null && ModalManager.Instance.CurrentSnapshot.HasAny)
+                return;
+
             if ((TradeUI.Instance != null && TradeUI.Instance.IsOpen) ||
                 (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen) ||
                 (ContainerUI.Instance != null && ContainerUI.Instance.IsOpen) ||

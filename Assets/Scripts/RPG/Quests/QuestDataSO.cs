@@ -1,27 +1,30 @@
-using System.Collections.Generic;
+п»їusing System.Collections.Generic;
 using UnityEngine;
 
 namespace Game.RPG
 {
-    // Типы целей квеста
+    // РўРёРїС‹ С†РµР»РµР№ РєРІРµСЃС‚Р°
     public enum ObjectiveType
     {
-        KillEnemy,      // Убить врага (например, по EnemyId)
-        CollectItem,    // Собрать предмет (по ItemId)
-        TalkToNPC,      // Поговорить с NPC
-        Custom          // Кастомное событие (для скриптов)
+        KillEnemy,      // РЈР±РёС‚СЊ РІСЂР°РіР° (РЅР°РїСЂРёРјРµСЂ, РїРѕ EnemyId)
+        CollectItem,    // РЎРѕР±СЂР°С‚СЊ РїСЂРµРґРјРµС‚ (РїРѕ ItemId)
+        TalkToNPC,      // РџРѕРіРѕРІРѕСЂРёС‚СЊ СЃ NPC
+        Custom          // РљР°СЃС‚РѕРјРЅРѕРµ СЃРѕР±С‹С‚РёРµ (РґР»СЏ СЃРєСЂРёРїС‚РѕРІ)
     }
 
-    // Описание одной цели в квесте
+    // РћРїРёСЃР°РЅРёРµ РѕРґРЅРѕР№ С†РµР»Рё РІ РєРІРµСЃС‚Рµ
     [System.Serializable]
     public class QuestObjective
     {
         public ObjectiveType Type;
 
-        [Tooltip("ID цели: ID врага (например, wolf), ID предмета (heal_potion) или ID NPC")]
+        [Tooltip("ID С†РµР»Рё: ID РІСЂР°РіР° (РЅР°РїСЂРёРјРµСЂ, wolf), ID РїСЂРµРґРјРµС‚Р° (heal_potion) РёР»Рё ID NPC")]
         public string TargetId;
 
-        [Tooltip("Сколько раз нужно выполнить (убить 5 волков, собрать 3 травы)")]
+        [Tooltip("РўРµРєСЃС‚ С†РµР»Рё РґР»СЏ Р¶СѓСЂРЅР°Р»Р°. Р•СЃР»Рё РїСѓСЃС‚Рѕ вЂ” СЃРѕР±РµСЂС‘С‚СЃСЏ РёР· С‚РёРїР° Рё TargetId")]
+        public string DisplayText;
+
+        [Tooltip("РЎРєРѕР»СЊРєРѕ СЂР°Р· РЅСѓР¶РЅРѕ РІС‹РїРѕР»РЅРёС‚СЊ (СѓР±РёС‚СЊ 5 РІРѕР»РєРѕРІ, СЃРѕР±СЂР°С‚СЊ 3 С‚СЂР°РІС‹)")]
         public int RequiredAmount = 1;
     }
 
@@ -29,7 +32,7 @@ namespace Game.RPG
     public class QuestDataSO : ScriptableObject
     {
         [Header("Identity")]
-        [Tooltip("Уникальный ID для сохранений (например, quest_find_healer)")]
+        [Tooltip("РЈРЅРёРєР°Р»СЊРЅС‹Р№ ID РґР»СЏ СЃРѕС…СЂР°РЅРµРЅРёР№ (РЅР°РїСЂРёРјРµСЂ, quest_find_healer)")]
         public string QuestId;
         public string Title;
         [TextArea(3, 5)]

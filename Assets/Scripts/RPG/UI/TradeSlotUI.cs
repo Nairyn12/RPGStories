@@ -28,12 +28,26 @@ namespace Game.RPG
             _tooltipStatus = tooltipStatus;
             _iconColor = iconColor;
 
+            if (priceText != null)
+                priceText.gameObject.SetActive(false);
+
             if (_item == null || _amount <= 0)
             {
-                if (iconImage != null) iconImage.gameObject.SetActive(false);
+                if (iconImage != null)
+                {
+                    iconImage.gameObject.SetActive(false);
+                    iconImage.color = Color.white;
+                }
                 if (amountText != null) amountText.text = "";
-                if (priceText != null) priceText.text = "";
                 return;
+            }
+
+            if (price > 0)
+            {
+                string priceLine = $"Цена: {price} g";
+                _tooltipStatus = string.IsNullOrEmpty(_tooltipStatus)
+                    ? priceLine
+                    : $"{_tooltipStatus}\n{priceLine}";
             }
 
             if (iconImage != null)
@@ -66,7 +80,7 @@ namespace Game.RPG
         public void OnPointerEnter(PointerEventData eventData)
         {
             if (_item != null && TooltipManager.Instance != null)
-                TooltipManager.Instance.ShowTooltip(_item, transform.position, _tooltipStatus);
+                TooltipManager.Instance.ShowTooltip(_item, eventData.position, _tooltipStatus);
         }
 
         public void OnPointerExit(PointerEventData eventData)
