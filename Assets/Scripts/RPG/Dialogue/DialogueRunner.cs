@@ -13,11 +13,13 @@ namespace Game.RPG
 
         [SerializeField] private DialogueUI ui;
         [SerializeField] private PlayerController playerController;
+        [SerializeField] private DialogueStateManager dialogueState;
 
         private DialogueSO _currentDialogue;
         private int _currentNodeIndex;
         private InkDialogueSO _currentInkDialogue;
         private Story _inkStory;
+        private string _currentDialogueId;
         private GameObject _playerObj;
         private PlayerStats _playerStats;
         private PlayerInventory _playerInventory;
@@ -46,6 +48,7 @@ namespace Game.RPG
             _currentDialogue = dialogue;
             _currentInkDialogue = null;
             _inkStory = null;
+            _currentDialogueId = null;
             _currentNpcFaction = npcFaction;
 
             // 🛠 Вместо ручного управления — открываем через ModalManager
@@ -84,6 +87,24 @@ namespace Game.RPG
 
             BindInkFunctions(story);
 
+            if (dialogueState == null)
+                dialogueState = FindFirstObjectByType<DialogueStateManager>();
+
+            _currentDialogueId = ResolveDialogueId(dialogue);
+            if (dialogueState != null &&
+                dialogueState.TryGetState(_currentDialogueId, out string savedState))
+            {
+                try
+                {
+                    story.state.LoadJson(savedState);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning($"[Ink] Не удалось восстановить состояние диалога '{_currentDialogueId}': {exception.Message}");
+                    dialogueState.ClearState(_currentDialogueId);
+                }
+            }
+
             if (!string.IsNullOrWhiteSpace(dialogue.StartKnot))
                 story.ChoosePathString(dialogue.StartKnot);
 
@@ -99,6 +120,7 @@ namespace Game.RPG
             _currentInkDialogue = dialogue;
             _inkStory = story;
             _currentNpcFaction = npcFaction;
+            _currentDialogueId = ResolveDialogueId(dialogue);
 
             if (ui == null) RefreshReferences();
             if (ModalManager.Instance != null && DialogueUI.Instance != null)
@@ -226,6 +248,30 @@ namespace Game.RPG
             }
         }
 
+        private static string ResolveDialogueId(InkDialogueSO dialogue)
+        {
+            if (dialogue == null) return string.Empty;
+            return !string.IsNullOrWhiteSpace(dialogue.DialogueId)
+                ? dialogue.DialogueId.Trim()
+                : dialogue.name;
+        }
+
+        private void SaveInkState()
+        {
+            if (dialogueState == null || _inkStory == null ||
+                string.IsNullOrWhiteSpace(_currentDialogueId))
+                return;
+
+            try
+            {
+                dialogueState.SaveState(_currentDialogueId, _inkStory.state.ToJson());
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"[Ink] Не удалось сохранить состояние диалога '{_currentDialogueId}': {exception.Message}");
+            }
+        }
+
         private void ContinueInk()
         {
             if (_inkStory == null) return;
@@ -258,6 +304,7 @@ namespace Game.RPG
                 {
                     ui.SpawnChoiceButton(choice.text, choice.index, true, OnInkChoiceSelected);
                 }
+                SaveInkState();
                 return;
             }
 
@@ -269,6 +316,8 @@ namespace Game.RPG
             {
                 ui.SpawnChoiceButton("[Закончить разговор]", 0, true, _ => EndDialogue());
             }
+
+            SaveInkState();
         }
 
         private void OnInkChoiceSelected(int choiceIndex)
@@ -437,10 +486,12 @@ namespace Game.RPG
         // 🛠 Вызывается из DialogueUI.OnModalHide()
         public void ForceCleanup()
         {
+            SaveInkState();
             IsDialogueActive = false;
             _currentDialogue = null;
             _currentInkDialogue = null;
             _inkStory = null;
+            _currentDialogueId = null;
             _currentNpcFaction = null;
         }
     }

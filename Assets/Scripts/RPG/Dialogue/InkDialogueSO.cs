@@ -7,6 +7,8 @@ namespace Game.RPG
     [CreateAssetMenu(fileName = "InkDialogue_", menuName = "RPG/Dialogue/Ink Dialogue")]
     public class InkDialogueSO : ScriptableObject
     {
+        [Tooltip("Стабильный ID диалога для сохранения состояния")]
+        public string DialogueId;
         public string NpcName;
         public InkFile StoryFile;
         public string StartKnot = "start";
