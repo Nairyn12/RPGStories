@@ -23,6 +23,8 @@ namespace Game.RPG
         [Serializable]
         private class InkVariableSaveData
         {
+            public const string CurrentFormat = "variables";
+            public string Format;
             public List<InkVariableEntry> Variables = new();
         }
 
@@ -292,7 +294,10 @@ namespace Game.RPG
                 // Старый формат — полный StoryState JSON, пробуем ниже.
             }
 
-            if (data != null && data.Variables != null && data.Variables.Count > 0)
+            bool isVariableFormat = data != null &&
+                (data.Format == InkVariableSaveData.CurrentFormat ||
+                 (data.Variables != null && data.Variables.Count > 0));
+            if (isVariableFormat && data.Variables != null)
             {
                 foreach (var entry in data.Variables)
                 {
@@ -361,7 +366,10 @@ namespace Game.RPG
 
             try
             {
-                var data = new InkVariableSaveData();
+                var data = new InkVariableSaveData
+                {
+                    Format = InkVariableSaveData.CurrentFormat
+                };
                 foreach (string variableName in _inkStory.variablesState)
                 {
                     object value = _inkStory.variablesState[variableName];
