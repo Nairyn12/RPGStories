@@ -17,4 +17,7 @@ MonoBehaviour:
   Description: 
   Icon: {fileID: 0}
   AttributeType: 101
-  Skills: []
+  Skills:
+  - {fileID: 11400000, guid: a5b767fec4e5f4b45986124b8f9572a5, type: 2}
+  - {fileID: 11400000, guid: 292fb2e9b3860b74dbc9253f1e1d8edf, type: 2}
+  - {fileID: 11400000, guid: 923a77e322ab4c644ba0753af075c87d, type: 2}

@@ -12,11 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ec4e0911e8d814f4b83237a3e61f454b, type: 3}
   m_Name: Skill_ThrowFeint
   m_EditorClassIdentifier: Assembly-CSharp::Game.RPG.SkillDefinitionSO
-  SkillId: 
-  DisplayName: 
-  Description: 
+  SkillId: throw_feint
+  DisplayName: "\u0424\u0438\u043D\u0442 \u043C\u0435\u0442\u0430\u0442\u0435\u043B\u0448\u044C\u043D\u044B\u043C
+    \u043E\u0440\u0443\u0436\u0438\u0435\u043C"
+  Description: "\u0425\u0438\u0442\u0440\u0430\u044F \u0430\u0442\u0430\u043A\u0430
+    \u043C\u0435\u0442\u0430\u0442\u0435\u043B\u044C\u043D\u044B\u043C \u043E\u0440\u0443\u0434\u0438\u0435\u043C"
   Icon: {fileID: 0}
-  Branch: {fileID: 0}
-  MaxValue: 5
-  CostPerLevel: 0100000001000000020000000200000003000000
-  RequiresTeacher: 0
+  Branch: {fileID: 11400000, guid: dcc0bef3a0cfcf3429494c4ec217e296, type: 2}
+  MaxValue: 3
+  CostPerLevel: 010000000100000001000000
+  RequiresTeacher: 1
