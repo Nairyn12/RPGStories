@@ -12,13 +12,22 @@ namespace Game.RPG
             "skill",
             "reputation",
             "npc_reputation",
-            "has_flag"
+            "has_flag",
+            "is_equipped",
+            "quest_stage"
         };
 
         public static readonly string[] BuiltInCommands =
         {
             "start_quest",
             "turn_in_quest",
+            "complete_quest",
+            "fail_quest",
+            "abandon_quest",
+            "report_event",
+            "report_talk",
+            "report_location",
+            "report_interact",
             "give_item",
             "take_item",
             "modify_reputation",

@@ -149,9 +149,46 @@ public static class DialogueValidator
         {
             case "start_quest":
             case "turn_in_quest":
+            case "fail_quest":
+            case "abandon_quest":
                 if (!CheckArgCount(where, command, args, 1, result)) return;
                 if (!questIds.Contains(args[0]))
                     result.Errors.Add($"{where}: квест '{args[0]}' не найден в QuestCatalog.");
+                break;
+
+            case "complete_quest":
+                if (args.Length < 1 || args.Length > 2)
+                {
+                    result.Errors.Add($"{where}: команда 'complete_quest' ждёт 1 или 2 аргумента, получено {args.Length}.");
+                    return;
+                }
+                if (!questIds.Contains(args[0]))
+                    result.Errors.Add($"{where}: квест '{args[0]}' не найден в QuestCatalog.");
+                if (args.Length == 2 && string.IsNullOrWhiteSpace(args[1]))
+                    result.Errors.Add($"{where}: пустой ID исхода квеста.");
+                break;
+
+            case "report_event":
+            case "report_location":
+                if (!CheckArgCount(where, command, args, 1, result)) return;
+                if (string.IsNullOrWhiteSpace(args[0]))
+                    result.Errors.Add($"{where}: пустой ID события/локации.");
+                break;
+
+            case "report_talk":
+                if (!CheckArgCount(where, command, args, 2, result)) return;
+                if (string.IsNullOrWhiteSpace(args[0]) || string.IsNullOrWhiteSpace(args[1]))
+                    result.Errors.Add($"{where}: report_talk требует NPC ID и тему разговора.");
+                break;
+
+            case "report_interact":
+                if (args.Length < 1 || args.Length > 2)
+                {
+                    result.Errors.Add($"{where}: команда 'report_interact' ждёт 1 или 2 аргумента, получено {args.Length}.");
+                    return;
+                }
+                if (string.IsNullOrWhiteSpace(args[0]))
+                    result.Errors.Add($"{where}: пустой ID объекта взаимодействия.");
                 break;
 
             case "give_item":

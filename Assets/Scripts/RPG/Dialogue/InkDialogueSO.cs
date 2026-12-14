@@ -9,6 +9,8 @@ namespace Game.RPG
     {
         [Tooltip("Стабильный ID диалога для сохранения состояния")]
         public string DialogueId;
+        [Tooltip("Стабильный ID NPC для квестовых целей TalkToNPC")]
+        public string NpcId;
         public string NpcName;
         public InkFile StoryFile;
         public string StartKnot = "start";

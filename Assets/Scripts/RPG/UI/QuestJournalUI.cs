@@ -1,26 +1,45 @@
 ﻿using System.Collections.Generic;
+using Game.RPG;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace Game.RPG
 {
     public class QuestJournalUI : MonoBehaviour, IModalWindow
     {
+        public enum JournalTab
+        {
+            Active,
+            Completed,
+            Failed
+        }
+
         public static QuestJournalUI Instance { get; private set; }
 
         [Header("UI")]
         [SerializeField] private GameObject journalPanel;
         [SerializeField] private Transform questListParent;
         [SerializeField] private GameObject questEntryPrefab;
-        [SerializeField] private UnityEngine.UI.Button closeButton;
+        [SerializeField] private Button closeButton;
         [SerializeField] private TMPro.TextMeshProUGUI titleText;
         [SerializeField] private TMPro.TextMeshProUGUI descText;
         [SerializeField] private TMPro.TextMeshProUGUI objectivesText;
+
+        [Header("Tabs")]
+        [SerializeField] private Button activeTabButton;
+        [SerializeField] private Button completedTabButton;
+        [SerializeField] private Button failedTabButton;
+        [SerializeField] private Color tabSelectedColor = new Color(0.55f, 0.42f, 0.18f, 0.95f);
+        [SerializeField] private Color tabNormalColor = new Color(0.13f, 0.13f, 0.17f, 0.95f);
 
         // ==== IModalWindow ====
         public ModalType Type => ModalType.QuestJournal;
         public ModalCategory Category => ModalCategory.Info;
         public bool IsOpen { get; private set; }
+
+        public JournalTab CurrentTab { get; private set; } = JournalTab.Active;
+        public string SelectedQuestId => _selectedQuestId;
 
         private readonly List<GameObject> _spawnedEntries = new();
         private PlayerControls _controls;
@@ -39,13 +58,39 @@ namespace Game.RPG
             IsOpen = false;
 
             if (QuestManager.Instance != null)
+            {
                 QuestManager.Instance.OnQuestsChanged += RefreshList;
+                QuestManager.Instance.OnQuestStarted += HandleQuestStarted;
+                QuestManager.Instance.OnQuestReady += HandleQuestReady;
+                QuestManager.Instance.OnQuestStageAdvanced += HandleQuestStageAdvanced;
+                QuestManager.Instance.OnQuestCompleted += HandleQuestCompleted;
+                QuestManager.Instance.OnQuestFailed += HandleQuestFailed;
+                QuestManager.Instance.OnQuestAbandoned += HandleQuestAbandoned;
+            }
 
             if (closeButton != null)
             {
                 closeButton.onClick.RemoveAllListeners();
                 closeButton.onClick.AddListener(Close);
             }
+
+            if (activeTabButton != null)
+            {
+                activeTabButton.onClick.RemoveAllListeners();
+                activeTabButton.onClick.AddListener(() => SelectTab(JournalTab.Active));
+            }
+            if (completedTabButton != null)
+            {
+                completedTabButton.onClick.RemoveAllListeners();
+                completedTabButton.onClick.AddListener(() => SelectTab(JournalTab.Completed));
+            }
+            if (failedTabButton != null)
+            {
+                failedTabButton.onClick.RemoveAllListeners();
+                failedTabButton.onClick.AddListener(() => SelectTab(JournalTab.Failed));
+            }
+
+            UpdateTabVisuals();
 
             if (ModalManager.Instance != null)
                 ModalManager.Instance.Register(this);
@@ -66,10 +111,58 @@ namespace Game.RPG
         private void OnDestroy()
         {
             if (QuestManager.Instance != null)
+            {
                 QuestManager.Instance.OnQuestsChanged -= RefreshList;
+                QuestManager.Instance.OnQuestStarted -= HandleQuestStarted;
+                QuestManager.Instance.OnQuestReady -= HandleQuestReady;
+                QuestManager.Instance.OnQuestStageAdvanced -= HandleQuestStageAdvanced;
+                QuestManager.Instance.OnQuestCompleted -= HandleQuestCompleted;
+                QuestManager.Instance.OnQuestFailed -= HandleQuestFailed;
+                QuestManager.Instance.OnQuestAbandoned -= HandleQuestAbandoned;
+            }
 
             if (ModalManager.Instance != null)
                 ModalManager.Instance.Unregister(this);
+        }
+
+        private void HandleQuestStarted(QuestDataSO quest)
+        {
+            if (quest != null)
+                ModalManager.Instance?.ShowToast($"Новый квест: {quest.Title}", ToastKind.Info);
+        }
+
+        private void HandleQuestReady(QuestDataSO quest)
+        {
+            if (quest != null)
+                ModalManager.Instance?.ShowToast($"Квест готов к сдаче: {quest.Title}", ToastKind.Success);
+        }
+
+        private void HandleQuestStageAdvanced(QuestDataSO quest, int stageIndex)
+        {
+            if (quest == null) return;
+            string title = quest.GetStageTitle(stageIndex);
+            string message = string.IsNullOrWhiteSpace(title)
+                ? $"Квест обновлён: {quest.Title}"
+                : $"{quest.Title}: {title}";
+            ModalManager.Instance?.ShowToast(message, ToastKind.Info);
+        }
+
+        private void HandleQuestCompleted(QuestDataSO quest, string outcomeId)
+        {
+            if (quest != null)
+                ModalManager.Instance?.ShowToast($"Квест завершён: {quest.Title}", ToastKind.Success);
+        }
+
+        private void HandleQuestFailed(QuestDataSO quest)
+        {
+            if (quest != null)
+                ModalManager.Instance?.ShowToast($"Квест провален: {quest.Title}", ToastKind.Warning);
+        }
+
+        private void HandleQuestAbandoned(QuestDataSO quest)
+        {
+            if (quest != null)
+                ModalManager.Instance?.ShowToast($"Квест отменён: {quest.Title}", ToastKind.Warning);
         }
 
         private void OnTogglePressed(InputAction.CallbackContext ctx)
@@ -86,6 +179,8 @@ namespace Game.RPG
             IsOpen = true;
             if (journalPanel != null) journalPanel.SetActive(true);
             _selectedQuestId = null;
+            CurrentTab = JournalTab.Active;
+            UpdateTabVisuals();
             RefreshList();
             ClearDetails();
         }
@@ -104,7 +199,30 @@ namespace Game.RPG
                 TooltipManager.Instance.HideTooltip();
         }
 
-        // ==== Логика UI (без изменений) ====
+        public void SelectTab(JournalTab tab)
+        {
+            CurrentTab = tab;
+            _selectedQuestId = null;
+            UpdateTabVisuals();
+            RefreshList();
+            ClearDetails();
+        }
+
+        private void UpdateTabVisuals()
+        {
+            SetTabColor(activeTabButton, CurrentTab == JournalTab.Active);
+            SetTabColor(completedTabButton, CurrentTab == JournalTab.Completed);
+            SetTabColor(failedTabButton, CurrentTab == JournalTab.Failed);
+        }
+
+        private void SetTabColor(Button button, bool selected)
+        {
+            if (button == null) return;
+            var image = button.GetComponent<Image>();
+            if (image != null) image.color = selected ? tabSelectedColor : tabNormalColor;
+        }
+
+        // ==== Логика UI (вызывается кнопками) ====
         public void RefreshList()
         {
             foreach (var entry in _spawnedEntries) Destroy(entry);
@@ -116,41 +234,65 @@ namespace Game.RPG
                 return;
             }
 
-            ActiveQuest selected = null;
-
-            foreach (var activeQuest in QuestManager.Instance.ActiveQuests)
+            if (questListParent == null || questEntryPrefab == null)
             {
-                if (activeQuest == null || activeQuest.Quest == null) continue;
-
-                GameObject entryObj = Instantiate(questEntryPrefab, questListParent);
-                var entryUI = entryObj.GetComponent<QuestJournalEntryUI>();
-                if (entryUI != null)
-                {
-                    entryUI.Setup(activeQuest, this);
-                    entryUI.SetSelected(activeQuest.Quest.QuestId == _selectedQuestId);
-                    _spawnedEntries.Add(entryObj);
-                }
-
-                if (activeQuest.Quest.QuestId == _selectedQuestId)
-                    selected = activeQuest;
+                ClearDetails();
+                return;
             }
 
-            if (selected != null)
-                ShowDetailsInternal(selected);
+            if (CurrentTab == JournalTab.Active)
+            {
+                foreach (var activeQuest in QuestManager.Instance.ActiveQuests)
+                {
+                    if (activeQuest == null || activeQuest.Quest == null) continue;
+                    SpawnEntry(activeQuest.Quest, activeQuest, null, CurrentTab);
+                }
+            }
+            else if (CurrentTab == JournalTab.Completed)
+            {
+                foreach (var record in QuestManager.Instance.CompletedQuests)
+                {
+                    if (record == null || record.Quest == null) continue;
+                    SpawnEntry(record.Quest, null, record, CurrentTab);
+                }
+            }
             else
             {
-                _selectedQuestId = null;
-                ClearDetails();
+                foreach (var record in QuestManager.Instance.FailedQuests)
+                {
+                    if (record == null || record.Quest == null) continue;
+                    SpawnEntry(record.Quest, null, record, CurrentTab);
+                }
+                foreach (var record in QuestManager.Instance.AbandonedQuests)
+                {
+                    if (record == null || record.Quest == null) continue;
+                    SpawnEntry(record.Quest, null, record, CurrentTab);
+                }
+            }
+
+            if (!string.IsNullOrEmpty(_selectedQuestId))
+                RefreshSelectionVisuals();
+        }
+
+        private void SpawnEntry(QuestDataSO quest, ActiveQuest activeQuest, QuestRecord record, JournalTab tab)
+        {
+            GameObject entryObj = Instantiate(questEntryPrefab, questListParent);
+            var entryUI = entryObj.GetComponent<QuestJournalEntryUI>();
+            if (entryUI != null)
+            {
+                if (activeQuest != null) entryUI.Setup(activeQuest, this);
+                else entryUI.Setup(record, this, tab);
+                entryUI.SetSelected(quest.QuestId == _selectedQuestId);
+                _spawnedEntries.Add(entryObj);
+            }
+            else
+            {
+                Destroy(entryObj);
             }
         }
 
-        public void ShowDetails(ActiveQuest activeQuest)
+        private void RefreshSelectionVisuals()
         {
-            if (activeQuest == null || activeQuest.Quest == null) return;
-
-            _selectedQuestId = activeQuest.Quest.QuestId;
-            ShowDetailsInternal(activeQuest);
-
             foreach (var entryObj in _spawnedEntries)
             {
                 if (entryObj == null) continue;
@@ -160,22 +302,73 @@ namespace Game.RPG
             }
         }
 
-        private void ShowDetailsInternal(ActiveQuest activeQuest)
+        public void ShowDetails(QuestDataSO quest, ActiveQuest activeQuest, QuestRecord record, JournalTab tab)
         {
-            if (titleText != null) titleText.text = activeQuest.Quest.Title;
-            if (descText != null) descText.text = activeQuest.Quest.Description;
-            if (objectivesText != null) objectivesText.text = "";
+            if (quest == null) return;
 
-            int count = Mathf.Min(activeQuest.Quest.Objectives.Count, activeQuest.Progress.Count);
-            for (int i = 0; i < count; i++)
+            _selectedQuestId = quest.QuestId;
+            ShowDetailsInternal(quest, activeQuest, record, tab);
+            RefreshSelectionVisuals();
+        }
+
+        public void ShowDetails(ActiveQuest activeQuest)
+        {
+            if (activeQuest == null || activeQuest.Quest == null) return;
+            ShowDetails(activeQuest.Quest, activeQuest, null, JournalTab.Active);
+        }
+
+        private void ShowDetailsInternal(QuestDataSO quest, ActiveQuest activeQuest, QuestRecord record, JournalTab tab)
+        {
+            if (titleText != null) titleText.text = quest.Title;
+
+            string description = quest.Description ?? string.Empty;
+            if (activeQuest != null)
             {
-                var obj = activeQuest.Quest.Objectives[i];
-                int current = activeQuest.Progress[i];
-                string objName = FormatObjective(obj);
+                string stageTitle = quest.GetStageTitle(activeQuest.CurrentStageIndex);
+                string stageDescription = quest.GetStageDescription(activeQuest.CurrentStageIndex);
+                if (!string.IsNullOrWhiteSpace(stageTitle))
+                    description = string.IsNullOrWhiteSpace(description)
+                        ? stageTitle
+                        : $"{stageTitle}\n{description}";
+                if (!string.IsNullOrWhiteSpace(stageDescription))
+                    description = $"{description}\n\n{stageDescription}";
+            }
+            if (descText != null) descText.text = description;
 
-                string color = current >= obj.RequiredAmount ? "green" : "white";
-                if (objectivesText != null)
-                    objectivesText.text += $"- <color={color}>{objName}: {current}/{obj.RequiredAmount}</color>\n";
+            if (objectivesText == null) return;
+            objectivesText.text = string.Empty;
+
+            if (activeQuest != null)
+            {
+                var objectives = quest.GetObjectives(activeQuest.CurrentStageIndex);
+                for (int i = 0; i < objectives.Count; i++)
+                {
+                    var obj = objectives[i];
+                    if (obj == null) continue;
+                    int required = Mathf.Max(1, obj.RequiredAmount);
+                    int current = i < activeQuest.Progress.Count ? activeQuest.Progress[i] : 0;
+                    string objName = FormatObjective(obj);
+                    string color = current >= required ? "green" : "white";
+                    objectivesText.text += $"- <color={color}>{objName}: {current}/{required}</color>\n";
+                }
+                if (activeQuest.IsReadyToTurnIn)
+                    objectivesText.text += "\n<color=#FFD966>Квест готов к сдаче.</color>";
+            }
+            else if (tab == JournalTab.Completed)
+            {
+                string outcomeId = record != null ? record.OutcomeId : null;
+                string outcomeTitle = quest.ResolveOutcomeTitle(outcomeId);
+                objectivesText.text = $"<color=#A6E3A1>Завершён: {outcomeTitle}</color>";
+                var outcome = quest.GetOutcome(outcomeId);
+                if (outcome != null && !string.IsNullOrWhiteSpace(outcome.Description))
+                    objectivesText.text += $"\n{outcome.Description}";
+            }
+            else
+            {
+                bool abandoned = record != null && string.Equals(record.OutcomeId, "abandoned", System.StringComparison.OrdinalIgnoreCase);
+                objectivesText.text = abandoned
+                    ? "<color=#E6B8A2>Квест отменён.</color>"
+                    : "<color=#E6A2A2>Квест провален.</color>";
             }
         }
 
@@ -190,13 +383,15 @@ namespace Game.RPG
                 ObjectiveType.KillEnemy => $"Убить: {target}",
                 ObjectiveType.CollectItem => $"Собрать: {target}",
                 ObjectiveType.TalkToNPC => $"Поговорить: {target}",
+                ObjectiveType.ReachLocation => $"Посетить: {target}",
+                ObjectiveType.Interact => $"Осмотреть: {target}",
                 _ => target
             };
         }
 
         private static string PrettyId(string id)
         {
-            if (string.IsNullOrWhiteSpace(id)) return "цель";
+            if (string.IsNullOrWhiteSpace(id)) return "Цель";
             string text = id.Replace('_', ' ').Trim();
             return char.ToUpperInvariant(text[0]) + text.Substring(1);
         }

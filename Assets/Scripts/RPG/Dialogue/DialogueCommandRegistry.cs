@@ -74,8 +74,7 @@ namespace Game.RPG
                 if (!RequireArgs("start_quest", args, 1)) return false;
                 var quest = ResolveQuest("start_quest", args[0]);
                 if (quest == null) return false;
-                QuestManager.Instance.StartQuest(quest);
-                return true;
+                return QuestManager.Instance.StartQuest(quest);
             });
 
             Register("turn_in_quest", (context, args) =>
@@ -83,7 +82,89 @@ namespace Game.RPG
                 if (!RequireArgs("turn_in_quest", args, 1)) return false;
                 var quest = ResolveQuest("turn_in_quest", args[0]);
                 if (quest == null) return false;
-                QuestManager.Instance.TurnInQuest(quest);
+                return QuestManager.Instance.TurnInQuest(quest);
+            });
+
+            Register("complete_quest", (context, args) =>
+            {
+                if (!RequireArgs("complete_quest", args, 1)) return false;
+                if (args.Length > 2)
+                {
+                    Debug.LogWarning("[Ink] Команда 'complete_quest' принимает 1 или 2 аргумента.");
+                    return false;
+                }
+                var quest = ResolveQuest("complete_quest", args[0]);
+                if (quest == null) return false;
+                string outcomeId = args.Length >= 2 ? args[1] : null;
+                return QuestManager.Instance.CompleteQuest(quest, outcomeId);
+            });
+
+            Register("fail_quest", (context, args) =>
+            {
+                if (!RequireArgs("fail_quest", args, 1)) return false;
+                var quest = ResolveQuest("fail_quest", args[0]);
+                if (quest == null) return false;
+                return QuestManager.Instance.FailQuest(quest);
+            });
+
+            Register("abandon_quest", (context, args) =>
+            {
+                if (!RequireArgs("abandon_quest", args, 1)) return false;
+                var quest = ResolveQuest("abandon_quest", args[0]);
+                if (quest == null) return false;
+                return QuestManager.Instance.AbandonQuest(quest);
+            });
+
+            Register("report_event", (context, args) =>
+            {
+                if (!RequireArgs("report_event", args, 1)) return false;
+                if (QuestManager.Instance == null)
+                {
+                    Debug.LogWarning("[Ink] report_event: QuestManager недоступен.");
+                    return false;
+                }
+                QuestManager.Instance.ReportEvent(args[0]);
+                return true;
+            });
+
+            Register("report_talk", (context, args) =>
+            {
+                if (!RequireArgs("report_talk", args, 2)) return false;
+                if (QuestManager.Instance == null)
+                {
+                    Debug.LogWarning("[Ink] report_talk: QuestManager недоступен.");
+                    return false;
+                }
+                QuestManager.Instance.ReportTalk(args[0], args[1]);
+                return true;
+            });
+
+            Register("report_location", (context, args) =>
+            {
+                if (!RequireArgs("report_location", args, 1)) return false;
+                if (QuestManager.Instance == null)
+                {
+                    Debug.LogWarning("[Ink] report_location: QuestManager недоступен.");
+                    return false;
+                }
+                QuestManager.Instance.ReportLocation(args[0]);
+                return true;
+            });
+
+            Register("report_interact", (context, args) =>
+            {
+                if (!RequireArgs("report_interact", args, 1)) return false;
+                if (args.Length > 2)
+                {
+                    Debug.LogWarning("[Ink] Команда 'report_interact' принимает 1 или 2 аргумента.");
+                    return false;
+                }
+                if (QuestManager.Instance == null)
+                {
+                    Debug.LogWarning("[Ink] report_interact: QuestManager недоступен.");
+                    return false;
+                }
+                QuestManager.Instance.ReportInteract(args[0], args.Length >= 2 ? args[1] : string.Empty);
                 return true;
             });
 

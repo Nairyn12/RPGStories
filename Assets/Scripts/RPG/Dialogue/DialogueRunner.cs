@@ -167,11 +167,40 @@ namespace Game.RPG
                 () => (object)GetNpcReputationValue(), true);
             story.BindExternalFunction<string>("has_flag",
                 flagId => (object)HasFlag(flagId), true);
+            story.BindExternalFunction<string>("is_equipped",
+                itemId => (object)IsEquipped(itemId), true);
+            story.BindExternalFunction<string>("quest_stage",
+                questId => (object)GetQuestStage(questId), true);
         }
 
         private bool HasFlag(string flagId)
         {
             return dialogueState != null && dialogueState.GetFlag(flagId);
+        }
+
+        private bool IsEquipped(string itemId)
+        {
+            if (_playerInventory == null || string.IsNullOrWhiteSpace(itemId)) return false;
+            foreach (var slot in _playerInventory.Slots)
+            {
+                if (slot == null || slot.Item == null) continue;
+                if (slot.EquippedSlot == EquipmentType.None) continue;
+                if (string.Equals(slot.Item.ItemId, itemId, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        private int GetQuestStage(string questId)
+        {
+            if (QuestManager.Instance == null || QuestManager.Instance.QuestCatalog == null) return 0;
+            var quest = QuestManager.Instance.QuestCatalog.GetById(questId);
+            if (quest == null)
+            {
+                Debug.LogWarning($"[Ink] Не найден квест для quest_stage: '{questId}'.");
+                return 0;
+            }
+            return QuestManager.Instance.GetQuestStageNumber(quest);
         }
 
         private bool HasItem(string itemId, int amount)
@@ -206,10 +235,7 @@ namespace Game.RPG
                 return -1;
             }
 
-            if (QuestManager.Instance.IsQuestCompleted(quest)) return 3;
-            if (QuestManager.Instance.IsQuestReadyToTurnIn(quest)) return 2;
-            if (QuestManager.Instance.IsQuestActive(quest)) return 1;
-            return 0;
+            return QuestManager.Instance.GetQuestStateCode(quest);
         }
 
         private float GetStatValue(string statName)
@@ -516,6 +542,8 @@ namespace Game.RPG
             {
                 if (string.IsNullOrWhiteSpace(rawTag)) continue;
                 _commandRegistry.Execute(rawTag.Trim(), context);
+                if (QuestManager.Instance != null)
+                    QuestManager.Instance.SyncFromFlags();
                 if (!IsDialogueActive || _inkStory == null) return;
             }
         }
