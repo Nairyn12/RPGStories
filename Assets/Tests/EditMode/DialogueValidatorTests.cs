@@ -49,6 +49,38 @@ namespace Game.RPG.Tests
         }
 
         [Test]
+        public void ValidateTag_QuestFlowCommands_HaveNoErrors()
+        {
+            _quests.Add("main_find_healer");
+
+            Assert.IsTrue(Validate("report_talk:elder:missing_healer").IsValid, "report_talk с NPC и темой должен быть валиден.");
+            Assert.IsTrue(Validate("report_event:healer_returned").IsValid, "report_event с ID события должен быть валиден.");
+            Assert.IsTrue(Validate("report_location:sacred_grove").IsValid, "report_location с ID локации должен быть валиден.");
+            Assert.IsTrue(Validate("report_interact:grove_altar").IsValid, "report_interact с ID объекта должен быть валиден.");
+            Assert.IsTrue(Validate("complete_quest:main_find_healer:gnida_side").IsValid, "complete_quest с исходом должен быть валиден.");
+            Assert.IsTrue(Validate("fail_quest:test_quest").IsValid, "fail_quest с существующим квестом должен быть валиден.");
+            Assert.IsTrue(Validate("abandon_quest:test_quest").IsValid, "abandon_quest с существующим квестом должен быть валиден.");
+        }
+
+        [Test]
+        public void ValidateTag_ReportTalkWithoutTopic_AddsError()
+        {
+            var result = Validate("report_talk:elder");
+
+            Assert.IsFalse(result.IsValid, "report_talk без темы должен считаться ошибкой.");
+            StringAssert.Contains("ждёт аргументов 2", result.Errors[0]);
+        }
+
+        [Test]
+        public void ValidateTag_CompleteQuestUnknownQuest_AddsError()
+        {
+            var result = Validate("complete_quest:missing_quest:gnida_side");
+
+            Assert.IsFalse(result.IsValid, "complete_quest с неизвестным квестом должен считаться ошибкой.");
+            StringAssert.Contains("missing_quest", result.Errors[0]);
+        }
+
+        [Test]
         public void ValidateTag_UnknownCommand_AddsError()
         {
             var result = Validate("dance");
