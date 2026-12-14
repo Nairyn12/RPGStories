@@ -1,10 +1,13 @@
 using System.Collections;
 using System.IO;
+using System.Reflection;
 using Game.RPG;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace Game.RPG.Tests
 {
@@ -47,6 +50,93 @@ namespace Game.RPG.Tests
                     count += slot.Amount;
             }
             return count;
+        }
+
+        private static string GetDialogueText()
+        {
+            var field = typeof(DialogueUI).GetField("dialogueText", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(field, "У DialogueUI должно быть поле dialogueText.");
+            var text = field.GetValue(DialogueUI.Instance) as TextMeshProUGUI;
+            return text != null ? text.text : null;
+        }
+
+        private static Button FindChoiceButton(string label)
+        {
+            var field = typeof(DialogueUI).GetField("choicesContainer", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(field, "У DialogueUI должно быть поле choicesContainer.");
+            var container = field.GetValue(DialogueUI.Instance) as Transform;
+            Assert.IsNotNull(container, "Контейнер вариантов ответа должен существовать.");
+            for (int i = 0; i < container.childCount; i++)
+            {
+                var button = container.GetChild(i).GetComponent<Button>();
+                if (button == null) continue;
+                var text = button.GetComponentInChildren<TextMeshProUGUI>();
+                if (text != null && text.text == label) return button;
+            }
+            return null;
+        }
+
+        [UnityTest]
+        public IEnumerator TestCore_ElderDialogue_QuestSlice_CompletesWithRewards()
+        {
+            var elderObject = GameObject.Find("StarostaNPC");
+            Assert.IsNotNull(elderObject, "В TestCore должен быть StarostaNPC.");
+            var elder = elderObject.GetComponent<NPCInteractable>();
+            Assert.IsNotNull(elder, "У StarostaNPC должен быть NPCInteractable.");
+
+            var player = Object.FindFirstObjectByType<PlayerController>();
+            var questManager = QuestManager.Instance;
+            var reputation = Object.FindFirstObjectByType<ReputationManager>();
+            var leveling = Object.FindFirstObjectByType<PlayerLeveling>();
+            var stats = Object.FindFirstObjectByType<PlayerStats>();
+            Assert.IsNotNull(player, "Нужен PlayerController.");
+            Assert.IsNotNull(questManager, "Нужен QuestManager.");
+            Assert.IsNotNull(reputation, "Нужен ReputationManager.");
+            Assert.IsNotNull(leveling, "Нужен PlayerLeveling.");
+            Assert.IsNotNull(stats, "Нужен PlayerStats.");
+
+            var quest = questManager.QuestCatalog.GetById("test_quest");
+            var village = DialogueAssetLookup.GetFaction("village");
+            Assert.IsNotNull(quest, "Нужен квест test_quest.");
+            Assert.IsNotNull(village, "Нужна фракция village.");
+
+            elder.Interact(player.gameObject);
+            yield return null;
+            Assert.AreEqual("Приветствую, служитель Темиоса. У нас беда..", GetDialogueText(),
+                "Староста должен предложить помощь с волком.");
+            var acceptButton = FindChoiceButton("Я найду его!");
+            Assert.IsNotNull(acceptButton, "Должен быть вариант согласиться взять квест.");
+
+            acceptButton.onClick.Invoke();
+            yield return null;
+            Assert.AreEqual("Спасибо тебе!", GetDialogueText(), "После согласия Староста должен поблагодарить.");
+            Assert.IsTrue(questManager.IsQuestActive(quest), "Согласие должно взять квест.");
+            Assert.AreEqual(10, reputation.GetReputation(village), "Согласие должно повысить репутацию деревни.");
+
+            DialogueRunner.Instance.EndDialogue();
+            yield return null;
+
+            questManager.ReportKill("wolf");
+            elder.Interact(player.gameObject);
+            yield return null;
+            Assert.AreEqual("Ты уже разобрался с волком?", GetDialogueText(),
+                "После убийства волка Староста должен предложить сдать квест.");
+            var turnInButton = FindChoiceButton("Да, волк мёртв.");
+            Assert.IsNotNull(turnInButton, "Должен быть вариант сдать выполненный квест.");
+
+            int xpBefore = leveling.CurrentXp;
+            int levelBefore = stats.Level;
+            turnInButton.onClick.Invoke();
+            yield return null;
+
+            Assert.AreEqual("Спасибо!", GetDialogueText(), "После сдачи Староста должен поблагодарить.");
+            Assert.IsTrue(questManager.IsQuestCompleted(quest), "Квест должен стать завершённым.");
+            Assert.IsFalse(questManager.IsQuestActive(quest), "Завершённый квест не должен оставаться активным.");
+            Assert.IsTrue(leveling.CurrentXp != xpBefore || stats.Level > levelBefore,
+                "Сдача тестового квеста должна начислить награду XP.");
+
+            DialogueRunner.Instance.EndDialogue();
+            yield return null;
         }
 
         [UnityTest]

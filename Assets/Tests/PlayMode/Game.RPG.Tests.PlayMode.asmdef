@@ -3,7 +3,9 @@
     "rootNamespace": "Game.RPG.Tests",
     "references": [
         "Game.RPG",
+        "Unity.TextMeshPro",
         "UnityEngine.TestRunner",
+        "UnityEngine.UI",
         "UnityEditor.TestRunner"
     ],
     "includePlatforms": [],
