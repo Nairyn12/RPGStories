@@ -14,3 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game.RPG.QuestCatalogSO
   quests:
   - {fileID: 11400000, guid: c7ecfc706fe43334189a876b35803f80, type: 2}
+  - {fileID: 11400000, guid: ab6fa271e56fe9b4e83965046088a7c3, type: 2}
+  - {fileID: 11400000, guid: 4b9623cae202acc4eb7eea5818d2cf6b, type: 2}
+  - {fileID: 11400000, guid: f7082cae60b2a9b449148497163e245c, type: 2}
+  - {fileID: 11400000, guid: ef6691e03dcdfc942a22851ecde81fa3, type: 2}
+  - {fileID: 11400000, guid: 8f056755474cb614ca5109f1ac700222, type: 2}

@@ -1,12 +1,5 @@
-VAR asked_about_work = false
-
 EXTERNAL has_item(itemId, amount)
-EXTERNAL item_count(itemId)
 EXTERNAL quest_state(questId)
-EXTERNAL stat(statName)
-EXTERNAL skill(skillId)
-EXTERNAL reputation(factionId)
-EXTERNAL npc_reputation()
 EXTERNAL has_flag(flagId)
 
 -> greeting
@@ -16,23 +9,31 @@ EXTERNAL has_flag(flagId)
 * [Торговать]
     Сейчас покажу, что есть на прилавке. # start_trade
     -> END
+* {quest_state("side_herbs_trader") == 0} [Спросить о редких травах]
+    Мне нужна трава из Священной Рощи. Принесёшь — хорошо заплачу, выбирай: лук, меч или свиток заморозки. # start_quest:side_herbs_trader
+    -> END
+* {quest_state("side_herbs_trader") == 2 and has_item("grove_herb", 1)} [Отдать траву из Священной Рощи]
+    -> reward
+* {quest_state("side_herbs_trader") == 3} [О травах]
+    Спасибо за траву! Заходи ещё.
+    -> END
 * {has_item("gold", 1)} [У меня есть золото]
     Вижу, с деньгами у тебя порядок.
     -> END
-* {not asked_about_work and quest_state("test_quest") == 0 and stat("Charisma") >= 0 and reputation("village") >= -100} [Есть работа?]
-    ~ asked_about_work = true
-    Есть одно дельце: волк задрал овцу у околицы. # start_quest:test_quest
-    -> work_offer
 * [Просто мимо]
     Заходи ещё.
     -> END
 -> END
 
-== work_offer ==
-* [Я возьмусь]
-    Вот и славно. Ступай к лесу.
+== reward ==
+Вот она, та самая трава! Чем платить будем? # take_item:grove_herb:1 # turn_in_quest:side_herbs_trader
+* [Лук]
+    Держи лук. # give_item:hunting_bow:1
     -> END
-* [Мне не до этого]
-    Как знаешь. Захочешь — возвращайся.
+* [Меч]
+    Держи меч. # give_item:test_sword:1
+    -> END
+* [Свиток заморозки]
+    Держи свиток. # give_item:scroll_frost:1
     -> END
 -> END

@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: InkDialogue_Trader
   m_EditorClassIdentifier: Assembly-CSharp::Game.RPG.InkDialogueSO
   DialogueId: trader_pilot
+  NpcId: trader
   NpcName: "\u0422\u043E\u0440\u0433\u043E\u0432\u0435\u0446"
   StoryFile: {fileID: 6231892579173505729, guid: 7e0863ef8b0cbe34698628aee8253c95, type: 3}
   StartKnot: greeting

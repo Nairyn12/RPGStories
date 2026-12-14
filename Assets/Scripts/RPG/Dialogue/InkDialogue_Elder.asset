@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: InkDialogue_Elder
   m_EditorClassIdentifier: Assembly-CSharp::Game.RPG.InkDialogueSO
   DialogueId: elder_pilot
+  NpcId: elder
   NpcName: "\u0421\u0442\u0430\u0440\u043E\u0441\u0442\u0430"
   StoryFile: {fileID: 6231892579173505729, guid: 580aba023ddd5a744a840abfd4b6d463, type: 3}
   StartKnot: greeting
