@@ -21,7 +21,7 @@ namespace Game.RPG
         {
             if (inkDialogue != null)
             {
-                DialogueRunner.Instance.StartInkDialogue(inkDialogue, interactor);
+                DialogueRunner.Instance.StartInkDialogue(inkDialogue, interactor, faction);
                 return;
             }
 

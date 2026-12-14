@@ -19,6 +19,10 @@ namespace Game.RPG
         private InkDialogueSO _currentInkDialogue;
         private Story _inkStory;
         private GameObject _playerObj;
+        private PlayerStats _playerStats;
+        private PlayerInventory _playerInventory;
+        private ReputationManager _reputationManager;
+        private Dictionary<string, FactionDataSO> _factionsById;
         private FactionDataSO _currentNpcFaction;        
 
         private void Awake()
@@ -57,7 +61,7 @@ namespace Game.RPG
             DisplayNode(_currentNodeIndex);
         }
 
-        public void StartInkDialogue(InkDialogueSO dialogue, GameObject player)
+        public void StartInkDialogue(InkDialogueSO dialogue, GameObject player, FactionDataSO npcFaction = null)
         {
             if (dialogue == null || dialogue.StoryFile == null) return;
 
@@ -78,14 +82,23 @@ namespace Game.RPG
                 return;
             }
 
+            BindInkFunctions(story);
+
             if (!string.IsNullOrWhiteSpace(dialogue.StartKnot))
                 story.ChoosePathString(dialogue.StartKnot);
 
             _playerObj = player;
+            _playerStats = player != null ? player.GetComponent<PlayerStats>() : null;
+            if (_playerStats == null) _playerStats = FindFirstObjectByType<PlayerStats>();
+            _playerInventory = player != null ? player.GetComponent<PlayerInventory>() : null;
+            if (_playerInventory == null) _playerInventory = FindFirstObjectByType<PlayerInventory>();
+            _reputationManager = FindFirstObjectByType<ReputationManager>();
+            EnsureFactionCache();
+
             _currentDialogue = null;
             _currentInkDialogue = dialogue;
             _inkStory = story;
-            _currentNpcFaction = null;
+            _currentNpcFaction = npcFaction;
 
             if (ui == null) RefreshReferences();
             if (ModalManager.Instance != null && DialogueUI.Instance != null)
@@ -95,6 +108,122 @@ namespace Game.RPG
             if (ui != null) ui.SetSpeaker(dialogue.NpcName);
 
             ContinueInk();
+        }
+
+        private void BindInkFunctions(Story story)
+        {
+            story.BindExternalFunction<string, int>("has_item",
+                (itemId, amount) => (object)HasItem(itemId, amount), true);
+            story.BindExternalFunction<string>("item_count",
+                itemId => (object)GetItemCount(itemId), true);
+            story.BindExternalFunction<string>("quest_state",
+                questId => (object)GetQuestState(questId), true);
+            story.BindExternalFunction<string>("stat",
+                statName => (object)GetStatValue(statName), true);
+            story.BindExternalFunction<string>("skill",
+                skillId => (object)GetSkillValue(skillId), true);
+            story.BindExternalFunction<string>("reputation",
+                factionId => (object)GetReputationValue(factionId), true);
+            story.BindExternalFunction("npc_reputation",
+                () => (object)GetNpcReputationValue(), true);
+        }
+
+        private bool HasItem(string itemId, int amount)
+        {
+            if (amount <= 0) amount = 1;
+            return GetItemCount(itemId) >= amount;
+        }
+
+        private int GetItemCount(string itemId)
+        {
+            if (_playerInventory == null || string.IsNullOrWhiteSpace(itemId)) return 0;
+
+            int count = 0;
+            foreach (var slot in _playerInventory.Slots)
+            {
+                if (slot == null || slot.Item == null) continue;
+                if (string.Equals(slot.Item.ItemId, itemId, StringComparison.OrdinalIgnoreCase))
+                    count += slot.Amount;
+            }
+            return count;
+        }
+
+        private int GetQuestState(string questId)
+        {
+            if (QuestManager.Instance == null || QuestManager.Instance.QuestCatalog == null)
+                return -1;
+
+            var quest = QuestManager.Instance.QuestCatalog.GetById(questId);
+            if (quest == null)
+            {
+                Debug.LogWarning($"[Ink] Не найден квест для quest_state: '{questId}'.");
+                return -1;
+            }
+
+            if (QuestManager.Instance.IsQuestCompleted(quest)) return 3;
+            if (QuestManager.Instance.IsQuestReadyToTurnIn(quest)) return 2;
+            if (QuestManager.Instance.IsQuestActive(quest)) return 1;
+            return 0;
+        }
+
+        private float GetStatValue(string statName)
+        {
+            if (_playerStats == null || string.IsNullOrWhiteSpace(statName)) return 0f;
+            if (!Enum.TryParse(statName, true, out StatType stat))
+            {
+                Debug.LogWarning($"[Ink] Неизвестная характеристика: '{statName}'.");
+                return 0f;
+            }
+            return _playerStats.GetStat(stat);
+        }
+
+        private int GetSkillValue(string skillId)
+        {
+            if (_playerStats == null || string.IsNullOrWhiteSpace(skillId)) return 0;
+            return _playerStats.GetBaseSkillValue(skillId);
+        }
+
+        private int GetReputationValue(string factionId)
+        {
+            if (_reputationManager == null || string.IsNullOrWhiteSpace(factionId)) return 0;
+            EnsureFactionCache();
+
+            if (!_factionsById.TryGetValue(factionId, out var faction))
+            {
+                foreach (var pair in _factionsById)
+                {
+                    if (string.Equals(pair.Key, factionId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        faction = pair.Value;
+                        break;
+                    }
+                }
+            }
+
+            if (faction == null)
+            {
+                Debug.LogWarning($"[Ink] Не найдена фракция для reputation: '{factionId}'.");
+                return 0;
+            }
+            return _reputationManager.GetReputation(faction);
+        }
+
+        private int GetNpcReputationValue()
+        {
+            if (_reputationManager == null || _currentNpcFaction == null) return 0;
+            return _reputationManager.GetReputation(_currentNpcFaction);
+        }
+
+        private void EnsureFactionCache()
+        {
+            if (_factionsById != null) return;
+
+            _factionsById = new Dictionary<string, FactionDataSO>(StringComparer.OrdinalIgnoreCase);
+            foreach (var faction in Resources.LoadAll<FactionDataSO>("Factions"))
+            {
+                if (faction == null || string.IsNullOrWhiteSpace(faction.FactionId)) continue;
+                _factionsById[faction.FactionId] = faction;
+            }
         }
 
         private void ContinueInk()
