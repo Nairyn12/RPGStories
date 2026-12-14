@@ -41,6 +41,7 @@ namespace Game.RPG
         private PlayerInventory _playerInventory;
         private ReputationManager _reputationManager;
         private Dictionary<string, FactionDataSO> _factionsById;
+        private readonly DialogueCommandRegistry _commandRegistry = new DialogueCommandRegistry();
         private FactionDataSO _currentNpcFaction;        
 
         private void Awake()
@@ -162,6 +163,13 @@ namespace Game.RPG
                 factionId => (object)GetReputationValue(factionId), true);
             story.BindExternalFunction("npc_reputation",
                 () => (object)GetNpcReputationValue(), true);
+            story.BindExternalFunction<string>("has_flag",
+                flagId => (object)HasFlag(flagId), true);
+        }
+
+        private bool HasFlag(string flagId)
+        {
+            return dialogueState != null && dialogueState.GetFlag(flagId);
         }
 
         private bool HasItem(string itemId, int amount)
@@ -485,32 +493,22 @@ namespace Game.RPG
         {
             if (tags == null) return;
 
+            var context = new DialogueCommandContext
+            {
+                Player = _playerObj,
+                Stats = _playerStats,
+                Inventory = _playerInventory,
+                Reputation = _reputationManager,
+                StateManager = dialogueState,
+                EndDialogue = EndDialogue,
+                StartTrade = OpenNearestTrade
+            };
+
             foreach (string rawTag in tags)
             {
                 if (string.IsNullOrWhiteSpace(rawTag)) continue;
-                string tag = rawTag.Trim();
-
-                if (tag.StartsWith("start_quest:", StringComparison.OrdinalIgnoreCase))
-                {
-                    string questId = tag.Substring("start_quest:".Length).Trim();
-                    var quest = QuestManager.Instance != null && QuestManager.Instance.QuestCatalog != null
-                        ? QuestManager.Instance.QuestCatalog.GetById(questId)
-                        : null;
-
-                    if (quest != null)
-                        QuestManager.Instance.StartQuest(quest);
-                    else
-                        Debug.LogWarning($"[Ink] Не найден квест для команды start_quest: '{questId}'.");
-                }
-                else if (tag.Equals("start_trade", StringComparison.OrdinalIgnoreCase))
-                {
-                    OpenNearestTrade();
-                    if (!IsDialogueActive || _inkStory == null) return;
-                }
-                else
-                {
-                    Debug.LogWarning($"[Ink] Неизвестная команда: '{tag}'.");
-                }
+                _commandRegistry.Execute(rawTag.Trim(), context);
+                if (!IsDialogueActive || _inkStory == null) return;
             }
         }
 

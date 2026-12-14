@@ -17,13 +17,23 @@ namespace Game.RPG
         }
 
         [Serializable]
+        public class FlagEntry
+        {
+            public string FlagId;
+            public bool Value;
+        }
+
+        [Serializable]
         public class SaveData
         {
             public int Version = SaveVersion;
             public List<DialogueStateEntry> Entries = new();
+            public List<FlagEntry> Flags = new();
         }
 
         private readonly Dictionary<string, string> _states =
+            new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, bool> _flags =
             new(StringComparer.OrdinalIgnoreCase);
 
         public string SaveKey => "DialogueStateManager";
@@ -52,6 +62,25 @@ namespace Game.RPG
             _states.Remove(dialogueId);
         }
 
+        public bool GetFlag(string flagId)
+        {
+            if (string.IsNullOrWhiteSpace(flagId)) return false;
+            return _flags.TryGetValue(flagId, out bool value) && value;
+        }
+
+        public void SetFlag(string flagId, bool value)
+        {
+            if (string.IsNullOrWhiteSpace(flagId)) return;
+            if (value) _flags[flagId] = true;
+            else _flags.Remove(flagId);
+        }
+
+        public void ClearFlag(string flagId)
+        {
+            if (string.IsNullOrWhiteSpace(flagId)) return;
+            _flags.Remove(flagId);
+        }
+
         public string CaptureState()
         {
             var data = new SaveData { Version = SaveVersion };
@@ -65,6 +94,11 @@ namespace Game.RPG
                     StoryStateJson = pair.Value
                 });
             }
+            foreach (var pair in _flags)
+            {
+                if (string.IsNullOrWhiteSpace(pair.Key) || !pair.Value) continue;
+                data.Flags.Add(new FlagEntry { FlagId = pair.Key, Value = true });
+            }
             return JsonUtility.ToJson(data);
         }
 
@@ -73,6 +107,7 @@ namespace Game.RPG
             if (string.IsNullOrWhiteSpace(json))
             {
                 _states.Clear();
+                _flags.Clear();
                 return;
             }
 
@@ -90,13 +125,25 @@ namespace Game.RPG
             if (data == null) return;
 
             _states.Clear();
-            if (data.Entries == null) return;
+            _flags.Clear();
 
-            foreach (var entry in data.Entries)
+            if (data.Entries != null)
             {
-                if (entry == null || string.IsNullOrWhiteSpace(entry.DialogueId)) continue;
-                if (string.IsNullOrWhiteSpace(entry.StoryStateJson)) continue;
-                _states[entry.DialogueId] = entry.StoryStateJson;
+                foreach (var entry in data.Entries)
+                {
+                    if (entry == null || string.IsNullOrWhiteSpace(entry.DialogueId)) continue;
+                    if (string.IsNullOrWhiteSpace(entry.StoryStateJson)) continue;
+                    _states[entry.DialogueId] = entry.StoryStateJson;
+                }
+            }
+
+            if (data.Flags != null)
+            {
+                foreach (var flag in data.Flags)
+                {
+                    if (flag == null || string.IsNullOrWhiteSpace(flag.FlagId) || !flag.Value) continue;
+                    _flags[flag.FlagId] = true;
+                }
             }
         }
     }

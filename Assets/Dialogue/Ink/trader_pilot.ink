@@ -7,11 +7,12 @@ EXTERNAL stat(statName)
 EXTERNAL skill(skillId)
 EXTERNAL reputation(factionId)
 EXTERNAL npc_reputation()
+EXTERNAL has_flag(flagId)
 
 -> greeting
 
 == greeting ==
-Добро пожаловать в лавку, путник. Что тебе нужно?
+{has_flag("trader_greeted"): Снова здравствуй. Что тебе нужно? | Добро пожаловать в лавку, путник. Что тебе нужно?} # set_flag:trader_greeted
 * [Торговать]
     Сейчас покажу, что есть на прилавке. # start_trade
     -> END
