@@ -7,6 +7,7 @@ namespace Game.RPG
     [Serializable]
     public class GameSaveData
     {
+        public int Version = 1;
         public string SceneName;
         public Vector3 PlayerPosition;
         public Quaternion PlayerRotation;

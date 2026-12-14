@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.IO;
 using UnityEngine;
@@ -8,7 +9,21 @@ namespace Game.RPG
     public class SaveManager : MonoBehaviour
     {
         public static SaveManager Instance { get; private set; }
-        private string SavePath => Path.Combine(Application.persistentDataPath, "save_slot_1.json");
+
+        /// <summary>Позволяет тестам и инструментам сохранять в отдельный файл.</summary>
+        public string SavePathOverride { get; set; }
+        public bool IsLoading { get; private set; }
+        public event Action OnGameLoaded;
+
+        private string SavePath
+        {
+            get
+            {
+                if (!string.IsNullOrWhiteSpace(SavePathOverride))
+                    return SavePathOverride;
+                return Path.Combine(Application.persistentDataPath, "save_slot_1.json");
+            }
+        }
 
         private void Awake()
         {
@@ -29,7 +44,7 @@ namespace Game.RPG
                 SceneName = SceneManager.GetActiveScene().name,
                 PlayerPosition = player.transform.position,
                 PlayerRotation = player.transform.rotation,
-                SaveDate = System.DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+                SaveDate = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
                 PlayerLevel = stats.Level
             };
 
@@ -42,20 +57,61 @@ namespace Game.RPG
                 }
             }
 
-            File.WriteAllText(SavePath, JsonUtility.ToJson(data, true));
+            WriteSaveFile(JsonUtility.ToJson(data, true));
             Debug.Log($"[SaveManager] Сохранено. Объектов: {data.Entries.Count}");
         }
 
         public void LoadGame()
         {
+            if (IsLoading) return;
             if (!File.Exists(SavePath)) { Debug.LogWarning("Сейв не найден!"); return; }
-            GameSaveData data = JsonUtility.FromJson<GameSaveData>(File.ReadAllText(SavePath));
-            if (data != null) StartCoroutine(LoadSceneAndApplyData(data));
+
+            GameSaveData data;
+            try
+            {
+                data = JsonUtility.FromJson<GameSaveData>(File.ReadAllText(SavePath));
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"[SaveManager] Не удалось прочитать сейв: {exception.Message}");
+                return;
+            }
+
+            if (data == null) { Debug.LogWarning("[SaveManager] Пустой сейв."); return; }
+            StartCoroutine(LoadSceneAndApplyData(data));
+        }
+
+        private void WriteSaveFile(string json)
+        {
+            string savePath = SavePath;
+            string directory = Path.GetDirectoryName(savePath);
+            if (!string.IsNullOrWhiteSpace(directory))
+                Directory.CreateDirectory(directory);
+
+            string tempPath = savePath + ".tmp";
+            File.WriteAllText(tempPath, json);
+
+            try
+            {
+                if (File.Exists(savePath)) File.Replace(tempPath, savePath, null);
+                else File.Move(tempPath, savePath);
+            }
+            catch (Exception)
+            {
+                File.Copy(tempPath, savePath, true);
+                File.Delete(tempPath);
+            }
         }
 
         private IEnumerator LoadSceneAndApplyData(GameSaveData data)
         {
-            yield return SceneManager.LoadSceneAsync(data.SceneName);
+            IsLoading = true;
+            if (!string.IsNullOrWhiteSpace(data.SceneName) &&
+                SceneManager.GetActiveScene().name != data.SceneName)
+            {
+                var operation = SceneManager.LoadSceneAsync(data.SceneName);
+                if (operation != null) yield return operation;
+            }
             yield return null;
 
             // Позицию восстанавливаем на объекте игрока, а не на данных статов.
@@ -63,7 +119,13 @@ namespace Game.RPG
             if (player != null)
             {
                 var rb = player.GetComponent<Rigidbody>();
-                if (rb != null) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
+                if (rb != null)
+                {
+                    rb.linearVelocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                    rb.position = data.PlayerPosition;
+                    rb.rotation = data.PlayerRotation;
+                }
                 player.transform.SetPositionAndRotation(data.PlayerPosition, data.PlayerRotation);
             }
 
@@ -76,7 +138,10 @@ namespace Game.RPG
                     if (entry != null) saveable.RestoreState(entry.Json);
                 }
             }
+
+            IsLoading = false;
             Debug.Log("[SaveManager] Игра загружена.");
+            OnGameLoaded?.Invoke();
         }
     }
 }
