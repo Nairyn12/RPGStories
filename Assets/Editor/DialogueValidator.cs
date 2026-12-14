@@ -2,11 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Game.RPG;
 using Ink.UnityIntegration;
 using UnityEditor;
 using UnityEngine;
+
+[assembly: InternalsVisibleTo("Game.RPG.Tests.EditMode")]
 
 public class DialogueValidationResult
 {
@@ -127,7 +130,7 @@ public static class DialogueValidator
         }
     }
 
-    private static void ValidateTag(string assetPath, int lineNumber, string tag,
+    internal static void ValidateTag(string assetPath, int lineNumber, string tag,
         HashSet<string> allowedCommands, HashSet<string> questIds, HashSet<string> itemIds,
         HashSet<string> factionIds, DialogueValidationResult result)
     {
