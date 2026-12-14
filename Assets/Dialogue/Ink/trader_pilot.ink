@@ -25,6 +25,7 @@ EXTERNAL npc_reputation()
 * [Просто мимо]
     Заходи ещё.
     -> END
+-> END
 
 == work_offer ==
 * [Я возьмусь]
@@ -33,3 +34,4 @@ EXTERNAL npc_reputation()
 * [Мне не до этого]
     Как знаешь. Захочешь — возвращайся.
     -> END
+-> END

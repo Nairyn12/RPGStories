@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Ink.Runtime;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -11,6 +12,20 @@ namespace Game.RPG
         public static DialogueRunner Instance { get; private set; }
         public static bool IsDialogueActive { get; private set; } = false;
 
+        [Serializable]
+        private class InkVariableEntry
+        {
+            public string Name;
+            public string Type;
+            public string Value;
+        }
+
+        [Serializable]
+        private class InkVariableSaveData
+        {
+            public List<InkVariableEntry> Variables = new();
+        }
+
         [SerializeField] private DialogueUI ui;
         [SerializeField] private PlayerController playerController;
         [SerializeField] private DialogueStateManager dialogueState;
@@ -20,6 +35,7 @@ namespace Game.RPG
         private InkDialogueSO _currentInkDialogue;
         private Story _inkStory;
         private string _currentDialogueId;
+        private bool _inkRecoveryAttempted;
         private GameObject _playerObj;
         private PlayerStats _playerStats;
         private PlayerInventory _playerInventory;
@@ -94,15 +110,7 @@ namespace Game.RPG
             if (dialogueState != null &&
                 dialogueState.TryGetState(_currentDialogueId, out string savedState))
             {
-                try
-                {
-                    story.state.LoadJson(savedState);
-                }
-                catch (Exception exception)
-                {
-                    Debug.LogWarning($"[Ink] Не удалось восстановить состояние диалога '{_currentDialogueId}': {exception.Message}");
-                    dialogueState.ClearState(_currentDialogueId);
-                }
+                ApplySavedInkState(story, savedState);
             }
 
             if (!string.IsNullOrWhiteSpace(dialogue.StartKnot))
@@ -121,13 +129,19 @@ namespace Game.RPG
             _inkStory = story;
             _currentNpcFaction = npcFaction;
             _currentDialogueId = ResolveDialogueId(dialogue);
+            _inkRecoveryAttempted = false;
 
             if (ui == null) RefreshReferences();
             if (ModalManager.Instance != null && DialogueUI.Instance != null)
                 ModalManager.Instance.OpenModal(DialogueUI.Instance);
 
             IsDialogueActive = true;
-            if (ui != null) ui.SetSpeaker(dialogue.NpcName);
+            if (ui != null)
+            {
+                ui.ClearChoices();
+                ui.SetText(string.Empty);
+                ui.SetSpeaker(dialogue.NpcName);
+            }
 
             ContinueInk();
         }
@@ -256,6 +270,81 @@ namespace Game.RPG
                 : dialogue.name;
         }
 
+        private void ApplySavedInkState(Story story, string savedState)
+        {
+            if (story == null || string.IsNullOrWhiteSpace(savedState)) return;
+
+            InkVariableSaveData data = null;
+            try
+            {
+                data = JsonUtility.FromJson<InkVariableSaveData>(savedState);
+            }
+            catch (Exception)
+            {
+                // Старый формат — полный StoryState JSON, пробуем ниже.
+            }
+
+            if (data != null && data.Variables != null && data.Variables.Count > 0)
+            {
+                foreach (var entry in data.Variables)
+                {
+                    if (entry == null || string.IsNullOrWhiteSpace(entry.Name)) continue;
+
+                    object value = ParseInkValue(entry.Type, entry.Value);
+                    if (value == null) continue;
+
+                    try
+                    {
+                        story.variablesState[entry.Name] = value;
+                    }
+                    catch (Exception exception)
+                    {
+                        Debug.LogWarning($"[Ink] Не удалось восстановить переменную '{entry.Name}': {exception.Message}");
+                    }
+                }
+                return;
+            }
+
+            // Совместимость со старыми сейвами, где хранился полный StoryState.
+            try
+            {
+                story.state.LoadJson(savedState);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"[Ink] Не удалось восстановить состояние диалога '{_currentDialogueId}': {exception.Message}");
+                if (dialogueState != null && !string.IsNullOrWhiteSpace(_currentDialogueId))
+                    dialogueState.ClearState(_currentDialogueId);
+            }
+        }
+
+        private static object ParseInkValue(string typeName, string value)
+        {
+            if (value == null) return null;
+
+            switch (typeName)
+            {
+                case nameof(Boolean):
+                    return bool.TryParse(value, out bool boolValue) ? (object)boolValue : null;
+                case nameof(Int32):
+                    return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int intValue)
+                        ? (object)intValue
+                        : null;
+                case nameof(Single):
+                    return float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float floatValue)
+                        ? (object)floatValue
+                        : null;
+                case nameof(Double):
+                    return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double doubleValue)
+                        ? (object)doubleValue
+                        : null;
+                case nameof(String):
+                    return value;
+                default:
+                    return null;
+            }
+        }
+
         private void SaveInkState()
         {
             if (dialogueState == null || _inkStory == null ||
@@ -264,7 +353,21 @@ namespace Game.RPG
 
             try
             {
-                dialogueState.SaveState(_currentDialogueId, _inkStory.state.ToJson());
+                var data = new InkVariableSaveData();
+                foreach (string variableName in _inkStory.variablesState)
+                {
+                    object value = _inkStory.variablesState[variableName];
+                    if (value == null) continue;
+
+                    data.Variables.Add(new InkVariableEntry
+                    {
+                        Name = variableName,
+                        Type = value.GetType().Name,
+                        Value = Convert.ToString(value, CultureInfo.InvariantCulture)
+                    });
+                }
+
+                dialogueState.SaveState(_currentDialogueId, JsonUtility.ToJson(data));
             }
             catch (Exception exception)
             {
@@ -277,19 +380,27 @@ namespace Game.RPG
             if (_inkStory == null) return;
 
             string line = null;
-            while (_inkStory.canContinue)
+            try
             {
-                string candidate = _inkStory.Continue();
-                ProcessInkTags(_inkStory.currentTags);
-
-                if (!IsDialogueActive || _inkStory == null)
-                    return;
-
-                if (!string.IsNullOrWhiteSpace(candidate))
+                while (_inkStory.canContinue)
                 {
-                    line = candidate.Trim();
-                    break;
+                    string candidate = _inkStory.Continue();
+                    ProcessInkTags(_inkStory.currentTags);
+
+                    if (!IsDialogueActive || _inkStory == null)
+                        return;
+
+                    if (!string.IsNullOrWhiteSpace(candidate))
+                    {
+                        line = candidate.Trim();
+                        break;
+                    }
                 }
+            }
+            catch (Exception exception)
+            {
+                HandleInkRuntimeError(exception);
+                return;
             }
 
             if (ui == null) ui = DialogueUI.Instance;
@@ -318,6 +429,49 @@ namespace Game.RPG
             }
 
             SaveInkState();
+        }
+
+        private void HandleInkRuntimeError(Exception exception)
+        {
+            Debug.LogWarning($"[Ink] Ошибка выполнения диалога '{_currentDialogueId}': {exception.Message}");
+
+            if (_currentInkDialogue == null || _currentInkDialogue.StoryFile == null ||
+                !_currentInkDialogue.StoryFile.isCompiled)
+            {
+                EndDialogue();
+                return;
+            }
+
+            if (_inkRecoveryAttempted)
+            {
+                if (ui != null)
+                {
+                    ui.ClearChoices();
+                    ui.SetText("Не удалось продолжить разговор.");
+                    ui.SpawnChoiceButton("[Закончить разговор]", 0, true, _ => EndDialogue());
+                }
+                return;
+            }
+
+            _inkRecoveryAttempted = true;
+            if (dialogueState != null && !string.IsNullOrWhiteSpace(_currentDialogueId))
+                dialogueState.ClearState(_currentDialogueId);
+
+            try
+            {
+                _inkStory = new Story(_currentInkDialogue.StoryFile.storyJson);
+                BindInkFunctions(_inkStory);
+                if (!string.IsNullOrWhiteSpace(_currentInkDialogue.StartKnot))
+                    _inkStory.ChoosePathString(_currentInkDialogue.StartKnot);
+            }
+            catch (Exception recoveryException)
+            {
+                Debug.LogError($"[Ink] Не удалось перезапустить диалог '{_currentDialogueId}': {recoveryException.Message}");
+                EndDialogue();
+                return;
+            }
+
+            ContinueInk();
         }
 
         private void OnInkChoiceSelected(int choiceIndex)
@@ -492,6 +646,7 @@ namespace Game.RPG
             _currentInkDialogue = null;
             _inkStory = null;
             _currentDialogueId = null;
+            _inkRecoveryAttempted = false;
             _currentNpcFaction = null;
         }
     }
