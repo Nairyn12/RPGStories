@@ -1,5 +1,12 @@
 {
   "dependencies": {
+    "com.inkle.ink-unity-integration": {
+      "version": "https://github.com/inkle/ink-unity-integration.git?path=/Packages/com.inkle.ink-unity-integration#2.0.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "a0b734d906a6224050af7c4f39392fd9ba5988fe"
+    },
     "com.unity.ai.navigation": {
       "version": "2.0.9",
       "depth": 0,

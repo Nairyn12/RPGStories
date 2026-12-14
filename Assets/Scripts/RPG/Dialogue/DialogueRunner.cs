@@ -1,4 +1,6 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
+using Ink.Runtime;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -14,6 +16,8 @@ namespace Game.RPG
 
         private DialogueSO _currentDialogue;
         private int _currentNodeIndex;
+        private InkDialogueSO _currentInkDialogue;
+        private Story _inkStory;
         private GameObject _playerObj;
         private FactionDataSO _currentNpcFaction;        
 
@@ -36,6 +40,8 @@ namespace Game.RPG
 
             _playerObj = player;
             _currentDialogue = dialogue;
+            _currentInkDialogue = null;
+            _inkStory = null;
             _currentNpcFaction = npcFaction;
 
             // 🛠 Вместо ручного управления — открываем через ModalManager
@@ -51,6 +57,156 @@ namespace Game.RPG
             DisplayNode(_currentNodeIndex);
         }
 
+        public void StartInkDialogue(InkDialogueSO dialogue, GameObject player)
+        {
+            if (dialogue == null || dialogue.StoryFile == null) return;
+
+            if (!dialogue.StoryFile.isCompiled)
+            {
+                Debug.LogError($"[Ink] Диалог '{dialogue.name}' не скомпилирован.");
+                return;
+            }
+
+            Story story;
+            try
+            {
+                story = new Story(dialogue.StoryFile.storyJson);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError($"[Ink] Не удалось открыть диалог '{dialogue.name}': {exception.Message}");
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(dialogue.StartKnot))
+                story.ChoosePathString(dialogue.StartKnot);
+
+            _playerObj = player;
+            _currentDialogue = null;
+            _currentInkDialogue = dialogue;
+            _inkStory = story;
+            _currentNpcFaction = null;
+
+            if (ui == null) RefreshReferences();
+            if (ModalManager.Instance != null && DialogueUI.Instance != null)
+                ModalManager.Instance.OpenModal(DialogueUI.Instance);
+
+            IsDialogueActive = true;
+            if (ui != null) ui.SetSpeaker(dialogue.NpcName);
+
+            ContinueInk();
+        }
+
+        private void ContinueInk()
+        {
+            if (_inkStory == null) return;
+
+            string line = null;
+            while (_inkStory.canContinue)
+            {
+                string candidate = _inkStory.Continue();
+                ProcessInkTags(_inkStory.currentTags);
+
+                if (!IsDialogueActive || _inkStory == null)
+                    return;
+
+                if (!string.IsNullOrWhiteSpace(candidate))
+                {
+                    line = candidate.Trim();
+                    break;
+                }
+            }
+
+            if (ui == null) ui = DialogueUI.Instance;
+            if (ui == null) return;
+
+            ui.ClearChoices();
+            ui.SetText(line ?? string.Empty);
+
+            if (_inkStory.currentChoices.Count > 0)
+            {
+                foreach (var choice in _inkStory.currentChoices)
+                {
+                    ui.SpawnChoiceButton(choice.text, choice.index, true, OnInkChoiceSelected);
+                }
+                return;
+            }
+
+            if (_inkStory.canContinue)
+            {
+                ui.SpawnChoiceButton("[Продолжить]", 0, true, _ => ContinueInk());
+            }
+            else
+            {
+                ui.SpawnChoiceButton("[Закончить разговор]", 0, true, _ => EndDialogue());
+            }
+        }
+
+        private void OnInkChoiceSelected(int choiceIndex)
+        {
+            if (_inkStory == null) return;
+            _inkStory.ChooseChoiceIndex(choiceIndex);
+            ContinueInk();
+        }
+
+        private void ProcessInkTags(List<string> tags)
+        {
+            if (tags == null) return;
+
+            foreach (string rawTag in tags)
+            {
+                if (string.IsNullOrWhiteSpace(rawTag)) continue;
+                string tag = rawTag.Trim();
+
+                if (tag.StartsWith("start_quest:", StringComparison.OrdinalIgnoreCase))
+                {
+                    string questId = tag.Substring("start_quest:".Length).Trim();
+                    var quest = QuestManager.Instance != null && QuestManager.Instance.QuestCatalog != null
+                        ? QuestManager.Instance.QuestCatalog.GetById(questId)
+                        : null;
+
+                    if (quest != null)
+                        QuestManager.Instance.StartQuest(quest);
+                    else
+                        Debug.LogWarning($"[Ink] Не найден квест для команды start_quest: '{questId}'.");
+                }
+                else if (tag.Equals("start_trade", StringComparison.OrdinalIgnoreCase))
+                {
+                    OpenNearestTrade();
+                    if (!IsDialogueActive || _inkStory == null) return;
+                }
+                else
+                {
+                    Debug.LogWarning($"[Ink] Неизвестная команда: '{tag}'.");
+                }
+            }
+        }
+
+        private void OpenNearestTrade()
+        {
+            if (_playerObj == null || TradeUI.Instance == null) return;
+
+            MerchantInfo nearest = null;
+            float bestDistance = float.MaxValue;
+            foreach (var merchant in FindObjectsByType<MerchantInfo>(FindObjectsSortMode.None))
+            {
+                float distance = Vector3.Distance(_playerObj.transform.position, merchant.transform.position);
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    nearest = merchant;
+                }
+            }
+
+            if (nearest == null)
+            {
+                Debug.LogWarning("[Ink] Рядом не найден торговец для команды start_trade.");
+                return;
+            }
+
+            EndDialogue();
+            TradeUI.Instance.OpenTrade(nearest);
+        }
 
         private int FindStartNodeIndex()
         {
@@ -154,6 +310,8 @@ namespace Game.RPG
         {
             IsDialogueActive = false;
             _currentDialogue = null;
+            _currentInkDialogue = null;
+            _inkStory = null;
             _currentNpcFaction = null;
         }
     }

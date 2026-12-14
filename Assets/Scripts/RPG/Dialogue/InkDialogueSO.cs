@@ -1,0 +1,14 @@
+using Ink.UnityIntegration;
+using UnityEngine;
+
+namespace Game.RPG
+{
+    /// <summary>Диалог, написанный на Ink и скомпилированный в InkFile.</summary>
+    [CreateAssetMenu(fileName = "InkDialogue_", menuName = "RPG/Dialogue/Ink Dialogue")]
+    public class InkDialogueSO : ScriptableObject
+    {
+        public string NpcName;
+        public InkFile StoryFile;
+        public string StartKnot = "start";
+    }
+}
