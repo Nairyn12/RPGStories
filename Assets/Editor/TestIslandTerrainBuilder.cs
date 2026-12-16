@@ -10,7 +10,7 @@ using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Генератор тестовой сцены ландшафта «Тестовый остров» (1 км × 1 км).
+/// Генератор тестовой сцены ландшафта «Тестовый остров» (700 × 700 м).
 /// Создаёт новую сцену и ассеты в Assets/Generated/TestIsland, не изменяя существующие сцены.
 /// </summary>
 public static class TestIslandTerrainBuilder
@@ -19,86 +19,131 @@ public static class TestIslandTerrainBuilder
     public const string OutputFolder = "Assets/Generated/TestIsland";
     public const string TestCoreScenePath = "Assets/Scenes/TestScene/TestCore.unity";
 
-    private const float WorldSize = 1000f;
+    private const float WorldSize = 700f;
     private const float TerrainHeight = 120f;
     private const int HeightRes = 1025;
     private const int AlphaRes = 512;
     private const int DetailRes = 512;
     private const float RiverWaterY = 7.0f;
-    private const float SwampWaterY = 7.1f;
+    private const float SwampWaterY = 7.15f;
+    private const float BedHalf = 10f;
+    private const float BankOuter = 30f;
+    private const float BridgeZ = 350f;
+    private const float PlateauHeight = 46.5f;
+    private const float FieldRx = 88f;
+    private const float FieldRz = 112f;
+    private const float SwampRx = 134f;
+    private const float SwampRz = 126f;
 
-    private static readonly Vector2 PStart = new Vector2(170f, 190f);
-    private static readonly Vector2 PHealer = new Vector2(350f, 420f);
-    private static readonly Vector2 PGrove = new Vector2(280f, 700f);
-    private static readonly Vector2 PGates = new Vector2(342f, 602f);
-    private static readonly Vector2 PAltar = new Vector2(256f, 738f);
-    private static readonly Vector2 PSwamp = new Vector2(530f, 690f);
-    private static readonly Vector2 PIdol = new Vector2(530f, 690f);
-    private static readonly Vector2 PVillage = new Vector2(850f, 450f);
-    private static readonly Vector2 PField = new Vector2(850f, 690f);
-    private static Terrain _currentTerrain;
+    private static readonly Vector2 PStart = new Vector2(119f, 133f);
+    private static readonly Vector2 PHealer = new Vector2(245f, 294f);
+    private static readonly Vector2 PGrove = new Vector2(196f, 490f);
+    private static readonly Vector2 PGates = new Vector2(239f, 421f);
+    private static readonly Vector2 PAltar = new Vector2(179f, 517f);
+    private static readonly Vector2 PSwamp = new Vector2(371f, 483f);
+    private static readonly Vector2 PIdol = new Vector2(371f, 483f);
+    private static readonly Vector2 PVillage = new Vector2(595f, 315f);
+    private static readonly Vector2 PField = new Vector2(595f, 483f);
+    private static readonly Vector2 PCamp = new Vector2(258f, 403f);
+    private static readonly Vector2 PTomb = new Vector2(88f, 176f);
+    private static readonly Vector2 PForestPoi = new Vector2(161f, 252f);
+
+    private class HummockDef
+    {
+        public Vector2 Pos;
+        public float Radius;
+        public float Height;
+    }
+
+    private class WalkwayDef
+    {
+        public Vector2 A;
+        public Vector2 B;
+        public float Width;
+    }
+
+    private static readonly HummockDef[] SwampHummocks =
+    {
+        new HummockDef { Pos = new Vector2(371f, 483f), Radius = 13f, Height = 9.25f }, // остров Идола
+        new HummockDef { Pos = new Vector2(324f, 466f), Radius = 10f, Height = 9.6f },
+        new HummockDef { Pos = new Vector2(407f, 452f), Radius = 10f, Height = 9.4f },
+        new HummockDef { Pos = new Vector2(342f, 531f), Radius = 11f, Height = 9.8f },
+        new HummockDef { Pos = new Vector2(414f, 519f), Radius = 10f, Height = 9.5f },
+        new HummockDef { Pos = new Vector2(396f, 489f), Radius = 8f, Height = 9.0f },
+        // кочки-площадки у деревянных настилов
+        new HummockDef { Pos = new Vector2(333f, 486f), Radius = 7f, Height = 8.9f },
+        new HummockDef { Pos = new Vector2(351f, 496f), Radius = 7f, Height = 8.9f },
+        new HummockDef { Pos = new Vector2(398f, 461f), Radius = 7f, Height = 8.9f },
+        new HummockDef { Pos = new Vector2(386f, 473f), Radius = 6f, Height = 8.8f },
+        new HummockDef { Pos = new Vector2(372f, 527f), Radius = 7f, Height = 8.9f },
+        new HummockDef { Pos = new Vector2(391f, 515f), Radius = 7f, Height = 8.9f },
+        // дополнительные кочки
+        new HummockDef { Pos = new Vector2(302f, 500f), Radius = 9f, Height = 9.2f },
+        new HummockDef { Pos = new Vector2(430f, 505f), Radius = 9f, Height = 9.1f },
+        new HummockDef { Pos = new Vector2(350f, 447f), Radius = 8f, Height = 9.0f },
+        new HummockDef { Pos = new Vector2(446f, 470f), Radius = 8f, Height = 8.8f },
+        new HummockDef { Pos = new Vector2(300f, 452f), Radius = 8f, Height = 9.0f }
+    };
+
+    private static readonly WalkwayDef[] SwampWalkways =
+    {
+        new WalkwayDef { A = new Vector2(333f, 486f), B = new Vector2(351f, 496f), Width = 1.7f },
+        new WalkwayDef { A = new Vector2(398f, 461f), B = new Vector2(386f, 473f), Width = 1.7f },
+        new WalkwayDef { A = new Vector2(372f, 527f), B = new Vector2(391f, 515f), Width = 1.7f }
+    };
+
+    private static float[] _serpCum;
+    private static float _serpLen;
+
+    private static readonly Vector2[] GroveLine =
+    {
+        PGates, new Vector2(224f, 447f), new Vector2(210f, 470f), PGrove,
+        new Vector2(187f, 503f), PAltar, new Vector2(172f, 545f),
+        new Vector2(165f, 580f), new Vector2(159f, 620f), new Vector2(153f, 668f)
+    };
+
+    private static readonly float[] GroveCum = BuildCumulativeLengths(GroveLine);
+    private static readonly float GroveLength = GroveCum[GroveCum.Length - 1];
+
+    private const string NatureFolder = "Assets/ImportingAssets/InnerverseInteractive/Ultimate Nature \u2013 Starter/Environment/";
+    private const string PolytopeNature = "Assets/ImportingAssets/Polytope Studio/Lowpoly_Environments";
+    private const string PolytopeVillage = "Assets/ImportingAssets/Polytope Studio/Lowpoly_Village";
+    private const string SlavicFolder = "Assets/ImportingAssets/EmaceArt/Slavic World Free/Prefabs/";
 
     private class RoadDef
     {
         public string Name;
         public Vector2[] Points;
+        public float[] Heights;
         public float HalfWidth;
         public float Shoulder;
+        public bool FadeOutEnd;
+        public float FadeStart = 0.72f;
+        public float[] Cum;
+        public float TotalLen;
     }
 
-    private static readonly RoadDef[] Roads =
-    {
-        new RoadDef
-        {
-            Name = "StartToHealer",
-            Points = new[]
-            {
-                PStart, new Vector2(205f, 245f), new Vector2(242f, 300f),
-                new Vector2(284f, 350f), new Vector2(320f, 392f), PHealer
-            },
-            HalfWidth = 3.2f, Shoulder = 7f
-        },
-        new RoadDef
-        {
-            Name = "HealerToBridge",
-            Points = new[]
-            {
-                PHealer, new Vector2(420f, 430f), new Vector2(500f, 448f),
-                new Vector2(575f, 465f), new Vector2(640f, 484f), new Vector2(RiverX(500f), 500f)
-            },
-            HalfWidth = 3.4f, Shoulder = 8f
-        },
-        new RoadDef
-        {
-            Name = "BridgeToVillage",
-            Points = new[]
-            {
-                new Vector2(RiverX(500f), 500f), new Vector2(755f, 492f),
-                new Vector2(805f, 478f), PVillage
-            },
-            HalfWidth = 3.4f, Shoulder = 8f
-        },
-        new RoadDef
-        {
-            Name = "HealerToGrove",
-            Points = new[]
-            {
-                PHealer, new Vector2(330f, 465f), new Vector2(315f, 510f),
-                new Vector2(312f, 550f), new Vector2(325f, 582f), PGates
-            },
-            HalfWidth = 2.2f, Shoulder = 5f
-        },
-        new RoadDef
-        {
-            Name = "GroveToAltar",
-            Points = new[]
-            {
-                PGates, new Vector2(326f, 632f), new Vector2(305f, 664f),
-                new Vector2(285f, 695f), PAltar
-            },
-            HalfWidth = 2.1f, Shoulder = 5f
-        }
-    };
+    private static RoadDef[] _roads;
+    private static Terrain _currentTerrain;
+    private static Scene _buildScene;
+    private static float[] _heightsMeters;
+    private static float _bridgeXLeft;
+    private static float _bridgeXRight;
+    private static float _bridgeDeckY;
+    private static readonly Dictionary<int, Material> _urpMaterialCache = new Dictionary<int, Material>();
+    private static readonly Dictionary<int, Material> _darkMaterialCache = new Dictionary<int, Material>();
+    private static int _treeCount;
+    private static int _bushCount;
+    private static int _rockCount;
+    private static int _propCount;
+    private static int _treeThicket;
+    private static int _treeForest;
+    private static int _treeGrove;
+    private static int _treeHill;
+    private static int _treeVillage;
+    private static int _grassInstances;
+    private static int _wheatInstances;
+    private static int _treeDarkPlateau;
 
     [MenuItem("Tools/RPG/Build Test Island Terrain Scene")]
     public static void BuildMenu()
@@ -116,6 +161,10 @@ public static class TestIslandTerrainBuilder
         EnsureFolder(OutputFolder);
         if (File.Exists(ScenePath))
             AssetDatabase.DeleteAsset(ScenePath);
+        _urpMaterialCache.Clear();
+        _darkMaterialCache.Clear();
+        EnsureFolder(OutputFolder + "/Dark");
+        EnsureFolder(OutputFolder + "/Grass");
 
         var sb = new System.Text.StringBuilder();
         Scene previousActive = SceneManager.GetActiveScene();
@@ -127,33 +176,59 @@ public static class TestIslandTerrainBuilder
             openedTestCore = true;
         }
 
+        // Если старая сцена острова осталась открытой — закрываем её без сохранения,
+        // иначе SaveScene не сможет записать файл по тому же пути.
+        Scene staleScene = SceneManager.GetSceneByPath(ScenePath);
+        if (staleScene.IsValid() && staleScene.isLoaded)
+        {
+            Scene fallback = testCore;
+            if (!fallback.IsValid() || !fallback.isLoaded)
+            {
+                foreach (var loaded in SceneManager.GetAllScenes())
+                {
+                    if (loaded.IsValid() && loaded.isLoaded && loaded.handle != staleScene.handle)
+                    {
+                        fallback = loaded;
+                        break;
+                    }
+                }
+            }
+            if (fallback.IsValid() && fallback.isLoaded) SceneManager.SetActiveScene(fallback);
+            EditorSceneManager.CloseScene(staleScene, true);
+            previousActive = SceneManager.GetActiveScene();
+        }
+
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
         SceneManager.SetActiveScene(scene);
+        _buildScene = scene;
+
+        _roads = CreateRoads();
+        PrepareRoadData();
 
         // ---------- Materials ----------
-        Material matGrass = CreateLitMaterial("M_TerrainGrass", new Color(0.45f, 0.60f, 0.28f));
         Material matTrunk = CreateLitMaterial("M_TreeTrunk", new Color(0.30f, 0.20f, 0.12f));
-        Material matPine = CreateLitMaterial("M_PineNeedles", new Color(0.11f, 0.28f, 0.15f));
-        Material matOak = CreateLitMaterial("M_OakLeaves", new Color(0.22f, 0.40f, 0.16f));
-        Material matOakLight = CreateLitMaterial("M_OakLeavesLight", new Color(0.29f, 0.47f, 0.18f));
         Material matRoof = CreateLitMaterial("M_RoofPlaceholder", new Color(0.34f, 0.16f, 0.12f));
         Material matPlaster = CreateLitMaterial("M_WallPlaceholder", new Color(0.72f, 0.65f, 0.55f));
-        Material matWood = CreateLitMaterial("M_WoodPlaceholder", new Color(0.33f, 0.22f, 0.14f));
+        Material matWood = CreateLitMaterial("M_WoodPlaceholder", new Color(0.36f, 0.24f, 0.14f));
+        Material matWoodLight = CreateLitMaterial("M_WoodPlaceholderLight", new Color(0.50f, 0.35f, 0.21f));
         Material matStone = CreateLitMaterial("M_StonePlaceholder", new Color(0.42f, 0.42f, 0.43f));
+        Material matStoneDark = CreateLitMaterial("M_StoneDark", new Color(0.30f, 0.30f, 0.32f));
         Material matFire = CreateLitMaterial("M_CampfirePlaceholder", new Color(1f, 0.45f, 0.08f));
         matFire.EnableKeyword("_EMISSION");
         matFire.SetColor("_EmissionColor", new Color(1f, 0.35f, 0.05f) * 2f);
 
         // ---------- Terrain Layers ----------
-        TerrainLayer layerGrass = CreateTerrainLayer("TL_Grass", "Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Terrain_Textures/Grass_AlbedoTransparency.png", new Vector2(8f, 8f), new Color(0.88f, 0.92f, 0.82f, 1f));
-        TerrainLayer layerField = CreateTerrainLayer("TL_FieldFlowers", "Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Terrain_Textures/Grass_Flower_AlbedoTransparency.png", new Vector2(8f, 8f), new Color(0.95f, 0.95f, 0.86f, 1f));
-        TerrainLayer layerForest = CreateTerrainLayer("TL_ForestFloor", "Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Terrain_Textures/Grass_Leaves_1_AlbedoTransparency.png", new Vector2(9f, 9f), new Color(0.48f, 0.62f, 0.40f, 1f));
-        TerrainLayer layerSwamp = CreateTerrainLayer("TL_SwampMud", "Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Terrain_Textures/Mud_Leaves_1_AlbedoTransparency.png", new Vector2(8f, 8f), new Color(0.42f, 0.40f, 0.30f, 1f));
-        TerrainLayer layerRoad = CreateTerrainLayer("TL_Road", "Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Terrain_Textures/Road_AlbedoTransparency.png", new Vector2(4f, 4f));
-        TerrainLayer layerRock = CreateTerrainLayer("TL_Rock", "Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Terrain_Textures/Rockwall_AlbedoTransparency.png", new Vector2(6f, 6f));
-        TerrainLayer layerSand = CreateTerrainLayer("TL_SandBank", "Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Terrain_Textures/Sand_AlbedoTransparency.png", new Vector2(6f, 6f));
-        TerrainLayer layerPebbles = CreateTerrainLayer("TL_RockyPebbles", "Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Terrain_Textures/Grass_Pebbles_AlbedoTransparency.png", new Vector2(7f, 7f));
-        TerrainLayer[] layers = { layerGrass, layerField, layerForest, layerSwamp, layerRoad, layerRock, layerSand, layerPebbles };
+        TerrainLayer layerGrass = CreateTerrainLayer("TL_Grass", "Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Terrain_Textures/Grass_AlbedoTransparency.png", new Vector2(7f, 7f), new Color(0.78f, 0.86f, 0.70f, 1f));
+        TerrainLayer layerField = CreateTerrainLayer("TL_FieldFlowers", "Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Terrain_Textures/Grass_Flower_AlbedoTransparency.png", new Vector2(7f, 7f), new Color(0.88f, 0.90f, 0.72f, 1f));
+        TerrainLayer layerForest = CreateTerrainLayer("TL_ForestFloor", "Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Terrain_Textures/Grass_Leaves_1_AlbedoTransparency.png", new Vector2(8f, 8f), new Color(0.48f, 0.62f, 0.40f, 1f));
+        TerrainLayer layerSwamp = CreateTerrainLayer("TL_SwampMud", "Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Terrain_Textures/Mud_Leaves_1_AlbedoTransparency.png", new Vector2(7f, 7f), new Color(0.42f, 0.40f, 0.30f, 1f));
+        TerrainLayer layerRoad = CreateTerrainLayer("TL_Road", "Assets/ImportingAssets/YughuesFreeGroundMaterials/Textures/T_YFGM_SoilGravel01_d.tga", new Vector2(4.5f, 4.5f));
+        TerrainLayer layerRock = CreateTerrainLayer("TL_Rock", "Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Terrain_Textures/Rockwall_AlbedoTransparency.png", new Vector2(9f, 9f));
+        TerrainLayer layerSand = CreateTerrainLayer("TL_SandBank", "Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Terrain_Textures/Sand_AlbedoTransparency.png", new Vector2(5f, 5f));
+        Texture2D cropTex = CreateCropTexture();
+        var layerCrop = new TerrainLayer { name = "TL_CropField", diffuseTexture = cropTex, tileSize = new Vector2(7f, 7f), tileOffset = Vector2.zero };
+        AssetDatabase.CreateAsset(layerCrop, OutputFolder + "/TL_CropField.terrainlayer");
+        TerrainLayer[] layers = { layerGrass, layerField, layerForest, layerSwamp, layerRoad, layerRock, layerSand, layerCrop };
 
         // ---------- Terrain Data ----------
         var terrainData = new TerrainData();
@@ -168,8 +243,10 @@ public static class TestIslandTerrainBuilder
         float[] heightsMeters = BuildHeightsMeters();
         ApplyRoadFlattening(heightsMeters);
         ApplyRiverCarve(heightsMeters);
+        ApplyBridgePads(heightsMeters);
         for (int i = 0; i < heightsMeters.Length; i++)
-            heightsMeters[i] = Mathf.Clamp(heightsMeters[i], 1.5f, 72f);
+            heightsMeters[i] = Mathf.Clamp(heightsMeters[i], 1.5f, 105f);
+        _heightsMeters = heightsMeters;
 
         float[,] heights = new float[HeightRes, HeightRes];
         for (int z = 0; z < HeightRes; z++)
@@ -191,20 +268,26 @@ public static class TestIslandTerrainBuilder
         Terrain terrain = terrainGo.GetComponent<Terrain>();
         _currentTerrain = terrain;
         terrain.materialTemplate = AssetDatabase.LoadAssetAtPath<Material>("Assets/ImportingAssets/Terrain&GrassPack/Art/Materials/Terrain/TerrainLit.mat");
-        terrain.heightmapPixelError = 5f;
-        terrain.basemapDistance = 400f;
+        terrain.heightmapPixelError = 4f;
+        terrain.basemapDistance = 350f;
         terrain.drawInstanced = true;
+        terrain.detailObjectDistance = 100f;
+        terrain.detailObjectDensity = 0.85f;
         terrain.Flush();
 
         // ---------- Water ----------
-        Material waterMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/ImportingAssets/Terrain&GrassPack/Art/Materials/Water/WaterBasic.mat");
-        Mesh riverMesh = CreateRiverWaterMesh();
+        Material waterSource = AssetDatabase.LoadAssetAtPath<Material>("Assets/ImportingAssets/Terrain&GrassPack/Art/Materials/Water/WaterBasic.mat");
+        Material riverWaterMat = CreateWaterVariant("M_Water_River", waterSource,
+            new Color(0.20f, 0.40f, 0.44f, 0.35f), new Color(0.10f, 0.25f, 0.29f, 0.96f), 0.8f, 0.75f, new Color(0.78f, 0.86f, 0.88f, 0.14f));
+        Material swampWaterMat = CreateWaterVariant("M_Water_Swamp", waterSource,
+            new Color(0.15f, 0.17f, 0.06f, 0.86f), new Color(0.10f, 0.11f, 0.03f, 1.0f), 0.25f, 0.05f, new Color(0.40f, 0.42f, 0.22f, 0f));
+        Mesh riverMesh = CreateRiverWaterMesh(heightsMeters);
         AssetDatabase.CreateAsset(riverMesh, OutputFolder + "/RiverWater.asset");
-        CreateWaterObject("Water_River", riverMesh, waterMat, scene);
+        CreateWaterObject("Water_River", riverMesh, riverWaterMat != null ? riverWaterMat : waterSource, scene);
 
-        Mesh swampMesh = CreateSwampWaterMesh();
+        Mesh swampMesh = CreateSwampWaterMesh(heightsMeters);
         AssetDatabase.CreateAsset(swampMesh, OutputFolder + "/SwampWater.asset");
-        CreateWaterObject("Water_Swamp", swampMesh, waterMat, scene);
+        CreateWaterObject("Water_Swamp", swampMesh, swampWaterMat != null ? swampWaterMat : waterSource, scene);
 
         // ---------- Environment ----------
         GameObject envRoot = new GameObject("Environment");
@@ -212,44 +295,50 @@ public static class TestIslandTerrainBuilder
         GameObject treesRoot = CreateChild(envRoot.transform, "Trees");
         GameObject bushesRoot = CreateChild(envRoot.transform, "Bushes");
         GameObject rocksRoot = CreateChild(envRoot.transform, "Rocks");
+        GameObject propsRoot = CreateChild(envRoot.transform, "ForestProps");
+        GameObject reedsRoot = CreateChild(envRoot.transform, "Reeds");
+        GameObject flowersRoot = CreateChild(envRoot.transform, "Flowers_Start");
         GameObject structuresRoot = new GameObject("Structures");
         SceneManager.MoveGameObjectToScene(structuresRoot, scene);
         GameObject housesRoot = CreateChild(structuresRoot.transform, "Houses");
         GameObject poiRoot = new GameObject("POI");
         SceneManager.MoveGameObjectToScene(poiRoot, scene);
 
-        GameObject treePine = CreateTreePrefab("Tree_Pine", true, matTrunk, matPine);
-        GameObject treeOak = CreateTreePrefab("Tree_Oak", false, matTrunk, matOak, matOakLight);
-        GameObject bushPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/ImportingAssets/Terrain&GrassPack/Prefabs/MeshBillboard/Bush_Mesh.prefab");
-        GameObject[] rockPrefabs = LoadRockPrefabs();
+        _treeCount = 0;
+        _bushCount = 0;
+        _rockCount = 0;
+        _propCount = 0;
+        _treeThicket = 0;
+        _treeForest = 0;
+        _treeGrove = 0;
+        _treeHill = 0;
+        _treeVillage = 0;
+        _grassInstances = 0;
+        _wheatInstances = 0;
+        _treeDarkPlateau = 0;
 
-        ScatterTrees(terrain, treePine, treeOak, treesRoot.transform, heightsMeters);
-        ScatterBushes(terrain, bushPrefab, bushesRoot.transform);
-        ScatterRocks(terrain, rockPrefabs, rocksRoot.transform);
+        ScatterStartFlowerCircle(heightsMeters, flowersRoot.transform);
+        ScatterTrees(heightsMeters, treesRoot.transform);
+        ScatterBushes(heightsMeters, bushesRoot.transform);
+        ScatterRocks(heightsMeters, rocksRoot.transform);
+        ScatterForestProps(heightsMeters, propsRoot.transform);
+        ScatterReeds(heightsMeters, reedsRoot.transform);
+        BuildGrassChunks(heightsMeters, envRoot.transform, scene);
 
         // ---------- Structures ----------
-        BuildHouse(housesRoot.transform, "House_Healer", PHealer, 14.5f, 1.12f, matPlaster, matWood, matRoof, matStone);
-        BuildHouse(housesRoot.transform, "House_Village_1", new Vector2(826f, 438f), 0f, 0.95f, matPlaster, matWood, matRoof, matStone);
-        BuildHouse(housesRoot.transform, "House_Village_2", new Vector2(886f, 458f), 90f, 0.95f, matPlaster, matWood, matRoof, matStone);
-        BuildHouse(housesRoot.transform, "House_Village_3", new Vector2(838f, 398f), 180f, 1.0f, matPlaster, matWood, matRoof, matStone);
-        BuildHouse(housesRoot.transform, "House_Village_4", new Vector2(898f, 405f), 270f, 0.9f, matPlaster, matWood, matRoof, matStone);
-        BuildBridge(terrain, structuresRoot.transform, matWood);
-        BuildGates(terrain, structuresRoot.transform, matStone);
-        BuildIdol(terrain, structuresRoot.transform, matStone);
-        BuildAltar(terrain, structuresRoot.transform, matStone);
-        BuildCamp(terrain, structuresRoot.transform, matWood, matStone, matFire);
+        BuildStructures(terrain, structuresRoot.transform, housesRoot.transform, matWood, matWoodLight, matStone, matStoneDark, matPlaster, matRoof, matFire, heightsMeters);
 
         // ---------- POI markers ----------
         CreatePoi(poiRoot.transform, "POI_Start", PStart, terrain);
         CreatePoi(poiRoot.transform, "POI_HealerHouse", PHealer, terrain);
         CreatePoi(poiRoot.transform, "POI_SacredGrove_Gates", PGates, terrain);
-        CreatePoi(poiRoot.transform, "POI_GnidaCamp", new Vector2(368f, 576f), terrain);
+        CreatePoi(poiRoot.transform, "POI_GnidaCamp", PCamp, terrain);
         CreatePoi(poiRoot.transform, "POI_SacredGrove_Altar", PAltar, terrain);
         CreatePoi(poiRoot.transform, "POI_Swamp_Idol", PIdol, terrain);
-        CreatePoi(poiRoot.transform, "POI_RiverBridge", new Vector2(RiverX(500f), 500f), terrain);
+        CreatePoi(poiRoot.transform, "POI_RiverBridge", new Vector2(RiverX(BridgeZ), BridgeZ), terrain);
         CreatePoi(poiRoot.transform, "POI_Village", PVillage, terrain);
         CreatePoi(poiRoot.transform, "POI_Field", PField, terrain);
-        CreatePoi(poiRoot.transform, "POI_Forest", new Vector2(230f, 360f), terrain);
+        CreatePoi(poiRoot.transform, "POI_Forest", PForestPoi, terrain);
 
         // ---------- Lighting / atmosphere ----------
         RenderSettings.ambientMode = AmbientMode.Flat;
@@ -265,6 +354,8 @@ public static class TestIslandTerrainBuilder
         sun.intensity = 1.25f;
         sun.color = new Color(1f, 0.96f, 0.88f);
         sun.shadows = LightShadows.Soft;
+
+        CreateDarkPlateauAtmosphere(scene);
 
         // ---------- Player + Camera ----------
         GameObject playerGo = BuildPlayer(terrain, scene);
@@ -284,8 +375,93 @@ public static class TestIslandTerrainBuilder
         sb.AppendLine("Scene saved: " + saved + " -> " + ScenePath);
         sb.AppendLine("Terrain: " + WorldSize + "x" + WorldSize + " m, height " + TerrainHeight + " m, res " + HeightRes);
         sb.AppendLine("Layers: " + layers.Length + ", detail prototypes: " + terrainData.detailPrototypes.Length);
-        sb.AppendLine("Player spawned at " + playerPos + " (objects cleaned after save)");
+        sb.AppendLine("Trees: " + _treeCount + " (thicket " + _treeThicket + ", dark plateau " + _treeDarkPlateau + ", forest " + _treeForest + ", grove " + _treeGrove + ", hills " + _treeHill + ", village " + _treeVillage + "), bushes: " + _bushCount + ", rocks: " + _rockCount + ", props: " + _propCount);
+        sb.AppendLine("Grass billboards: " + _grassInstances + ", wheat billboards: " + _wheatInstances);
+        sb.AppendLine("Bridge: x " + _bridgeXLeft.ToString("F1") + ".." + _bridgeXRight.ToString("F1") + " at z=" + BridgeZ + " y=" + _bridgeDeckY.ToString("F2"));
+        sb.AppendLine("Player spawned at " + playerPos);
         return sb.ToString();
+    }
+
+    private static RoadDef[] CreateRoads()
+    {
+        float bx = RiverX(BridgeZ);
+        return new[]
+        {
+            new RoadDef
+            {
+                Name = "Serpentine",
+                Points = new[]
+                {
+                    PStart, new Vector2(134f, 146f), new Vector2(151f, 159f), new Vector2(162f, 181f),
+                    new Vector2(153f, 201f), new Vector2(165f, 221f), new Vector2(189f, 234f),
+                    new Vector2(203f, 255f), new Vector2(205f, 276f), new Vector2(224f, 288f), PHealer
+                },
+                Heights = new[] { 46.5f, 45.8f, 43.4f, 39.2f, 35.5f, 31.6f, 27.8f, 23.8f, 19.6f, 16.6f, 14.2f },
+                HalfWidth = 1.6f, Shoulder = 0.55f
+            },
+            new RoadDef
+            {
+                Name = "HealerToBridge",
+                Points = new[]
+                {
+                    PHealer, new Vector2(294f, 301f), new Vector2(350f, 314f), new Vector2(402f, 326f),
+                    new Vector2(448f, 340f), new Vector2(bx - 26f, BridgeZ)
+                },
+                HalfWidth = 2.2f, Shoulder = 5.5f
+            },
+            new RoadDef
+            {
+                Name = "BridgeToVillage",
+                Points = new[]
+                {
+                    new Vector2(bx + 26f, BridgeZ), new Vector2(540f, 342f), new Vector2(566f, 328f),
+                    new Vector2(582f, 319f), PVillage
+                },
+                HalfWidth = 2.2f, Shoulder = 5.5f
+            },
+            new RoadDef
+            {
+                Name = "HealerToGrove",
+                Points = new[]
+                {
+                    PHealer, new Vector2(254f, 330f), new Vector2(252f, 360f), new Vector2(246f, 390f), PGates
+                },
+                HalfWidth = 1.8f, Shoulder = 4.5f
+            },
+            new RoadDef
+            {
+                Name = "GroveToAltar",
+                Points = new[]
+                {
+                    PGates, new Vector2(224f, 447f), new Vector2(210f, 470f), PGrove,
+                    new Vector2(187f, 503f), PAltar
+                },
+                HalfWidth = 1.7f, Shoulder = 4f
+            },
+            new RoadDef
+            {
+                Name = "VillageToField",
+                Points = new[]
+                {
+                    PVillage, new Vector2(595f, 340f), new Vector2(594f, 385f), new Vector2(595f, 430f),
+                    new Vector2(595f, 465f), PField
+                },
+                HalfWidth = 1.9f, Shoulder = 5f
+            },
+            new RoadDef
+            {
+                Name = "HealerToDarkPlateau",
+                Points = new[]
+                {
+                    new Vector2(252f, 360f), new Vector2(230f, 372f), new Vector2(205f, 385f),
+                    new Vector2(180f, 398f), new Vector2(155f, 412f), new Vector2(132f, 430f),
+                    new Vector2(112f, 452f), new Vector2(96f, 478f), new Vector2(84f, 505f),
+                    new Vector2(78f, 532f)
+                },
+                HalfWidth = 1.7f, Shoulder = 3.8f,
+                FadeOutEnd = true, FadeStart = 0.68f
+            }
+        };
     }
 
     // ============================================================
@@ -307,80 +483,365 @@ public static class TestIslandTerrainBuilder
                 float height = 13f;
 
                 // Мягкий общий рельеф долины
-                height += (Fbm(x * 0.0035f + 11.3f, z * 0.0035f + 7.1f, 4) - 0.5f) * 4f;
+                height += (Fbm(x * 0.005f + 11.3f, z * 0.005f + 7.1f, 4) - 0.5f) * 4f;
 
-                // Поле к северу от деревни (восточнее реки)
-                float field = EllipseMask(x, z, PField.x, PField.y, 125f, 160f);
-                float fieldH = 13.5f + (Fbm(x * 0.01f + 5f, z * 0.01f + 3f, 2) - 0.5f) * 1.2f;
+                // Поле к северу от деревни
+                float field = EllipseMask(x, z, PField.x, PField.y, FieldRx, FieldRz);
+                float fieldH = 13.5f + (Fbm(x * 0.014f + 5f, z * 0.014f + 3f, 2) - 0.5f) * 1.2f;
                 height = Mathf.Lerp(height, fieldH, field * 0.9f);
 
-                // Холмы на юге и юго-востоке (3–4 м, проходимые)
-                float southHill = 1f - Smooth(260f, 430f, z);
-                float eastHill = Smooth(890f, 970f, x) * (1f - Smooth(500f, 620f, z));
-                float hillMask = Mathf.Clamp01(Mathf.Max(southHill, eastHill));
-                float hillNoise = (Fbm(x * 0.008f + 31f, z * 0.008f + 17f, 3) - 0.5f) * 2f;
-                height += hillMask * (2.2f + hillNoise * 2.2f);
-
-                // Стартовая каменистая поляна на возвышенности (юго-запад)
-                float dStart = Dist(x, z, PStart.x, PStart.y);
-                float startMask = 1f - Smooth(30f, 75f, dStart);
-                float startH = 27.5f + (Fbm(x * 0.03f + 2f, z * 0.03f + 4f, 2) - 0.5f) * 1.4f;
-                height = Mathf.Lerp(height, startH, startMask);
+                // Холмы на юге и юго-востоке (8–15 м, округлые, проходимые)
+                float hillMask;
+                float hillAdd = HillsAdd(x, z, out hillMask);
+                height += hillAdd * (1f - field * 0.9f);
+                height += hillMask * (Fbm(x * 0.045f + 31f, z * 0.045f + 17f, 3) - 0.5f) * 2.4f;
 
                 // Поляна дома знахаря
                 float dHealer = Dist(x, z, PHealer.x, PHealer.y);
                 float healerMask = 1f - Smooth(28f, 56f, dHealer);
-                float healerH = 14.2f + (Fbm(x * 0.025f + 1f, z * 0.025f + 8f, 2) - 0.5f) * 0.8f;
+                float healerH = 14.2f + (Fbm(x * 0.035f + 1f, z * 0.035f + 8f, 2) - 0.5f) * 0.8f;
                 height = Mathf.Lerp(height, healerH, healerMask * 0.95f);
 
-                // Священная Роща: поляна внутри скального кольца
-                float dGrove = Dist(x, z, PGrove.x, PGrove.y);
-                float grovePerturb = (Fbm(x * 0.015f + 13f, z * 0.015f + 29f, 3) - 0.5f) * 24f;
-                float dGroveRing = dGrove + grovePerturb;
-                float insideGrove = 1f - Smooth(62f, 88f, dGrove + grovePerturb * 0.5f);
-                float groveH = 19f + (Fbm(x * 0.02f + 12f, z * 0.02f + 6f, 3) - 0.5f) * 1.5f;
-                float dAltar = Dist(x, z, PAltar.x, PAltar.y);
-                groveH += 1.5f * (1f - Smooth(2f, 14f, dAltar));
-                height = Mathf.Lerp(height, groveH, insideGrove);
-
-                float ringBand = Mathf.Exp(-Mathf.Pow((dGroveRing - 105f) / 18f, 2f));
-                float ringRidge = 0.75f + 0.5f * Ridged(x * 0.02f + 7f, z * 0.02f + 3f);
-                height += 28f * ringBand * ringRidge;
-
-                // Ущелье с вратами: прорезь в скальном кольце
-                float dGorge = DistToSegment(x, z, PGrove.x, PGrove.y, PGates.x, PGates.y);
-                float gorgeMask = 1f - Smooth(7f, 22f, dGorge);
-                float gorgeH = Mathf.Lerp(17f, 14.5f, Mathf.Clamp01((z - PGates.y) / 100f));
-                height = Mathf.Lerp(height, gorgeH, gorgeMask * 0.96f);
-
-                // Единое большое болото, соединённое с рекой
-                float sx = (x - PSwamp.x) / 185f;
-                float sz = (z - PSwamp.y) / 175f;
+                // Единое большое болото на всю область: вода, кочки и илистые островки
+                float sx = (x - PSwamp.x) / SwampRx;
+                float sz = (z - PSwamp.y) / SwampRz;
                 float sr = Mathf.Sqrt(sx * sx + sz * sz);
-                float swampPerturb = (Fbm(x * 0.008f + 51f, z * 0.008f + 23f, 3) - 0.5f) * 0.35f;
-                float swampMask = 1f - Smooth(0.70f, 1.0f, sr + swampPerturb);
-                float swampH = 6.9f + (Fbm(x * 0.02f + 3f, z * 0.02f + 9f, 2) - 0.5f) * 0.9f;
-                height = Mathf.Lerp(height, swampH, swampMask * 0.95f);
+                float swampPerturb = (Fbm(x * 0.0114f + 51f, z * 0.0114f + 23f, 3) - 0.5f) * 0.26f;
+                float swampMask = 1f - Smooth(0.86f, 1.06f, sr + swampPerturb);
+                if (swampMask > 0.001f)
+                {
+                    float swampH = SwampFloorHeight(x, z);
+                    height = Mathf.Lerp(height, swampH, swampMask * 0.97f);
+                    float dIdol = Dist(x, z, PIdol.x, PIdol.y);
+                    float idolMask = 1f - Smooth(3.5f, 13.5f, dIdol);
+                    height = Mathf.Lerp(height, 8.55f, idolMask);
+                }
 
-                // Островок Идола в центре болота
-                float dIdol = Dist(x, z, PIdol.x, PIdol.y);
-                float idolMask = 1f - Smooth(4f, 18f, dIdol);
-                height = Mathf.Lerp(height, 8.8f, idolMask);
-
-                // Горные гряды по краям (50–70 м), с неровной границей
+                // Горные гряды по краям карты (50–75 м)
                 float edgeBase = Mathf.Min(Mathf.Min(x, WorldSize - x), Mathf.Min(z, WorldSize - z));
-                float edgeNoise = (Fbm(x * 0.0035f + 77f, z * 0.0035f + 31f, 4) - 0.5f) * 150f;
+                float edgeNoise = (Fbm(x * 0.005f + 77f, z * 0.005f + 31f, 4) - 0.5f) * 105f;
                 float edge = Mathf.Max(0f, edgeBase + edgeNoise);
-                float mountMask = 1f - Smooth(35f, 175f, edge);
+                float mountMask = 1f - Smooth(25f, 125f, edge);
+                mountMask *= 1f - 0.92f * EllipseMask(x, z, PField.x, PField.y, 108f, 132f);
                 if (mountMask > 0.001f)
                 {
-                    float ridge = Ridged(x * 0.012f + 4f, z * 0.012f + 8f);
-                    float mountNoise = (Fbm(x * 0.03f + 14f, z * 0.03f + 19f, 3) - 0.5f) * 8f;
+                    float ridge = Ridged(x * 0.017f + 4f, z * 0.017f + 8f);
+                    float mountNoise = (Fbm(x * 0.043f + 14f, z * 0.043f + 19f, 3) - 0.5f) * 11f;
                     float mountainH = 13f + mountMask * (34f + ridge * 26f + mountNoise);
                     height = Mathf.Lerp(height, mountainH, mountMask);
                 }
 
+                // Тёмное лесное плато к западу от Рощи (красная область): перепады ±2 м
+                height = ApplyDarkPlateau(x, z, height);
+
+                // Священная Роща между двумя скалистыми грядами
+                height = ApplyGrove(x, z, height);
+
+                // Поляна лагеря Гниды перед вратами
+                float dCamp = Dist(x, z, PCamp.x, PCamp.y);
+                float campMask = 1f - Smooth(7f, 18f, dCamp);
+                if (campMask > 0.001f)
+                {
+                    float campH = 15.4f + (Fbm(x * 0.06f + 4f, z * 0.06f + 1f, 2) - 0.5f) * 0.6f;
+                    height = Mathf.Lerp(height, campH, campMask * 0.92f);
+                }
+
+                // Стартовое плато в горах: справа горы, слева обрыв с видом, серпантин
+                height = ApplyStartMassif(x, z, height);
+
+                // Небольшая поляна у могилы Паскуды под скалой
+                float dTomb = Dist(x, z, PTomb.x, PTomb.y);
+                float tombMask = 1f - Smooth(4.5f, 13f, dTomb);
+                if (tombMask > 0.001f)
+                {
+                    float tombH = 16.0f + (Fbm(x * 0.07f + 7f, z * 0.07f + 2f, 2) - 0.5f) * 0.8f;
+                    height = Mathf.Lerp(height, tombH, tombMask * 0.95f);
+                }
+
+                // Выровненная площадка деревни
+                float dVillage = Dist(x, z, PVillage.x, PVillage.y);
+                float villagePad = 1f - Smooth(28f, 48f, dVillage);
+                if (villagePad > 0.001f)
+                {
+                    float villageH = 13.4f + (Fbm(x * 0.05f + 2f, z * 0.05f + 5f, 2) - 0.5f) * 0.5f;
+                    height = Mathf.Lerp(height, villageH, villagePad * 0.95f);
+                }
+
                 h[iz * n + ix] = height;
+            }
+        }
+        return h;
+    }
+
+    private static float SwampFloorHeight(float x, float z)
+    {
+        float n1 = Fbm(x * 0.065f + 13f, z * 0.065f + 5f, 3);
+        float rid = Ridged(x * 0.105f + 7f, z * 0.105f + 9f);
+        float field = 0.55f * n1 + 0.45f * rid;
+        // Перепады высот уменьшены в 1.5 раза относительно прежних (мягче кочки, без жёстких хребтов)
+        float raw = Mathf.Lerp(5.85f, 10.55f, Smooth(0.47f, 0.87f, field));
+        float h = SwampWaterY + (raw - SwampWaterY) / 1.5f;
+        for (int i = 0; i < SwampHummocks.Length; i++)
+        {
+            var hm = SwampHummocks[i];
+            float d = Dist(x, z, hm.Pos.x, hm.Pos.y);
+            if (d > hm.Radius * 1.7f) continue;
+            float w = 1f - Smooth(hm.Radius * 0.32f, hm.Radius, d);
+            if (w > 0.001f)
+            {
+                float top = SwampWaterY + (hm.Height - SwampWaterY) / 1.5f;
+                top += (Fbm(x * 0.11f + i * 3.1f, z * 0.11f + i * 1.7f, 2) - 0.5f) * 0.3f;
+                h = Mathf.Max(h, Mathf.Lerp(h, top, w));
+            }
+        }
+        return h;
+    }
+
+    private static float NearSwampWalkway(float x, float z, float margin)
+    {
+        for (int i = 0; i < SwampWalkways.Length; i++)
+        {
+            var w = SwampWalkways[i];
+            float d = DistToSegment(x, z, w.A.x, w.A.y, w.B.x, w.B.y);
+            if (d < w.Width * 0.5f + margin) return d;
+        }
+        return float.MaxValue;
+    }
+
+    private static bool IsNearSwampWalkway(float x, float z, float margin)
+    {
+        return NearSwampWalkway(x, z, margin) < float.MaxValue;
+    }
+
+    private static float DarkPlateauMask(float x, float z)
+    {
+        float dx = (x - 100f) / 86f;
+        float dz = (z - 475f) / 166f;
+        float r = Mathf.Sqrt(dx * dx + dz * dz);
+        float warp = (Fbm(x * 0.018f + 13f, z * 0.018f + 7f, 3) - 0.5f) * 0.28f;
+        return 1f - Smooth(0.72f, 1.02f, r + warp);
+    }
+
+    private static float ApplyDarkPlateau(float x, float z, float h)
+    {
+        // Красная область: тёмное лесное плато с небольшими перепадами высот (±2 м), не ровное.
+        float mask = DarkPlateauMask(x, z);
+        if (mask <= 0.001f) return h;
+        float relief = (Fbm(x * 0.022f + 3f, z * 0.022f + 8f, 3) - 0.5f) * 3.2f
+                     + (Fbm(x * 0.075f + 1f, z * 0.075f + 4f, 2) - 0.5f) * 1.1f;
+        relief = Mathf.Clamp(relief, -2f, 2f);
+        float plateauH = 19.5f + relief;
+        return Mathf.Lerp(h, plateauH, mask * 0.97f);
+    }
+
+    private static float HillsAdd(float x, float z, out float mask)
+    {
+        float total = 0f;
+        total += HillBump(x, z, 330f, 170f, 16f, 58f, 1f);
+        total += HillBump(x, z, 405f, 110f, 19f, 66f, 2f);
+        total += HillBump(x, z, 360f, 68f, 12f, 48f, 3f);
+        total += HillBump(x, z, 320f, 262f, 11f, 42f, 4f);
+        total += HillBump(x, z, 420f, 252f, 13f, 43f, 5f);
+        total += HillBump(x, z, 470f, 158f, 14f, 49f, 6f);
+        total += HillBump(x, z, 555f, 120f, 18f, 62f, 7f);
+        total += HillBump(x, z, 628f, 192f, 16f, 55f, 8f);
+        total += HillBump(x, z, 648f, 80f, 17f, 53f, 9f);
+        total += HillBump(x, z, 540f, 222f, 12f, 40f, 10f);
+        total += HillBump(x, z, 300f, 300f, 7f, 33f, 11f);
+        mask = Mathf.Clamp01(total / 12f);
+        return total;
+    }
+
+    private static float HillBump(float x, float z, float cx, float cz, float amp, float r, float seed)
+    {
+        float dx = x - cx;
+        float dz = z - cz;
+        float d2 = dx * dx + dz * dz;
+        if (d2 > r * r * 4.5f) return 0f;
+        float warp = 0.8f + 0.42f * Fbm(x * 0.022f + seed * 7.3f, z * 0.022f + seed * 3.1f, 2);
+        float core = Mathf.Exp(-(d2 / (r * r)) * 1.75f);
+        float ridges = 0.68f + 0.52f * Ridged(x * 0.045f + seed * 5.3f, z * 0.045f + seed * 2.7f);
+        float sx = dx - Mathf.Sin(seed * 1.7f) * r * 0.26f;
+        float sz = dz - Mathf.Cos(seed * 2.3f) * r * 0.26f;
+        float spur = Mathf.Exp(-((sx * sx + sz * sz) / (r * r)) * 2.4f);
+        return amp * (core * ridges * warp + spur * 0.55f);
+    }
+
+    private static float ApplyGrove(float x, float z, float h)
+    {
+        float t, d;
+        GroveProject(x, z, out t, out d);
+        if (d > 120f) return h;
+        float floorH = 17.2f + 2.2f * Mathf.Clamp01(t) + (Fbm(x * 0.035f + 13f, z * 0.035f + 7f, 2) - 0.5f) * 1.3f;
+        floorH += 1.5f * (1f - Smooth(3f, 14f, Dist(x, z, PAltar.x, PAltar.y)));
+
+        if (t < 0f)
+        {
+            // Небольшая ровная площадка-преддверие перед вратами, без скальных гряд
+            float apron = 1f - Smooth(4.5f, 13f, d);
+            if (apron > 0.001f) h = Mathf.Lerp(h, floorH, apron * 0.93f);
+            return h;
+        }
+        float w = GroveHalfWidth(t);
+
+        // Скалистые гряды по бокам коридора (широкие склоны, ниже у врат)
+        float ridgeMask = Smooth(w - 2f, w + 20f, d) * (1f - Smooth(w + 24f, w + 46f, d));
+        if (ridgeMask > 0.001f)
+        {
+            float ridge = Ridged(x * 0.05f + 3f, z * 0.05f + 9f);
+            float gateFactor = Mathf.Lerp(0.72f, 1f, Smooth(0.02f, 0.2f, t));
+            float ridgeH = (41f + 12f * ridge + (Fbm(x * 0.035f + 11f, z * 0.035f + 5f, 3) - 0.5f) * 11f) * gateFactor;
+            h = Mathf.Lerp(h, Mathf.Max(h, ridgeH), ridgeMask);
+        }
+
+        // Дно вытянутой Рощи (гряды сходятся у врат и уходят в северные горы)
+        float endFade = 1f - Smooth(0.93f, 1.0f, t);
+        float inside = (1f - Smooth(w - 1f, w + 4.5f, d)) * endFade;
+        if (inside > 0.001f)
+        {
+            h = Mathf.Lerp(h, floorH, inside * 0.97f);
+        }
+        return h;
+    }
+
+    private static void PrepareRoadData()
+    {
+        foreach (var road in _roads)
+        {
+            var pts = road.Points;
+            road.Cum = new float[pts.Length];
+            for (int i = 1; i < pts.Length; i++)
+                road.Cum[i] = road.Cum[i - 1] + Vector2.Distance(pts[i - 1], pts[i]);
+            road.TotalLen = road.Cum[road.Cum.Length - 1];
+        }
+        _serpCum = _roads[0].Cum;
+        _serpLen = _roads[0].TotalLen;
+    }
+
+    private static float RoadProgress(RoadDef road, int seg, float tLocal)
+    {
+        if (road.Cum == null || road.TotalLen <= 0.0001f) return 1f;
+        float arc = Mathf.Lerp(road.Cum[seg], road.Cum[seg + 1], Mathf.Clamp01(tLocal));
+        return Mathf.Clamp01(arc / road.TotalLen);
+    }
+
+    private static float RoadFade(RoadDef road, int seg, float tLocal)
+    {
+        if (!road.FadeOutEnd) return 1f;
+        float prog = RoadProgress(road, seg, tLocal);
+        return 1f - Smooth(road.FadeStart, 1f, prog);
+    }
+
+    private static void SerpentineProject(float x, float z, out float t, out float lateral, out float dist)
+    {
+        var pts = _roads[0].Points;
+        float bestSq = float.MaxValue;
+        float bestArc = 0f;
+        float bestLat = 0f;
+        for (int i = 0; i < pts.Length - 1; i++)
+        {
+            Vector2 a = pts[i];
+            Vector2 b = pts[i + 1];
+            float abx = b.x - a.x;
+            float abz = b.y - a.y;
+            float lenSq = abx * abx + abz * abz;
+            float dot = (x - a.x) * abx + (z - a.y) * abz;
+            float u = lenSq > 0.0001f ? Mathf.Clamp01(dot / lenSq) : 0f;
+            float px = a.x + abx * u;
+            float pz = a.y + abz * u;
+            float ddx = x - px;
+            float ddz = z - pz;
+            float dsq = ddx * ddx + ddz * ddz;
+            if (dsq < bestSq)
+            {
+                bestSq = dsq;
+                float len = Mathf.Sqrt(Mathf.Max(0.0001f, lenSq));
+                bestArc = _serpCum[i] + len * u;
+                // правая сторона при движении от старта к знахарю
+                float rx = abz / len;
+                float rz = -abx / len;
+                bestLat = (x - px) * rx + (z - pz) * rz;
+            }
+        }
+        dist = Mathf.Sqrt(bestSq);
+        t = _serpLen > 0.0001f ? bestArc / _serpLen : 0f;
+        lateral = bestLat;
+    }
+
+    private static float SerpentineHeightAt(float t)
+    {
+        var hs = _roads[0].Heights;
+        float target = Mathf.Clamp01(t) * _serpLen;
+        for (int i = 0; i < hs.Length - 1; i++)
+        {
+            if (_serpCum[i + 1] >= target || i == hs.Length - 2)
+            {
+                float segLen = Mathf.Max(0.0001f, _serpCum[i + 1] - _serpCum[i]);
+                float u = Mathf.Clamp01((target - _serpCum[i]) / segLen);
+                return Mathf.Lerp(hs[i], hs[i + 1], u);
+            }
+        }
+        return hs[hs.Length - 1];
+    }
+
+    private static float ApplyStartMassif(float x, float z, float h)
+    {
+        float dx = x - PStart.x;
+        float dz = z - PStart.y;
+        float d = Mathf.Sqrt(dx * dx + dz * dz);
+        float plateauMask = 0f;
+
+        if (d < 128f)
+        {
+            float angNoise = (Fbm(x * 0.05f + 9f, z * 0.05f + 3f, 2) - 0.5f) * 8f;
+            float dPlat = d + angNoise;
+            plateauMask = 1f - Smooth(29f, 42f, dPlat);
+            float plateauH = PlateauHeight + (Fbm(x * 0.09f + 2f, z * 0.09f + 4f, 2) - 0.5f) * 0.7f;
+
+            // s > 0 — юго-восток (справа при спуске): горы; s < 0 — северо-запад (слева): обрыв и вид
+            float side = dx * 0.79f + dz * (-0.62f);
+            float sideNoise = (Fbm(x * 0.045f + 5f, z * 0.045f + 7f, 2) - 0.5f) * 14f;
+            float sideMountain = Smooth(-6f, 18f, side + sideNoise);
+
+            // Лесная низина прямо под скалой (слева/северо-запад)
+            float localFloor = 15.2f + (Fbm(x * 0.03f + 3f, z * 0.03f + 7f, 2) - 0.5f) * 4f;
+            float cliffFloorMask = Smooth(34f, 46f, dPlat) * (1f - Smooth(66f, 100f, dPlat)) * (1f - sideMountain);
+            h = Mathf.Lerp(h, Mathf.Min(h, localFloor), cliffFloorMask * 0.95f);
+
+            // Горные пики справа и сзади плато
+            float ringBand = Smooth(27f, 44f, dPlat) * (1f - Smooth(76f, 116f, dPlat));
+            float ridge = Ridged(x * 0.04f + 11f, z * 0.04f + 5f);
+            float mH = 63f + ridge * 20f + (Fbm(x * 0.05f + 3f, z * 0.05f + 8f, 3) - 0.5f) * 12f;
+            float ringMask = Mathf.Clamp01(ringBand * sideMountain);
+            h = Mathf.Lerp(h, Mathf.Max(h, mH), ringMask);
+
+            // Само плато
+            h = Mathf.Lerp(h, plateauH, plateauMask);
+        }
+
+        // Серпантин: справа (lateral > 0) — сплошная горная стена, слева — обрыв в лес с видом
+        if (x > 5f && x < 335f && z > 55f && z < 390f)
+        {
+            float t, lateral, dist;
+            SerpentineProject(x, z, out t, out lateral, out dist);
+            if (t > 0.002f && dist < 80f)
+            {
+                float latNoise = (Fbm(x * 0.055f + 17f, z * 0.055f + 29f, 2) - 0.5f) * 0.8f;
+                float wallFade = 1f - Smooth(0.86f, 0.995f, t);
+                // Скала справа вплотную к дороге, без промежутка и обрыва-щели
+                float wall = Smooth(1.55f, 5.0f, lateral + latNoise) * wallFade * (1f - plateauMask);
+                if (wall > 0.001f)
+                {
+                    float wr = Ridged(x * 0.042f + 4f, z * 0.042f + 9f);
+                    float mh = 55f + 18f * wr + (Fbm(x * 0.05f + 8f, z * 0.05f + 2f, 3) - 0.5f) * 10f;
+                    h = Mathf.Lerp(h, Mathf.Max(h, mh), wall);
+                }
+                float drop = Smooth(3.2f, 14f, -lateral + latNoise * 0.5f) * (1f - plateauMask) * (1f - wall);
+                if (drop > 0.001f)
+                {
+                    float floorH = 15.2f + (Fbm(x * 0.03f + 3f, z * 0.03f + 7f, 2) - 0.5f) * 3.5f;
+                    h = Mathf.Lerp(h, Mathf.Min(h, floorH), drop * 0.97f);
+                }
             }
         }
         return h;
@@ -392,15 +853,24 @@ public static class TestIslandTerrainBuilder
         float step = WorldSize / (n - 1);
         float[] original = (float[])heights.Clone();
 
-        foreach (var road in Roads)
+        foreach (var road in _roads)
         {
             float maxDist = road.HalfWidth + road.Shoulder;
+            float[] vertexHeights = new float[road.Points.Length];
+            for (int i = 0; i < road.Points.Length; i++)
+            {
+                if (road.Heights != null && i < road.Heights.Length)
+                    vertexHeights[i] = road.Heights[i];
+                else
+                    vertexHeights[i] = SampleHeight(original, road.Points[i].x, road.Points[i].y);
+            }
+
             for (int s = 0; s < road.Points.Length - 1; s++)
             {
                 Vector2 a = road.Points[s];
                 Vector2 b = road.Points[s + 1];
-                float ha = SampleHeight(original, a.x, a.y);
-                float hb = SampleHeight(original, b.x, b.y);
+                float ha = vertexHeights[s];
+                float hb = vertexHeights[s + 1];
 
                 int minX = Mathf.Max(0, Mathf.FloorToInt((Mathf.Min(a.x, b.x) - maxDist) / step));
                 int maxX = Mathf.Min(n - 1, Mathf.CeilToInt((Mathf.Max(a.x, b.x) + maxDist) / step));
@@ -424,8 +894,9 @@ public static class TestIslandTerrainBuilder
 
                         float targetH = Mathf.Lerp(ha, hb, t);
                         float weight = 1f - Smooth(road.HalfWidth, maxDist, dist);
+                        weight *= RoadFade(road, s, t);
                         int idx = iz * n + ix;
-                        heights[idx] = Mathf.Lerp(heights[idx], targetH, weight * 0.95f);
+                        heights[idx] = Mathf.Lerp(heights[idx], targetH, weight * 0.96f);
                     }
                 }
             }
@@ -444,10 +915,10 @@ public static class TestIslandTerrainBuilder
             {
                 float x = ix * step;
                 float dist = Mathf.Abs(x - centerX);
-                if (dist > 40f) continue;
+                if (dist > BankOuter) continue;
 
-                float bed = 3.2f + (Fbm(x * 0.03f + 9f, z * 0.03f + 1f, 2) - 0.5f) * 0.8f;
-                float carve = 1f - Smooth(14f, 40f, dist);
+                float bed = 3.2f + (Fbm(x * 0.043f + 9f, z * 0.043f + 1f, 2) - 0.5f) * 0.8f;
+                float carve = 1f - Smooth(BedHalf, BankOuter, dist);
                 if (carve <= 0f) continue;
                 int idx = iz * n + ix;
                 float target = Mathf.Min(heights[idx], bed);
@@ -456,9 +927,68 @@ public static class TestIslandTerrainBuilder
         }
     }
 
+    private static void ApplyBridgePads(float[] heights)
+    {
+        float cx = RiverX(BridgeZ);
+        float lx = cx - 9f;
+        while (lx > cx - 45f && SampleHeight(heights, lx, BridgeZ) < 11.0f) lx -= 0.25f;
+        lx -= 0.6f;
+        float rx = cx + 9f;
+        while (rx < cx + 45f && SampleHeight(heights, rx, BridgeZ) < 11.0f) rx += 0.25f;
+        rx += 0.6f;
+        _bridgeXLeft = lx;
+        _bridgeXRight = rx;
+        _bridgeDeckY = 11.25f;
+        FlattenCircle(heights, lx, BridgeZ, 3f, 8f, _bridgeDeckY - 0.07f);
+        FlattenCircle(heights, rx, BridgeZ, 3f, 8f, _bridgeDeckY - 0.07f);
+    }
+
+    private static void FlattenCircle(float[] heights, float cx, float cz, float inner, float outer, float targetH)
+    {
+        int n = HeightRes;
+        float step = WorldSize / (n - 1);
+        int minX = Mathf.Max(0, Mathf.FloorToInt((cx - outer) / step));
+        int maxX = Mathf.Min(n - 1, Mathf.CeilToInt((cx + outer) / step));
+        int minZ = Mathf.Max(0, Mathf.FloorToInt((cz - outer) / step));
+        int maxZ = Mathf.Min(n - 1, Mathf.CeilToInt((cz + outer) / step));
+        for (int iz = minZ; iz <= maxZ; iz++)
+        {
+            float z = iz * step;
+            for (int ix = minX; ix <= maxX; ix++)
+            {
+                float x = ix * step;
+                float d = Dist(x, z, cx, cz);
+                if (d > outer) continue;
+                float w = 1f - Smooth(inner, outer, d);
+                int idx = iz * n + ix;
+                heights[idx] = Mathf.Lerp(heights[idx], targetH, w * 0.95f);
+            }
+        }
+    }
+
     // ============================================================
     // Alphamaps / details
     // ============================================================
+
+    private static float CropFieldMask(float x, float z)
+    {
+        // Хаотичный, неровный посев: рваные края, проплешины и полосы, а не ровный овал
+        float dx = (x - PField.x) / FieldRx;
+        float dz = (z - PField.y) / FieldRz;
+        float baseR = Mathf.Sqrt(dx * dx + dz * dz);
+        if (baseR > 1.3f) return 0f;
+        float warp = (Fbm(x * 0.028f + 11f, z * 0.028f + 7f, 3) - 0.5f) * 0.42f
+                   + (Fbm(x * 0.08f + 3f, z * 0.08f + 5f, 2) - 0.5f) * 0.14f;
+        float fieldMask = 1f - Smooth(0.72f, 0.95f, baseR + warp);
+        if (fieldMask <= 0.001f) return 0f;
+        float patches = Fbm(x * 0.055f + 21f, z * 0.055f + 14f, 3);
+        float streak = 0.5f + 0.5f * Mathf.Sin(x * 0.55f + z * 0.18f + Mathf.PerlinNoise(x * 0.03f + 5f, z * 0.03f + 2f) * 3f);
+        float grow = patches * 0.9f + streak * 0.1f;
+        float crop = fieldMask * Smooth(0.34f, 0.5f, grow);
+        float gap = Fbm(x * 0.115f + 41f, z * 0.115f + 23f, 2);
+        crop *= 1f - Smooth(0.60f, 0.76f, gap) * 0.85f;
+        return Mathf.Clamp01(crop);
+    }
 
     private static float[,,] BuildAlphamaps(float[] heights, int layerCount)
     {
@@ -475,66 +1005,95 @@ public static class TestIslandTerrainBuilder
 
                 float roadWeight = RoadWeight(x, z);
                 float riverDist = Mathf.Abs(x - RiverX(z));
-                float sandWeight = 1f - Smooth(16f, 32f, riverDist);
-
-                float dGrove = Dist(x, z, PGrove.x, PGrove.y);
-                float groveInside = 1f - Smooth(65f, 88f, dGrove);
-                float sx = (x - PSwamp.x) / 185f;
-                float sz = (z - PSwamp.y) / 175f;
-                float sr = Mathf.Sqrt(sx * sx + sz * sz);
-                float swampPerturb = (Fbm(x * 0.008f + 51f, z * 0.008f + 23f, 3) - 0.5f) * 0.35f;
-                float swampWeight = (1f - Smooth(0.70f, 1.0f, sr + swampPerturb)) * 0.95f;
+                float sandWeight = 1f - Smooth(BedHalf + 1f, BedHalf + 17f, riverDist);
 
                 float dStart = Dist(x, z, PStart.x, PStart.y);
-                float startWeight = Mathf.Clamp01(1f - Smooth(28f, 58f, dStart));
+                float startWeight = Mathf.Clamp01(1f - Smooth(26f, 42f, dStart));
                 float dHealer = Dist(x, z, PHealer.x, PHealer.y);
-                float healerClearing = 1f - Smooth(28f, 58f, dHealer);
+                float healerClearing = 1f - Smooth(26f, 54f, dHealer);
+                float dTomb = Dist(x, z, PTomb.x, PTomb.y);
+                float tombClearing = 1f - Smooth(5f, 14f, dTomb);
+                float dVillage = Dist(x, z, PVillage.x, PVillage.y);
+                float villageClearing = 1f - Smooth(26f, 46f, dVillage);
 
-                float forestWeight = (1f - Smooth(390f, 480f, x)) * (1f - Smooth(540f, 650f, z));
-                forestWeight *= (1f - startWeight) * (1f - healerClearing) * (1f - groveInside);
-                forestWeight = Mathf.Clamp01(forestWeight * 0.85f);
+                float gT, gD;
+                GroveProject(x, z, out gT, out gD);
+                float gW = GroveHalfWidth(gT);
+                float gEnd = 1f - Smooth(0.93f, 1f, gT);
+                float groveInside = gT >= 0f ? (1f - Smooth(gW - 1.5f, gW + 3.5f, gD)) * gEnd : 0f;
+                float groveRidge = gT >= 0f ? Smooth(gW - 2.5f, gW + 7f, gD) * (1f - Smooth(gW + 16f, gW + 32f, gD)) : 0f;
 
-                float fieldWeight = EllipseMask(x, z, PField.x, PField.y, 125f, 160f);
-                fieldWeight = Mathf.Clamp01(Mathf.Max(fieldWeight, groveInside * 0.45f));
+                float sx = (x - PSwamp.x) / SwampRx;
+                float sz = (z - PSwamp.y) / SwampRz;
+                float sr = Mathf.Sqrt(sx * sx + sz * sz);
+                float swampPerturb = (Fbm(x * 0.0114f + 51f, z * 0.0114f + 23f, 3) - 0.5f) * 0.26f;
+                float swampBaseMask = 1f - Smooth(0.86f, 1.06f, sr + swampPerturb);
+                float swampWeight = swampBaseMask * 0.95f;
 
-                float edge = Mathf.Min(Mathf.Min(x, WorldSize - x), Mathf.Min(z, WorldSize - z));
-                float mountMask = 1f - Smooth(55f, 165f, edge);
+                float hCenter = SampleHeight(heights, x, z);
+                float hummockGrass = swampBaseMask > 0.05f ? Smooth(7.65f, 8.9f, hCenter) : 0f;
+                swampWeight *= (1f - hummockGrass * 0.30f);
+
+                float forestWeight = (1f - Smooth(295f, 350f, x)) * (1f - Smooth(392f, 452f, z));
+                forestWeight *= (1f - startWeight) * (1f - healerClearing) * (1f - tombClearing);
+                forestWeight *= (1f - groveInside) * (1f - swampBaseMask) * (1f - villageClearing);
+                forestWeight = Mathf.Clamp01(forestWeight * 0.9f);
+                float darkMask = DarkPlateauMask(x, z);
+                forestWeight = Mathf.Max(forestWeight, Mathf.Clamp01(darkMask * 0.94f));
+
+                float fieldWeight = Mathf.Clamp01(Mathf.Max(startWeight * 0.85f, groveInside * 0.62f));
+                float cropWeight = CropFieldMask(x, z);
+
+                float hillMask;
+                HillsAdd(x, z, out hillMask);
+                float hillGrass = Mathf.Clamp01(hillMask * 0.8f);
 
                 float hL = SampleHeight(heights, x - 2f, z);
                 float hR = SampleHeight(heights, x + 2f, z);
                 float hD = SampleHeight(heights, x, z - 2f);
                 float hU = SampleHeight(heights, x, z + 2f);
                 float slope = Mathf.Sqrt((hR - hL) * (hR - hL) + (hU - hD) * (hU - hD)) / 4f;
-                float rockWeight = Smooth(0.34f, 0.72f, slope);
-                rockWeight = Mathf.Max(rockWeight, mountMask * 0.9f);
-                if (dGrove > 80f && dGrove < 132f) rockWeight = Mathf.Max(rockWeight, 0.55f);
+                float rockWeight = Smooth(0.46f, 1.02f, slope);
+                rockWeight = Mathf.Max(rockWeight, Smooth(68f, 82f, hCenter));
+                rockWeight = Mathf.Max(rockWeight, groveRidge * 0.45f);
+                float startDx = x - PStart.x;
+                float startDz = z - PStart.y;
+                float startSide = startDx * 0.79f + startDz * (-0.62f);
+                if (startSide > 2f && dStart > 28f && dStart < 100f)
+                    rockWeight = Mathf.Max(rockWeight, 0.35f * (1f - Smooth(70f, 100f, dStart)));
                 rockWeight = Mathf.Clamp01(rockWeight);
 
-                float pebblesWeight = startWeight * 0.85f;
-                pebblesWeight = Mathf.Max(pebblesWeight, healerClearing * 0.22f);
-                pebblesWeight = Mathf.Clamp01(pebblesWeight);
+                sandWeight = Mathf.Max(sandWeight, startWeight * 0.07f);
+                sandWeight = Mathf.Max(sandWeight, healerClearing * 0.12f);
+                sandWeight = Mathf.Max(sandWeight, villageClearing * 0.22f);
+                sandWeight = Mathf.Max(sandWeight, tombClearing * 0.45f);
+                sandWeight = Mathf.Max(sandWeight, (1f - Smooth(BedHalf + 5f, BedHalf + 24f, riverDist)) * 0.45f);
+                sandWeight = Mathf.Clamp01(sandWeight);
 
                 float[] w = new float[layerCount];
                 float remaining = 1f;
 
+                // 5. Камень — приоритетно на крутых склонах, скалах и горах
+                float take = Mathf.Clamp01(rockWeight * remaining);
+                w[5] += take; remaining -= take;
+                // 7. Спелое злаковое поле (большая часть поля)
+                take = Mathf.Clamp01(cropWeight * remaining);
+                w[7] += take; remaining -= take;
                 // 1. Полевые цветы / лёгкая трава
-                float take = Mathf.Clamp01(fieldWeight * remaining);
+                take = Mathf.Clamp01(fieldWeight * remaining);
                 w[1] += take; remaining -= take;
                 // 2. Лесная подстилка
                 take = Mathf.Clamp01(forestWeight * remaining);
                 w[2] += take; remaining -= take;
-                // 3. Болотная грязь
+                // 3. Болотная жижа
                 take = Mathf.Clamp01(swampWeight * remaining);
                 w[3] += take; remaining -= take;
-                // 5. Камень
-                take = Mathf.Clamp01(rockWeight * remaining);
-                w[5] += take; remaining -= take;
                 // 6. Песок/берег
                 take = Mathf.Clamp01(sandWeight * remaining);
                 w[6] += take; remaining -= take;
-                // 7. Каменистая крошка
-                take = Mathf.Clamp01(pebblesWeight * remaining);
-                w[7] += take; remaining -= take;
+                // 0. Трава (в т.ч. холмы)
+                take = Mathf.Clamp01(Mathf.Max(hillGrass * 0.35f, 0f) * remaining);
+                if (take > 0f) { w[0] += take; remaining -= take; }
                 // 4. Дорога поверх всего
                 take = Mathf.Clamp01(roadWeight);
                 if (take > 0f)
@@ -557,22 +1116,27 @@ public static class TestIslandTerrainBuilder
 
     private static void SetupDetailPrototypes(TerrainData data, float[] heights)
     {
-        Texture2D grass = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Grass_Billboard/Grass_1_Billboard.png");
+        Texture2D grassTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Grass_Billboard/Grass_1_Billboard.png");
         Texture2D fern = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Grass_Billboard/Brake_Ferns_Bilboard.png");
         Texture2D daisy = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Grass_Billboard/White_Daisies_Bilboard.png");
         Texture2D lupine = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Grass_Billboard/Wild_Lupine_Bilboard.png");
+        Texture2D cattail = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Grass_Billboard/Cattail_Bilboard.png");
 
         var prototypes = new List<DetailPrototype>();
-        if (grass != null) prototypes.Add(MakeDetailPrototype(grass, 0.8f, 1.6f, 0.6f, 1.2f));
-        if (fern != null) prototypes.Add(MakeDetailPrototype(fern, 0.8f, 1.7f, 0.5f, 1.1f));
-        if (daisy != null) prototypes.Add(MakeDetailPrototype(daisy, 0.6f, 1.2f, 0.4f, 0.9f));
-        if (lupine != null) prototypes.Add(MakeDetailPrototype(lupine, 0.6f, 1.2f, 0.5f, 1.0f));
+        if (grassTex != null) prototypes.Add(MakeBillboardPrototype(grassTex, 0.65f, 1.15f, 0.45f, 0.85f, new Color(0.50f, 0.80f, 0.32f), new Color(0.72f, 0.76f, 0.36f)));
+        if (grassTex != null) prototypes.Add(MakeBillboardPrototype(grassTex, 0.95f, 1.65f, 0.85f, 1.45f, new Color(0.42f, 0.72f, 0.28f), new Color(0.64f, 0.70f, 0.34f)));
+        if (fern != null) prototypes.Add(MakeBillboardPrototype(fern, 0.8f, 1.6f, 0.6f, 1.2f));
+        if (daisy != null) prototypes.Add(MakeBillboardPrototype(daisy, 0.55f, 1.1f, 0.45f, 0.95f));
+        if (lupine != null) prototypes.Add(MakeBillboardPrototype(lupine, 0.55f, 1.1f, 0.55f, 1.05f));
+        if (cattail != null) prototypes.Add(MakeBillboardPrototype(cattail, 0.8f, 1.5f, 0.9f, 1.8f));
+        if (grassTex != null) prototypes.Add(MakeBillboardPrototype(grassTex, 1.0f, 1.8f, 1.05f, 1.95f, new Color(0.98f, 0.80f, 0.30f), new Color(0.86f, 0.62f, 0.20f)));
         data.detailPrototypes = prototypes.ToArray();
 
         int res = DetailRes;
         float cell = WorldSize / res;
         int[][,] layers = new int[prototypes.Count][,];
         for (int p = 0; p < prototypes.Count; p++) layers[p] = new int[res, res];
+        System.Random rng = new System.Random(771);
 
         for (int dz = 0; dz < res; dz++)
         {
@@ -580,19 +1144,42 @@ public static class TestIslandTerrainBuilder
             for (int dx = 0; dx < res; dx++)
             {
                 float x = (dx + 0.5f) * cell;
-                if (RoadWeight(x, z) > 0.15f) continue;
+                if (RoadWeight(x, z) > 0.12f) continue;
                 float riverDist = Mathf.Abs(x - RiverX(z));
-                if (riverDist < 30f) continue;
+                float cellH = SampleHeight(heights, x, z);
+                // Рогоз/камыш по кромке реки
+                if (prototypes.Count > 5 && riverDist >= BedHalf - 2f && riverDist < BedHalf + 18f && cellH > 6.4f && cellH < 8.9f
+                    && Fbm(x * 0.07f + 12f, z * 0.07f + 4f, 2) > 0.42f)
+                    layers[5][dz, dx] = 1;
+                if (riverDist < BedHalf + 4f) continue;
 
-                float sx = (x - PSwamp.x) / 185f;
-                float sz = (z - PSwamp.y) / 175f;
+                float sx = (x - PSwamp.x) / SwampRx;
+                float sz = (z - PSwamp.y) / SwampRz;
                 float sr = Mathf.Sqrt(sx * sx + sz * sz);
-                if (sr < 0.95f) continue;
+                float swampPerturb = (Fbm(x * 0.0114f + 51f, z * 0.0114f + 23f, 3) - 0.5f) * 0.26f;
+                float swampMask = 1f - Smooth(0.86f, 1.06f, sr + swampPerturb);
+                // Рогоз по берегам болота, вокруг кочек и на илистых островках
+                if (prototypes.Count > 5 && swampMask > 0.03f && cellH > 6.45f && cellH < 8.65f
+                    && Fbm(x * 0.06f + 3f, z * 0.06f + 9f, 2) > 0.44f)
+                    layers[5][dz, dx] = 2;
+                bool inSwamp = swampMask > 0.3f;
+                if (inSwamp && cellH < 7.45f) continue;
 
-                float dGrove = Dist(x, z, PGrove.x, PGrove.y);
-                if (dGrove > 78f && dGrove < 128f) continue;
                 float dStart = Dist(x, z, PStart.x, PStart.y);
-                if (dStart < 34f) continue;
+                float startMeadow = 1f - Smooth(25f, 41f, dStart);
+                float dTomb = Dist(x, z, PTomb.x, PTomb.y);
+                if (dTomb < 6f) continue;
+                float dHealer = Dist(x, z, PHealer.x, PHealer.y);
+                float healerClearing = 1f - Smooth(26f, 54f, dHealer);
+                float dVillage = Dist(x, z, PVillage.x, PVillage.y);
+                float villageClearing = 1f - Smooth(26f, 46f, dVillage);
+
+                float gT, gD;
+                GroveProject(x, z, out gT, out gD);
+                float gW = GroveHalfWidth(gT);
+                float gEnd = 1f - Smooth(0.93f, 1f, gT);
+                float groveInside = gT >= 0f ? (1f - Smooth(gW - 1.5f, gW + 3.5f, gD)) * gEnd : 0f;
+                if (gT >= 0f && groveInside < 0.05f && gD > gW - 1.5f && gD < gW + 24f) continue;
 
                 float hL = SampleHeight(heights, x - 2f, z);
                 float hR = SampleHeight(heights, x + 2f, z);
@@ -600,33 +1187,59 @@ public static class TestIslandTerrainBuilder
                 float hU = SampleHeight(heights, x, z + 2f);
                 float slope = Mathf.Sqrt((hR - hL) * (hR - hL) + (hU - hD) * (hU - hD)) / 4f;
                 if (slope > 0.55f) continue;
+                if (cellH > 58f) continue;
 
-                float cellH = SampleHeight(heights, x, z);
-                if (cellH > 40f) continue;
-
-                float fieldWeight = EllipseMask(x, z, PField.x, PField.y, 125f, 160f);
-                float groveInside = 1f - Smooth(65f, 88f, dGrove);
-                float forestWeight = (1f - Smooth(390f, 480f, x)) * (1f - Smooth(540f, 650f, z));
-                forestWeight *= (1f - startWeight(x, z)) * (1f - (1f - Smooth(28f, 58f, Dist(x, z, PHealer.x, PHealer.y))));
-
-                // трава
-                if (prototypes.Count > 0)
+                // Спелое злаковое поле: густые золотые злаки вместо луговой травы и цветов
+                float cropW = CropFieldMask(x, z);
+                if (prototypes.Count > 6 && !inSwamp && cropW > 0.34f)
                 {
-                    int density = 1;
-                    if (fieldWeight > 0.25f) density = 3;
-                    else if (groveInside > 0.3f) density = 3;
-                    else if (forestWeight > 0.35f) density = 1;
-                    layers[0][dz, dx] = density;
+                    float row = 0.80f + 0.22f * Mathf.Sin(x * 0.85f + z * 0.32f);
+                    float cropPatch = 0.72f + 0.5f * Fbm(x * 0.026f + 31f, z * 0.026f + 17f, 2);
+                    int wd = Mathf.Clamp(Mathf.RoundToInt(4.3f * row * cropPatch), 2, 4);
+                    layers[6][dz, dx] = wd;
+                    continue;
                 }
-                // папоротник — лес и края Рощи
-                if (prototypes.Count > 1 && (forestWeight > 0.35f && Fbm(x * 0.03f + 4f, z * 0.03f + 9f, 2) > 0.52f))
+
+                float fieldWeight = EllipseMask(x, z, PField.x, PField.y, FieldRx, FieldRz);
+                float forestWeight = (1f - Smooth(295f, 350f, x)) * (1f - Smooth(392f, 452f, z));
+                forestWeight *= (1f - startMeadow) * (1f - healerClearing) * (1f - groveInside) * (1f - swampMask);
+                forestWeight = Mathf.Clamp01(forestWeight);
+
+                float hillMask;
+                HillsAdd(x, z, out hillMask);
+                float hillGrass = Mathf.Clamp01(hillMask * 1.1f);
+
+                float hummockMeadow = inSwamp ? Smooth(7.45f, 8.55f, cellH) * 0.7f : 0f;
+                float meadow = Mathf.Max(fieldWeight, startMeadow * 0.95f);
+                meadow = Mathf.Max(meadow, groveInside * 0.85f);
+                meadow = Mathf.Max(meadow, healerClearing * 0.55f);
+                meadow = Mathf.Max(meadow, villageClearing * 0.35f);
+                meadow = Mathf.Max(meadow, hillGrass * 0.55f);
+                meadow = Mathf.Max(meadow, hummockMeadow);
+
+                float patch = 0.72f + 0.65f * Fbm(x * 0.023f + 5f, z * 0.023f + 11f, 2);
+                float densityBase;
+                if (inSwamp) densityBase = 0.65f + 1.15f * hummockMeadow;
+                else if (meadow > 0.3f) densityBase = 2f + 2f * meadow;
+                else if (hillGrass > 0.1f) densityBase = 1.25f + 1.65f * hillGrass;
+                else if (forestWeight > 0.35f) densityBase = 0.45f;
+                else densityBase = 1.15f;
+                int density = Mathf.Clamp(Mathf.RoundToInt(densityBase * patch), 0, 4);
+                if (prototypes.Count > 0) layers[0][dz, dx] = density;
+
+                float r = (float)rng.NextDouble();
+                // Высокая трава-билборд
+                if (prototypes.Count > 1 && !inSwamp && (meadow > 0.32f || hillGrass > 0.22f) && Fbm(x * 0.03f + 2f, z * 0.03f + 8f, 2) > 0.42f)
                     layers[1][dz, dx] = 1;
-                // ромашки — поле и Роща
-                if (prototypes.Count > 2 && ((fieldWeight > 0.35f) || groveInside > 0.4f) && Fbm(x * 0.04f + 2f, z * 0.04f + 7f, 2) > 0.45f)
+                // Папоротник — лес и опушки, немного на болотных кочках
+                if (prototypes.Count > 2 && ((forestWeight > 0.32f && Fbm(x * 0.04f + 4f, z * 0.04f + 9f, 2) > 0.48f) || (inSwamp && cellH > 8.0f && Fbm(x * 0.05f + 1f, z * 0.05f + 6f, 2) > 0.58f)))
                     layers[2][dz, dx] = 1;
-                // люпины — поле и Роща
-                if (prototypes.Count > 3 && ((fieldWeight > 0.55f && Fbm(x * 0.045f + 8f, z * 0.045f + 1f, 2) > 0.5f) || (groveInside > 0.5f && Fbm(x * 0.05f + 3f, z * 0.05f + 2f, 2) > 0.48f)))
+                // Ромашки — луга, Роща, старт, редкие пятна на холмах (но не на болоте)
+                if (prototypes.Count > 3 && ((!inSwamp && meadow > 0.38f && Fbm(x * 0.045f + 2f, z * 0.045f + 7f, 2) > 0.42f) || (!inSwamp && hillGrass > 0.3f && Fbm(x * 0.05f + 6f, z * 0.05f + 3f, 2) > 0.58f)))
                     layers[3][dz, dx] = 1;
+                // Люпины — луга, Роща, старт (не на болоте и не на вспаханном поле)
+                if (prototypes.Count > 4 && !inSwamp && ((meadow > 0.5f && Fbm(x * 0.05f + 8f, z * 0.05f + 1f, 2) > 0.46f) || (startMeadow > 0.5f && r > 0.62f)))
+                    layers[4][dz, dx] = 1;
             }
         }
 
@@ -634,13 +1247,7 @@ public static class TestIslandTerrainBuilder
             data.SetDetailLayer(0, 0, p, layers[p]);
     }
 
-    private static float startWeight(float x, float z)
-    {
-        float d = Dist(x, z, PStart.x, PStart.y);
-        return Mathf.Clamp01(1f - Smooth(28f, 58f, d));
-    }
-
-    private static DetailPrototype MakeDetailPrototype(Texture2D tex, float minW, float maxW, float minH, float maxH)
+    private static DetailPrototype MakeBillboardPrototype(Texture2D tex, float minW, float maxW, float minH, float maxH, Color? healthy = null, Color? dry = null)
     {
         return new DetailPrototype
         {
@@ -652,31 +1259,98 @@ public static class TestIslandTerrainBuilder
             minHeight = minH,
             maxHeight = maxH,
             noiseSpread = 0.18f,
-            healthyColor = Color.white,
-            dryColor = new Color(0.82f, 0.82f, 0.55f),
+            healthyColor = healthy ?? Color.white,
+            dryColor = dry ?? new Color(0.82f, 0.82f, 0.55f),
             holeEdgePadding = 0.1f
         };
+    }
+
+    private static DetailPrototype MakeMeshDetailPrototype(GameObject prefab, float minW, float maxW, float minH, float maxH)
+    {
+        return new DetailPrototype
+        {
+            prototype = prefab,
+            usePrototypeMesh = true,
+            renderMode = DetailRenderMode.Grass,
+            minWidth = minW,
+            maxWidth = maxW,
+            minHeight = minH,
+            maxHeight = maxH,
+            noiseSpread = 0.15f,
+            healthyColor = Color.white,
+            dryColor = new Color(0.88f, 0.88f, 0.68f),
+            holeEdgePadding = 0.1f
+        };
+    }
+
+    private static GameObject CreateGrassDetailPrefab()
+    {
+        string srcPath = PolytopeNature + "/Prefabs/Plants/PT_Grass_02.prefab";
+        var src = AssetDatabase.LoadAssetAtPath<GameObject>(srcPath);
+        if (src == null) return null;
+        GameObject temp = PrefabUtility.InstantiatePrefab(src) as GameObject;
+        Mesh srcMesh = null;
+        foreach (Transform t in temp.GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name.EndsWith("LOD0"))
+            {
+                var mf = t.GetComponent<MeshFilter>();
+                if (mf != null && mf.sharedMesh != null) { srcMesh = mf.sharedMesh; break; }
+            }
+        }
+        if (srcMesh == null)
+        {
+            var mf = temp.GetComponentInChildren<MeshFilter>(true);
+            if (mf != null) srcMesh = mf.sharedMesh;
+        }
+        if (srcMesh == null)
+        {
+            UnityEngine.Object.DestroyImmediate(temp);
+            return null;
+        }
+        var mesh = UnityEngine.Object.Instantiate(srcMesh);
+        mesh.name = "DetailGrassMesh";
+        AssetDatabase.CreateAsset(mesh, OutputFolder + "/DetailGrassMesh.asset");
+
+        var srcMat = AssetDatabase.LoadAssetAtPath<Material>(PolytopeNature + "/Sources/Materials/PT_Grass_Mat.mat");
+        var urpMat = GetUrpConvertedMaterial(srcMat);
+
+        var root = new GameObject("DetailGrass");
+        root.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var mr = root.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = urpMat;
+        mr.shadowCastingMode = ShadowCastingMode.Off;
+        mr.receiveShadows = true;
+
+        var prefab = PrefabUtility.SaveAsPrefabAsset(root, OutputFolder + "/DetailGrass.prefab");
+        UnityEngine.Object.DestroyImmediate(temp);
+        UnityEngine.Object.DestroyImmediate(root);
+        return prefab;
     }
 
     // ============================================================
     // Water mesh
     // ============================================================
 
-    private static Mesh CreateRiverWaterMesh()
+    private static Mesh CreateRiverWaterMesh(float[] heights)
     {
-        int steps = 100;
+        int steps = 240;
         var verts = new List<Vector3>();
         var uvs = new List<Vector2>();
         var tris = new List<int>();
+        float threshold = RiverWaterY + 1.0f;
         for (int i = 0; i <= steps; i++)
         {
             float z = (WorldSize * i) / steps;
             float cx = RiverX(z);
-            float half = 23f;
-            verts.Add(new Vector3(cx - half, RiverWaterY, z));
-            verts.Add(new Vector3(cx + half, RiverWaterY, z));
-            uvs.Add(new Vector2(0f, z / 20f));
-            uvs.Add(new Vector2(1f, z / 20f));
+            float leftCross = FindWaterEdge(heights, cx, z, -1f, BedHalf - 2f, 38f, threshold);
+            float rightCross = FindWaterEdge(heights, cx, z, 1f, BedHalf - 2f, 38f, threshold);
+            float left = Mathf.Clamp(leftCross + 4.5f, 10f, 42f);
+            float right = Mathf.Clamp(rightCross + 4.5f, 10f, 42f);
+            verts.Add(new Vector3(cx - left, RiverWaterY, z));
+            verts.Add(new Vector3(cx + right, RiverWaterY, z));
+            uvs.Add(new Vector2(0f, z / 15f));
+            uvs.Add(new Vector2(1f, z / 15f));
             if (i < steps)
             {
                 int b = i * 2;
@@ -693,10 +1367,21 @@ public static class TestIslandTerrainBuilder
         return mesh;
     }
 
-    private static Mesh CreateSwampWaterMesh()
+    private static float FindWaterEdge(float[] heights, float cx, float z, float sign, float startD, float maxD, float threshold)
     {
-        int segs = 64;
-        float rx = 168f, rz = 160f;
+        float d = startD;
+        while (d < maxD)
+        {
+            if (SampleHeight(heights, cx + sign * d, z) >= threshold) return d;
+            d += 0.4f;
+        }
+        return maxD;
+    }
+
+    private static Mesh CreateSwampWaterMesh(float[] heights)
+    {
+        int segs = 96;
+        float threshold = SwampWaterY + 0.8f;
         var verts = new List<Vector3>();
         var uvs = new List<Vector2>();
         var tris = new List<int>();
@@ -705,10 +1390,26 @@ public static class TestIslandTerrainBuilder
         for (int i = 0; i <= segs; i++)
         {
             float a = (Mathf.PI * 2f * i) / segs;
-            float x = PSwamp.x + Mathf.Cos(a) * rx;
-            float z = PSwamp.y + Mathf.Sin(a) * rz;
+            // Ищем внешний берег, двигаясь снаружи внутрь (внутренние островки игнорируем)
+            float found = 1.38f;
+            bool crossed = false;
+            for (float rn = 1.4f; rn >= 0.18f; rn -= 0.02f)
+            {
+                float px = PSwamp.x + Mathf.Cos(a) * rn * SwampRx;
+                float pz = PSwamp.y + Mathf.Sin(a) * rn * SwampRz;
+                if (SampleHeight(heights, px, pz) < threshold)
+                {
+                    found = rn + 0.05f;
+                    crossed = true;
+                    break;
+                }
+            }
+            if (!crossed) found = 1.38f;
+            found = Mathf.Clamp(found, 0.3f, 1.38f);
+            float x = PSwamp.x + Mathf.Cos(a) * found * SwampRx;
+            float z = PSwamp.y + Mathf.Sin(a) * found * SwampRz;
             verts.Add(new Vector3(x, SwampWaterY, z));
-            uvs.Add(new Vector2(0.5f + Mathf.Cos(a) * 0.5f, 0.5f + Mathf.Sin(a) * 0.5f));
+            uvs.Add(new Vector2(0.5f + Mathf.Cos(a) * found * 0.5f, 0.5f + Mathf.Sin(a) * found * 0.5f));
             if (i < segs)
             {
                 int a1 = 1 + i;
@@ -737,464 +1438,1792 @@ public static class TestIslandTerrainBuilder
     }
 
     // ============================================================
-    // Vegetation and rocks
+    // Vegetation, rocks, props
     // ============================================================
 
-    private static GameObject CreateTreePrefab(string name, bool pine, Material trunkMat, Material leafMat, Material leafMat2 = null)
+    private static GameObject LoadPrefab(string path)
     {
-        GameObject root = new GameObject(name);
-        SceneManager.MoveGameObjectToScene(root, SceneManager.GetActiveScene());
+        var pf = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        if (pf == null) Debug.LogWarning("[TestIslandTerrainBuilder] Префаб не найден: " + path);
+        return pf;
+    }
 
-        GameObject trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        trunk.name = "Trunk";
-        trunk.transform.SetParent(root.transform, false);
-        trunk.transform.localScale = pine ? new Vector3(0.38f, 1.45f, 0.38f) : new Vector3(0.44f, 1.2f, 0.44f);
-        trunk.transform.localPosition = pine ? new Vector3(0f, 1.45f, 0f) : new Vector3(0f, 1.2f, 0f);
-        trunk.GetComponent<MeshRenderer>().sharedMaterial = trunkMat;
-        UnityEngine.Object.DestroyImmediate(trunk.GetComponent<Collider>());
+    private static Material GetUrpConvertedMaterial(Material src)
+    {
+        if (src == null) return null;
+        string sh = src.shader != null ? src.shader.name : "";
+        if (!sh.StartsWith("Polytope Studio")) return src;
+        int id = src.GetInstanceID();
+        Material cached;
+        if (_urpMaterialCache.TryGetValue(id, out cached) && cached != null) return cached;
 
-        if (pine)
+        Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+        if (lit == null) lit = Shader.Find("Standard");
+        var mat = new Material(lit);
+        mat.name = "URP_" + src.name;
+
+        Texture tex = null;
+        if (src.HasProperty("_BaseTexture")) tex = src.GetTexture("_BaseTexture");
+        if (tex == null && src.HasProperty("_BASETEXTURE")) tex = src.GetTexture("_BASETEXTURE");
+        if (tex == null && src.HasProperty("_MainTex")) tex = src.GetTexture("_MainTex");
+        if (tex != null)
         {
-            Mesh coneMesh = CreateConeMesh("PineCanopy", 1f, 1f, 10);
-            AssetDatabase.CreateAsset(coneMesh, OutputFolder + "/" + name + "_Cone.asset");
-            CreateConeTier(root.transform, "Canopy1", coneMesh, leafMat, new Vector3(0f, 2.2f, 0f), new Vector3(1.55f, 2.1f, 1.55f));
-            CreateConeTier(root.transform, "Canopy2", coneMesh, leafMat, new Vector3(0f, 3.55f, 0f), new Vector3(1.25f, 1.9f, 1.25f));
-            CreateConeTier(root.transform, "Canopy3", coneMesh, leafMat, new Vector3(0f, 4.75f, 0f), new Vector3(0.95f, 1.6f, 0.95f));
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+            if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+        }
+
+        bool cutout = sh.Contains("Foliage") || sh.Contains("Plants") || sh.Contains("Flowers")
+                      || src.name.Contains("Leaves") || src.name.Contains("Poppy") || src.name.Contains("Grass");
+        Color col = Color.white;
+        if (src.name == "PT_Poppy_mat") col = new Color(1f, 0.22f, 0.16f, 1f);
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
+        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.15f);
+
+        if (cutout)
+        {
+            if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 1f);
+            if (mat.HasProperty("_Cutoff")) mat.SetFloat("_Cutoff", 0.35f);
+            mat.EnableKeyword("_ALPHATEST_ON");
+            mat.SetOverrideTag("RenderType", "TransparentCutout");
+            if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
+            mat.renderQueue = (int)RenderQueue.AlphaTest;
         }
         else
         {
-            CreateSphereCanopy(root.transform, "Canopy1", leafMat, new Vector3(0f, 3.6f, 0f), new Vector3(2.6f, 2.2f, 2.6f));
-            CreateSphereCanopy(root.transform, "Canopy2", leafMat2 ?? leafMat, new Vector3(1.2f, 3.2f, 0.4f), new Vector3(1.8f, 1.6f, 1.8f));
-            CreateSphereCanopy(root.transform, "Canopy3", leafMat2 ?? leafMat, new Vector3(-1.1f, 3.3f, -0.5f), new Vector3(1.9f, 1.7f, 1.9f));
-            CreateSphereCanopy(root.transform, "Canopy4", leafMat, new Vector3(0f, 4.5f, -0.2f), new Vector3(1.7f, 1.5f, 1.7f));
+            if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 2f);
         }
+        mat.enableInstancing = true;
 
-        var col = root.AddComponent<CapsuleCollider>();
-        col.center = new Vector3(0f, 1.6f, 0f);
-        col.height = 3.2f;
-        col.radius = 0.38f;
-
-        string path = OutputFolder + "/" + name + ".prefab";
-        GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
-        UnityEngine.Object.DestroyImmediate(root);
-        return prefab;
+        string safeName = src.name.Replace(" ", "_").Replace("/", "_");
+        string path = OutputFolder + "/M_URP_" + safeName + ".mat";
+        var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (existing != null) AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(mat, path);
+        _urpMaterialCache[id] = mat;
+        return mat;
     }
 
-    private static void CreateConeTier(Transform parent, string name, Mesh mesh, Material mat, Vector3 pos, Vector3 scale)
+    private static void ConvertInstanceMaterials(GameObject go)
     {
-        var go = new GameObject(name);
+        var rs = go.GetComponentsInChildren<Renderer>(true);
+        foreach (var r in rs)
+        {
+            var mats = r.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                var m = mats[i];
+                if (m != null && m.shader != null && m.shader.name.StartsWith("Polytope Studio"))
+                {
+                    mats[i] = GetUrpConvertedMaterial(m);
+                    changed = true;
+                }
+            }
+            if (changed) r.sharedMaterials = mats;
+        }
+    }
+
+    private static void ApplyDarkMaterials(GameObject go, float mult = 0.68f)
+    {
+        if (go == null) return;
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+        {
+            var mats = r.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                var m = mats[i];
+                if (m == null || m.shader == null) continue;
+                int id = m.GetInstanceID();
+                Material dm;
+                if (!_darkMaterialCache.TryGetValue(id, out dm) || dm == null)
+                {
+                    dm = new Material(m);
+                    dm.name = "M_Dark_" + m.name;
+                    Color tint = new Color(mult, mult * 1.06f, mult * 1.01f, 1f);
+                    if (dm.HasProperty("_BaseColor"))
+                    {
+                        Color c = dm.GetColor("_BaseColor");
+                        dm.SetColor("_BaseColor", new Color(c.r * tint.r, c.g * tint.g, c.b * tint.b, c.a));
+                    }
+                    else if (dm.HasProperty("_Color"))
+                    {
+                        Color c = dm.GetColor("_Color");
+                        dm.SetColor("_Color", new Color(c.r * tint.r, c.g * tint.g, c.b * tint.b, c.a));
+                    }
+                    dm.enableInstancing = true;
+                    string safe = m.name.Replace(" ", "_").Replace("/", "_");
+                    string path = OutputFolder + "/Dark/M_Dark_" + id + "_" + safe + ".mat";
+                    var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+                    if (existing != null) AssetDatabase.DeleteAsset(path);
+                    AssetDatabase.CreateAsset(dm, path);
+                    _darkMaterialCache[id] = dm;
+                }
+                mats[i] = dm;
+                changed = true;
+            }
+            if (changed) r.sharedMaterials = mats;
+        }
+    }
+
+    private static void PlaceTreeDark(TreeSpec spec, float x, float z, System.Random rng, Transform parent, float scaleMultiplier = 1.5f)
+    {
+        var prefab = LoadPrefab(spec.Path);
+        if (prefab == null) return;
+        float scale = Mathf.Lerp(spec.MinScale, spec.MaxScale, (float)rng.NextDouble()) * scaleMultiplier;
+        float yaw = (float)rng.NextDouble() * 360f;
+        var go = PlacePrefab(prefab, new Vector2(x, z), yaw, scale, parent, true, !spec.Dead, 0.14f);
+        if (go != null) ApplyDarkMaterials(go, 0.68f);
+        _treeCount++;
+    }
+
+    private static GameObject PlacePrefab(GameObject prefab, Vector2 pos, float yaw, float scale, Transform parent, bool alignBottom, bool addTreeCollider = false, float sink = 0.05f, bool convertMaterials = true)
+    {
+        if (prefab == null) return null;
+        var go = PrefabUtility.InstantiatePrefab(prefab) as GameObject;
+        if (go == null) return null;
+        SceneManager.MoveGameObjectToScene(go, _buildScene);
         go.transform.SetParent(parent, false);
-        go.transform.localPosition = pos;
-        go.transform.localScale = scale;
-        go.AddComponent<MeshFilter>().sharedMesh = mesh;
-        go.AddComponent<MeshRenderer>().sharedMaterial = mat;
-    }
+        go.transform.position = new Vector3(pos.x, 0f, pos.y);
+        go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        go.transform.localScale = Vector3.one * scale;
+        if (convertMaterials) ConvertInstanceMaterials(go);
 
-    private static void CreateSphereCanopy(Transform parent, string name, Material mat, Vector3 pos, Vector3 scale)
-    {
-        GameObject sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        sphere.name = name;
-        sphere.transform.SetParent(parent, false);
-        sphere.transform.localPosition = pos;
-        sphere.transform.localScale = scale;
-        sphere.GetComponent<MeshRenderer>().sharedMaterial = mat;
-        UnityEngine.Object.DestroyImmediate(sphere.GetComponent<Collider>());
-    }
-
-    private static Mesh CreateConeMesh(string name, float radius, float height, int segments)
-    {
-        var verts = new List<Vector3>();
-        var uvs = new List<Vector2>();
-        var tris = new List<int>();
-        verts.Add(new Vector3(0f, height, 0f)); // apex
-        uvs.Add(new Vector2(0.5f, 1f));
-        for (int i = 0; i <= segments; i++)
+        float groundY = SampleHeight(_heightsMeters, pos.x, pos.y);
+        if (alignBottom)
         {
-            float a = (Mathf.PI * 2f * i) / segments;
-            float x = Mathf.Cos(a) * radius;
-            float z = Mathf.Sin(a) * radius;
-            verts.Add(new Vector3(x, 0f, z));
-            uvs.Add(new Vector2((float)i / segments, 0f));
-            if (i < segments)
+            var renderers = go.GetComponentsInChildren<Renderer>(true);
+            bool has = false;
+            Bounds b = new Bounds();
+            foreach (var r in renderers)
             {
-                tris.Add(0); tris.Add(i + 2); tris.Add(i + 1);
+                if (r == null) continue;
+                if (!has) { b = r.bounds; has = true; }
+                else b.Encapsulate(r.bounds);
             }
-        }
-        // base cap
-        int baseCenter = verts.Count;
-        verts.Add(Vector3.zero);
-        uvs.Add(new Vector2(0.5f, 0.5f));
-        for (int i = 0; i < segments; i++)
-        {
-            int a1 = 1 + i;
-            int a2 = 2 + i;
-            tris.Add(baseCenter); tris.Add(a1); tris.Add(a2);
-        }
-        var mesh = new Mesh { name = name };
-        mesh.SetVertices(verts);
-        mesh.SetUVs(0, uvs);
-        mesh.SetTriangles(tris, 0);
-        mesh.RecalculateNormals();
-        mesh.RecalculateBounds();
-        return mesh;
-    }
-
-    private static GameObject[] LoadRockPrefabs()
-    {
-        var list = new List<GameObject>();
-        for (int i = 1; i <= 12; i++)
-        {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/ImportingAssets/Terrain&GrassPack/Prefabs/Rocks/Rock_{i}.prefab");
-            if (prefab != null) list.Add(prefab);
-        }
-        for (int i = 1; i <= 5; i++)
-        {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/ImportingAssets/Terrain&GrassPack/Prefabs/Rocks_Small/Rock_Small_{i}.prefab");
-            if (prefab != null) list.Add(prefab);
-        }
-        return list.ToArray();
-    }
-
-    private static void ScatterTrees(Terrain terrain, GameObject pinePrefab, GameObject oakPrefab, Transform parent, float[] heights)
-    {
-        System.Random rng = new System.Random(1337);
-        int placed = 0;
-        int failures = 0;
-        while (placed < 600 && failures < 12000)
-        {
-            failures++;
-            float x = 65f + (float)rng.NextDouble() * 410f;
-            float z = 80f + (float)rng.NextDouble() * 560f;
-            if (!CanPlaceTree(x, z, heights)) continue;
-
-            bool pine = rng.NextDouble() < 0.62;
-            GameObject prefab = pine ? pinePrefab : oakPrefab;
-            if (prefab == null) continue;
-            float scale = 0.78f + (float)rng.NextDouble() * 0.55f;
-            PlacePrefab(prefab, new Vector3(x, 0f, z), scale, (float)rng.NextDouble() * 360f, parent, terrain);
-            placed++;
-        }
-
-        // Редкие деревья внутри Священной Рощи (по краям поляны)
-        int grovePlaced = 0;
-        failures = 0;
-        while (grovePlaced < 26 && failures < 2000)
-        {
-            failures++;
-            float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-            float radius = 48f + (float)rng.NextDouble() * 30f;
-            float x = PGrove.x + Mathf.Cos(angle) * radius;
-            float z = PGrove.y + Mathf.Sin(angle) * radius;
-            if (DistToSegment(x, z, PGrove.x, PGrove.y, PGates.x, PGates.y) < 10f) continue;
-            if (Dist(x, z, PAltar.x, PAltar.y) < 16f) continue;
-            if (Dist(x, z, PGates.x, PGates.y) < 18f) continue;
-            bool pine = rng.NextDouble() < 0.45;
-            PlacePrefab(pine ? pinePrefab : oakPrefab, new Vector3(x, 0f, z), 0.7f + (float)rng.NextDouble() * 0.45f, (float)rng.NextDouble() * 360f, parent, terrain);
-            grovePlaced++;
-        }
-
-        // Немного деревьев у полей/деревни
-        int sparePlaced = 0;
-        failures = 0;
-        while (sparePlaced < 22 && failures < 2000)
-        {
-            failures++;
-            float x = 700f + (float)rng.NextDouble() * 260f;
-            float z = 330f + (float)rng.NextDouble() * 500f;
-            if (Dist(x, z, PVillage.x, PVillage.y) < 65f) continue;
-            if (EllipseMask(x, z, PField.x, PField.y, 105f, 140f) > 0.25f) continue;
-            if (Mathf.Abs(x - RiverX(z)) < 48f) continue;
-            if (terrain.SampleHeight(new Vector3(x, 0f, z)) > 35f) continue;
-            PlacePrefab(rng.NextDouble() < 0.5 ? pinePrefab : oakPrefab, new Vector3(x, 0f, z), 0.75f + (float)rng.NextDouble() * 0.4f, (float)rng.NextDouble() * 360f, parent, terrain);
-            sparePlaced++;
-        }
-    }
-
-    private static bool CanPlaceTree(float x, float z, float[] heights)
-    {
-        if (Dist(x, z, PStart.x, PStart.y) < 56f) return false;
-        if (Dist(x, z, PHealer.x, PHealer.y) < 54f) return false;
-        if (Dist(x, z, PGrove.x, PGrove.y) < 130f) return false;
-        if (RoadDistance(new Vector2(x, z)) < 11f) return false;
-        float sx = (x - PSwamp.x) / 185f;
-        float sz = (z - PSwamp.y) / 175f;
-        if (Mathf.Sqrt(sx * sx + sz * sz) < 1.12f) return false;
-        if (Mathf.Abs(x - RiverX(z)) < 55f) return false;
-        if (Dist(x, z, PAltar.x, PAltar.y) < 40f) return false;
-        float h = SampleHeight(heights, x, z);
-        if (h > 42f) return false;
-        float hL = SampleHeight(heights, x - 4f, z);
-        float hR = SampleHeight(heights, x + 4f, z);
-        float hD = SampleHeight(heights, x, z - 4f);
-        float hU = SampleHeight(heights, x, z + 4f);
-        float slope = Mathf.Sqrt((hR - hL) * (hR - hL) + (hU - hD) * (hU - hD)) / 8f;
-        return slope < 0.65f;
-    }
-
-    private static void ScatterBushes(Terrain terrain, GameObject bushPrefab, Transform parent)
-    {
-        if (bushPrefab == null) return;
-        System.Random rng = new System.Random(4242);
-        int placed = 0;
-        int failures = 0;
-        while (placed < 220 && failures < 6000)
-        {
-            failures++;
-            float x = 55f + (float)rng.NextDouble() * 530f;
-            float z = 70f + (float)rng.NextDouble() * 760f;
-            if (Dist(x, z, PStart.x, PStart.y) < 34f) continue;
-            if (Dist(x, z, PHealer.x, PHealer.y) < 28f) continue;
-            if (DistToSegment(x, z, PGrove.x, PGrove.y, PGates.x, PGates.y) < 8f) continue;
-            if (Dist(x, z, PGates.x, PGates.y) < 18f) continue;
-            if (RoadDistance(new Vector2(x, z)) < 7f) continue;
-            if (Mathf.Abs(x - RiverX(z)) < 30f) continue;
-            float sx = (x - PSwamp.x) / 185f;
-            float sz = (z - PSwamp.y) / 175f;
-            if (Mathf.Sqrt(sx * sx + sz * sz) < 1.05f) continue;
-            if (terrain.SampleHeight(new Vector3(x, 0f, z)) > 38f) continue;
-            PlacePrefab(bushPrefab, new Vector3(x, 0f, z), 0.7f + (float)rng.NextDouble() * 0.8f, (float)rng.NextDouble() * 360f, parent, terrain);
-            placed++;
-        }
-    }
-
-    private static void ScatterRocks(Terrain terrain, GameObject[] rockPrefabs, Transform parent)
-    {
-        if (rockPrefabs == null || rockPrefabs.Length == 0) return;
-        System.Random rng = new System.Random(9001);
-        int placed = 0;
-        int failures = 0;
-        while (placed < 120 && failures < 4000)
-        {
-            failures++;
-            int zone = rng.Next(5);
-            float x, z;
-            if (zone == 0)
+            if (has)
             {
-                // Скальное кольцо Рощи
-                float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-                float radius = 84f + (float)rng.NextDouble() * 40f;
-                x = PGrove.x + Mathf.Cos(angle) * radius;
-                z = PGrove.y + Mathf.Sin(angle) * radius;
-                if (DistToSegment(x, z, PGrove.x, PGrove.y, PGates.x, PGates.y) < 13f) continue;
-            }
-            else if (zone == 1)
-            {
-                // Горные склоны по краям
-                float side = (float)rng.NextDouble() * 4f;
-                if (side < 1f) { x = 25f + (float)rng.NextDouble() * 120f; z = (float)rng.NextDouble() * 1000f; }
-                else if (side < 2f) { x = 855f + (float)rng.NextDouble() * 125f; z = (float)rng.NextDouble() * 1000f; }
-                else if (side < 3f) { x = (float)rng.NextDouble() * 1000f; z = 855f + (float)rng.NextDouble() * 125f; }
-                else { x = (float)rng.NextDouble() * 1000f; z = 25f + (float)rng.NextDouble() * 120f; }
-            }
-            else if (zone == 2)
-            {
-                // Холмы на юге
-                x = 380f + (float)rng.NextDouble() * 280f;
-                z = 40f + (float)rng.NextDouble() * 300f;
-            }
-            else if (zone == 3)
-            {
-                // Каменистая стартовая поляна
-                float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-                float radius = 12f + (float)rng.NextDouble() * 45f;
-                x = PStart.x + Mathf.Cos(angle) * radius;
-                z = PStart.y + Mathf.Sin(angle) * radius;
+                go.transform.position = new Vector3(pos.x, groundY - b.min.y - sink * scale, pos.y);
             }
             else
             {
-                // Берег реки / опушки
-                z = 120f + (float)rng.NextDouble() * 760f;
-                x = RiverX(z) + ((rng.NextDouble() < 0.5) ? -1f : 1f) * (34f + (float)rng.NextDouble() * 15f);
+                go.transform.position = new Vector3(pos.x, groundY, pos.y);
             }
-            if (x < 8f || x > 992f || z < 8f || z > 992f) continue;
-            if (RoadDistance(new Vector2(x, z)) < 4.5f) continue;
-            if (Dist(x, z, PStart.x, PStart.y) < 12f) continue;
-            if (Dist(x, z, PHealer.x, PHealer.y) < 14f) continue;
-            if (Dist(x, z, PVillage.x, PVillage.y) < 55f) continue;
+        }
+        else
+        {
+            go.transform.position = new Vector3(pos.x, groundY, pos.y);
+        }
 
-            bool startZone = zone == 3;
-            if (startZone && Dist(x, z, PStart.x, PStart.y) < 24f) continue;
-            bool small = startZone || rng.NextDouble() < 0.45;
-            GameObject prefab = small && rockPrefabs.Length > 12
-                ? rockPrefabs[12 + rng.Next(0, rockPrefabs.Length - 12)]
-                : rockPrefabs[rng.Next(0, 12)];
-            float scale = startZone
-                ? 0.45f + (float)rng.NextDouble() * 0.65f
-                : (small ? 0.8f + (float)rng.NextDouble() * 1.2f : 0.45f + (float)rng.NextDouble() * 0.85f);
-            PlacePrefab(prefab, new Vector3(x, 0f, z), scale, (float)rng.NextDouble() * 360f, parent, terrain, true);
+        if (addTreeCollider && go.GetComponentInChildren<Collider>() == null)
+        {
+            var col = go.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0f, 2.0f, 0f);
+            col.height = 4.0f;
+            col.radius = 0.48f;
+        }
+        return go;
+    }
+
+    // ---------- Trees ----------
+
+    private class TreeSpec
+    {
+        public string Path;
+        public float MinScale;
+        public float MaxScale;
+        public float Weight;
+        public bool Fruit;
+        public bool Deciduous;
+        public bool Dead;
+        public bool Tall;
+    }
+
+    private static List<TreeSpec> BuildTreePool(string kind)
+    {
+        var list = new List<TreeSpec>();
+        if (kind == "conifer")
+        {
+            list.Add(new TreeSpec { Path = NatureFolder + "Trees/Fir/Prefabs/UNS_Spruce_01.prefab", MinScale = 0.95f, MaxScale = 1.45f, Weight = 3.5f, Tall = true });
+            list.Add(new TreeSpec { Path = PolytopeNature + "/Prefabs/Trees/PT_Pine_Tree_03_green.prefab", MinScale = 1.25f, MaxScale = 1.95f, Weight = 6.0f, Tall = true });
+            list.Add(new TreeSpec { Path = NatureFolder + "Trees/Fir/Prefabs/UNS_Spruce_02.prefab", MinScale = 1.45f, MaxScale = 2.25f, Weight = 1.2f });
+        }
+        else if (kind == "deciduous")
+        {
+            list.Add(new TreeSpec { Path = SlavicFolder + "Nature/Tree/EA03_Nature_Tree_01b_PRE.prefab", MinScale = 0.9f, MaxScale = 1.25f, Weight = 2.8f, Deciduous = true });
+            list.Add(new TreeSpec { Path = SlavicFolder + "Nature/Tree/EA03_Nature_Tree_02b_PRE.prefab", MinScale = 0.85f, MaxScale = 1.15f, Weight = 2.0f, Deciduous = true });
+            list.Add(new TreeSpec { Path = SlavicFolder + "Nature/Tree/EA03_Nature_Tree_02c_PRE.prefab", MinScale = 0.9f, MaxScale = 1.25f, Weight = 2.8f, Deciduous = true });
+            list.Add(new TreeSpec { Path = SlavicFolder + "Nature/Tree/EA03_Nature_Tree_05a_PRE.prefab", MinScale = 0.9f, MaxScale = 1.2f, Weight = 1.6f, Deciduous = true });
+        }
+        else if (kind == "dead")
+        {
+            list.Add(new TreeSpec { Path = PolytopeNature + "/Prefabs/Trees/PT_Pine_Tree_03_dead.prefab", MinScale = 1.15f, MaxScale = 1.75f, Weight = 3.0f, Dead = true });
+            list.Add(new TreeSpec { Path = PolytopeNature + "/Prefabs/Trees/PT_Pine_Tree_03_dead_cut.prefab", MinScale = 1.15f, MaxScale = 1.75f, Weight = 3.0f, Dead = true });
+            list.Add(new TreeSpec { Path = PolytopeNature + "/Prefabs/Trees/PT_Fruit_Tree_01_dead.prefab", MinScale = 1.0f, MaxScale = 1.5f, Weight = 2.0f, Dead = true });
+            list.Add(new TreeSpec { Path = PolytopeNature + "/Prefabs/Trees/PT_Pine_Tree_03_green_cut.prefab", MinScale = 1.1f, MaxScale = 1.6f, Weight = 1.5f, Dead = true });
+        }
+        else if (kind == "fruit")
+        {
+            list.Add(new TreeSpec { Path = PolytopeNature + "/Prefabs/Trees/PT_Fruit_Tree_01_green.prefab", MinScale = 1.0f, MaxScale = 1.5f, Weight = 3.0f, Fruit = true, Deciduous = true });
+            list.Add(new TreeSpec { Path = PolytopeNature + "/Prefabs/Trees/PT_Fruit_Tree_01_apples.prefab", MinScale = 1.0f, MaxScale = 1.5f, Weight = 2.0f, Fruit = true, Deciduous = true });
+            list.Add(new TreeSpec { Path = PolytopeNature + "/Prefabs/Trees/PT_Fruit_Tree_01_pears.prefab", MinScale = 1.0f, MaxScale = 1.5f, Weight = 1.5f, Fruit = true, Deciduous = true });
+            list.Add(new TreeSpec { Path = PolytopeNature + "/Prefabs/Trees/PT_Fruit_Tree_01_plums.prefab", MinScale = 1.0f, MaxScale = 1.5f, Weight = 1.5f, Fruit = true, Deciduous = true });
+        }
+        return list;
+    }
+
+    private static TreeSpec PickWeighted(List<TreeSpec> pool, System.Random rng)
+    {
+        float total = 0f;
+        foreach (var t in pool) total += t.Weight;
+        float r = (float)rng.NextDouble() * total;
+        float acc = 0f;
+        foreach (var t in pool)
+        {
+            acc += t.Weight;
+            if (r <= acc) return t;
+        }
+        return pool[pool.Count - 1];
+    }
+
+    private static readonly List<Vector2> _treePositions = new List<Vector2>();
+
+    private static bool TreeSpotFree(float x, float z, float minDist)
+    {
+        float minSq = minDist * minDist;
+        for (int i = 0; i < _treePositions.Count; i++)
+        {
+            float dx = _treePositions[i].x - x;
+            float dz = _treePositions[i].y - z;
+            if (dx * dx + dz * dz < minSq) return false;
+        }
+        return true;
+    }
+
+    private static float ForestZoneWeight(float x, float z)
+    {
+        return (1f - Smooth(295f, 350f, x)) * (1f - Smooth(392f, 452f, z));
+    }
+
+    private static float ThicketWeight(float x, float z)
+    {
+        if (x > 305f || z > 415f) return 0f;
+        float f = ForestZoneWeight(x, z);
+        float n = Fbm(x * 0.025f + 41f, z * 0.025f + 17f, 3);
+        return f * Smooth(0.18f, 0.58f, n);
+    }
+
+    private static bool CanPlaceTree(float x, float z, float[] heights, bool allowGrove, bool allowHills, bool allowFieldEdge)
+    {
+        if (x < 14f || x > WorldSize - 14f || z < 14f || z > WorldSize - 14f) return false;
+        if (RoadDistance(new Vector2(x, z)) < 4.6f) return false;
+        if (Dist(x, z, PStart.x, PStart.y) < 47f) return false;
+        if (Dist(x, z, PTomb.x, PTomb.y) < 13f) return false;
+        if (Dist(x, z, PHealer.x, PHealer.y) < 35f) return false;
+        if (Dist(x, z, PVillage.x, PVillage.y) < 44f) return false;
+        if (Dist(x, z, PGates.x, PGates.y) < 14f) return false;
+        if (Dist(x, z, PCamp.x, PCamp.y) < 11f) return false;
+        if (Dist(x, z, PAltar.x, PAltar.y) < 16f) return false;
+        if (Mathf.Abs(x - RiverX(z)) < 26f) return false;
+        if (Mathf.Abs(z - BridgeZ) < 16f && Mathf.Abs(x - RiverX(BridgeZ)) < 42f) return false;
+
+        float sx = (x - PSwamp.x) / SwampRx;
+        float sz = (z - PSwamp.y) / SwampRz;
+        float sr = Mathf.Sqrt(sx * sx + sz * sz);
+        if (sr < 1.1f) return false;
+
+        float gT, gD;
+        GroveProject(x, z, out gT, out gD);
+        float gW = GroveHalfWidth(gT);
+        bool insideGrove = gT >= 0f && gD < gW + 6f && gT < 0.95f;
+        if (insideGrove && !allowGrove) return false;
+        if (gT >= 0f && gD > gW + 4f && gD < gW + 30f && !allowGrove) return false;
+
+        float field = EllipseMask(x, z, PField.x, PField.y, FieldRx, FieldRz);
+        if (field > 0.35f && !allowFieldEdge) return false;
+
+        float h = SampleHeight(heights, x, z);
+        if (h < 8.6f || h > 54f) return false;
+
+        float hL = SampleHeight(heights, x - 3f, z);
+        float hR = SampleHeight(heights, x + 3f, z);
+        float hD = SampleHeight(heights, x, z - 3f);
+        float hU = SampleHeight(heights, x, z + 3f);
+        float slope = Mathf.Sqrt((hR - hL) * (hR - hL) + (hU - hD) * (hU - hD)) / 6f;
+        if (slope > 0.62f) return false;
+
+        if (!allowHills && !allowGrove)
+        {
+            float hm;
+            HillsAdd(x, z, out hm);
+            if (hm > 0.22f) return false;
+        }
+        return true;
+    }
+
+    private static void ScatterTrees(float[] heights, Transform parent)
+    {
+        _treePositions.Clear();
+        var conifers = BuildTreePool("conifer");
+        var deciduous = BuildTreePool("deciduous");
+        var dead = BuildTreePool("dead");
+        var fruit = BuildTreePool("fruit");
+        System.Random rng = new System.Random(1337);
+
+        // 1. Дремучая чаща Глухого леса (запад и юго-запад)
+        int thicketTarget = 650;
+        int placed = 0;
+        int attempts = 0;
+        while (placed < thicketTarget && attempts < 90000)
+        {
+            attempts++;
+            float x = 22f + (float)rng.NextDouble() * 290f;
+            float z = 25f + (float)rng.NextDouble() * 400f;
+            float tw = ThicketWeight(x, z);
+            if (tw < 0.12f) continue;
+            if (DarkPlateauMask(x, z) > 0.2f) continue;
+            if (!TreeSpotFree(x, z, 3.0f)) continue;
+            if (!CanPlaceTree(x, z, heights, false, false, false)) continue;
+            // допускаем редкие поляны в чаще
+            float patch = Fbm(x * 0.04f + 7f, z * 0.04f + 3f, 2);
+            if (patch < 0.22f && rng.NextDouble() < 0.55) continue;
+
+            double r = rng.NextDouble();
+            TreeSpec spec;
+            if (r < 0.72) spec = PickWeighted(conifers, rng);
+            else if (r < 0.86) spec = PickWeighted(deciduous, rng);
+            else if (r < 0.96) spec = PickWeighted(dead, rng);
+            else spec = PickWeighted(conifers, rng);
+
+            PlaceTree(spec, x, z, rng, parent);
+            _treePositions.Add(new Vector2(x, z));
             placed++;
+            _treeThicket++;
+        }
+
+        // 2. Общий лес по опушкам
+        int forestTarget = 140;
+        placed = 0;
+        attempts = 0;
+        while (placed < forestTarget && attempts < 18000)
+        {
+            attempts++;
+            float x = 30f + (float)rng.NextDouble() * 305f;
+            float z = 55f + (float)rng.NextDouble() * 395f;
+            if (ThicketWeight(x, z) > 0.35f) continue;
+            if (DarkPlateauMask(x, z) > 0.2f) continue;
+            if (!TreeSpotFree(x, z, 5.2f)) continue;
+            if (!CanPlaceTree(x, z, heights, false, false, true)) continue;
+            double r = rng.NextDouble();
+            TreeSpec spec;
+            if (r < 0.48) spec = PickWeighted(conifers, rng);
+            else if (r < 0.8) spec = PickWeighted(deciduous, rng);
+            else if (r < 0.93) spec = PickWeighted(dead, rng);
+            else spec = PickWeighted(fruit, rng);
+            PlaceTree(spec, x, z, rng, parent);
+            _treePositions.Add(new Vector2(x, z));
+            placed++;
+            _treeForest++;
+        }
+
+        // 2b. Тёмное лесное плато (красная область): густой лес, деревья в 1.5 раза выше
+        int darkTarget = 360;
+        placed = 0;
+        attempts = 0;
+        while (placed < darkTarget && attempts < 70000)
+        {
+            attempts++;
+            float x = 14f + (float)rng.NextDouble() * 178f;
+            float z = 296f + (float)rng.NextDouble() * 352f;
+            if (DarkPlateauMask(x, z) < 0.32f) continue;
+            if (RoadDistance(new Vector2(x, z)) < 3.5f) continue;
+            if (!TreeSpotFree(x, z, 2.85f)) continue;
+            if (!CanPlaceTree(x, z, heights, false, false, false)) continue;
+            double r = rng.NextDouble();
+            TreeSpec spec;
+            if (r < 0.72) spec = PickWeighted(conifers, rng);
+            else if (r < 0.85) spec = PickWeighted(deciduous, rng);
+            else spec = PickWeighted(dead, rng);
+            PlaceTreeDark(spec, x, z, rng, parent, 1.5f);
+            _treePositions.Add(new Vector2(x, z));
+            placed++;
+            _treeDarkPlateau++;
+        }
+
+        // 3. Редкие деревья внутри Священной Рощи (по краям коридора)
+        int groveTarget = 40;
+        placed = 0;
+        attempts = 0;
+        while (placed < groveTarget && attempts < 4000)
+        {
+            attempts++;
+            float t = 0.05f + (float)rng.NextDouble() * 0.86f;
+            float side = rng.NextDouble() < 0.5 ? -1f : 1f;
+            float tx, tz;
+            GrovePointAt(t, out tx, out tz);
+            float w = GroveHalfWidth(t);
+            float off = w - 8f + (float)rng.NextDouble() * 5f;
+            float nx = Mathf.Cos(0f), nz = 0f;
+            GroveTangentAt(t, out nx, out nz);
+            float px = tx + (-nz) * off * side;
+            float pz = tz + (nx) * off * side;
+            if (Dist(px, pz, PAltar.x, PAltar.y) < 16f) continue;
+            if (Dist(px, pz, PGates.x, PGates.y) < 13f) continue;
+            if (RoadDistance(new Vector2(px, pz)) < 4f) continue;
+            if (!TreeSpotFree(px, pz, 4.5f)) continue;
+            if (!CanPlaceTree(px, pz, heights, true, false, false)) continue;
+            double r = rng.NextDouble();
+            TreeSpec spec = r < 0.45 ? PickWeighted(deciduous, rng) : (r < 0.78 ? PickWeighted(conifers, rng) : PickWeighted(fruit, rng));
+            PlaceTree(spec, px, pz, rng, parent);
+            _treePositions.Add(new Vector2(px, pz));
+            placed++;
+            _treeGrove++;
+        }
+
+        // 4. Редкие деревья на холмах
+        int hillTarget = 30;
+        placed = 0;
+        attempts = 0;
+        while (placed < hillTarget && attempts < 5000)
+        {
+            attempts++;
+            float x = 280f + (float)rng.NextDouble() * 390f;
+            float z = 35f + (float)rng.NextDouble() * 290f;
+            float hm;
+            HillsAdd(x, z, out hm);
+            if (hm < 0.22f) continue;
+            if (!TreeSpotFree(x, z, 9f)) continue;
+            if (RoadDistance(new Vector2(x, z)) < 6f) continue;
+            if (Dist(x, z, PVillage.x, PVillage.y) < 50f) continue;
+            if (!CanPlaceTree(x, z, heights, false, true, false)) continue;
+            double r = rng.NextDouble();
+            TreeSpec spec = r < 0.5 ? PickWeighted(deciduous, rng) : (r < 0.72 ? PickWeighted(conifers, rng) : PickWeighted(fruit, rng));
+            PlaceTree(spec, x, z, rng, parent);
+            _treePositions.Add(new Vector2(x, z));
+            placed++;
+            _treeHill++;
+        }
+
+        // 5. Деревья у деревни, поля и фруктовые
+        int villageTarget = 28;
+        placed = 0;
+        attempts = 0;
+        while (placed < villageTarget && attempts < 6000)
+        {
+            attempts++;
+            float x = 480f + (float)rng.NextDouble() * 175f;
+            float z = 300f + (float)rng.NextDouble() * 300f;
+            if (Dist(x, z, PVillage.x, PVillage.y) < 55f) continue;
+            if (Mathf.Abs(x - RiverX(z)) < 34f) continue;
+            float field = EllipseMask(x, z, PField.x, PField.y, FieldRx, FieldRz);
+            if (field > 0.78f) continue;
+            if (!TreeSpotFree(x, z, 7.5f)) continue;
+            if (!CanPlaceTree(x, z, heights, false, false, true)) continue;
+            double r = rng.NextDouble();
+            TreeSpec spec = r < 0.62 ? PickWeighted(fruit, rng) : (r < 0.85 ? PickWeighted(deciduous, rng) : PickWeighted(conifers, rng));
+            PlaceTree(spec, x, z, rng, parent);
+            _treePositions.Add(new Vector2(x, z));
+            placed++;
+            _treeVillage++;
+        }
+
+        // 6. Редкие безлистые деревья на кочках и островках болота
+        var deadForest = new List<GameObject>();
+        foreach (var spec in dead)
+        {
+            var pf = LoadPrefab(spec.Path);
+            if (pf != null) deadForest.Add(pf);
+        }
+        if (deadForest.Count > 0)
+        {
+            for (int hi = 1; hi < SwampHummocks.Length; hi++)
+            {
+                var hm = SwampHummocks[hi];
+                if (IsNearSwampWalkway(hm.Pos.x, hm.Pos.y, 4.2f)) continue;
+                if (rng.NextDouble() < 0.35) continue;
+                var prefab = deadForest[rng.Next(0, deadForest.Count)];
+                float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+                float rr = hm.Radius * (0.25f + (float)rng.NextDouble() * 0.35f);
+                float x = hm.Pos.x + Mathf.Sin(a) * rr;
+                float z = hm.Pos.y + Mathf.Cos(a) * rr;
+                if (IsNearSwampWalkway(x, z, 3.5f)) continue;
+                float scale = 0.85f + (float)rng.NextDouble() * 0.48f;
+                PlacePrefab(prefab, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.1f);
+                _treeCount++;
+            }
+            // ещё несколько сухих стволов на случайных кочках внутри болота
+            int extra = 0, tries = 0;
+            while (extra < 12 && tries < 500)
+            {
+                tries++;
+                float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+                float rr = (float)rng.NextDouble() * 0.85f;
+                float x = PSwamp.x + Mathf.Sin(a) * rr * SwampRx;
+                float z = PSwamp.y + Mathf.Cos(a) * rr * SwampRz;
+                if (Dist(x, z, PIdol.x, PIdol.y) < 15f) continue;
+                if (IsNearSwampWalkway(x, z, 4f)) continue;
+                if (SampleHeight(heights, x, z) < 7.75f) continue;
+                var prefab = deadForest[rng.Next(0, deadForest.Count)];
+                float scale = 0.8f + (float)rng.NextDouble() * 0.5f;
+                PlacePrefab(prefab, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.1f);
+                _treeCount++;
+                extra++;
+            }
         }
     }
 
-    private static void PlacePrefab(GameObject prefab, Vector3 pos, float scale, float yaw, Transform parent, Terrain terrain, bool alignBottom = false)
+    private static void PlaceTree(TreeSpec spec, float x, float z, System.Random rng, Transform parent)
     {
+        var prefab = LoadPrefab(spec.Path);
         if (prefab == null) return;
-        GameObject go = PrefabUtility.InstantiatePrefab(prefab) as GameObject;
-        if (go == null) return;
-        go.transform.SetParent(parent, false);
-        go.transform.position = pos;
-        go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-        go.transform.localScale = Vector3.one * scale;
-        float terrainY = terrain.SampleHeight(pos) + terrain.transform.position.y;
-        if (alignBottom)
+        float scale = Mathf.Lerp(spec.MinScale, spec.MaxScale, (float)rng.NextDouble());
+        float yaw = (float)rng.NextDouble() * 360f;
+        PlacePrefab(prefab, new Vector2(x, z), yaw, scale, parent, true, !spec.Dead, 0.12f);
+        _treeCount++;
+    }
+
+    // ---------- Bushes ----------
+
+    private static void ScatterBushes(float[] heights, Transform parent)
+    {
+        var pool = new List<GameObject>();
+        string[] paths =
         {
-            var renderers = go.GetComponentsInChildren<Renderer>();
-            if (renderers != null && renderers.Length > 0)
+            SlavicFolder + "Nature/Bushes/EA03_Nature_Bush_01a_PRE.prefab",
+            SlavicFolder + "Nature/Bushes/EA03_Nature_Bush_01b_PRE.prefab",
+            SlavicFolder + "Nature/Bushes/EA03_Nature_Bush_02a_PRE.prefab",
+            SlavicFolder + "Nature/Bushes/EA03_Nature_Bush_03a_PRE.prefab",
+            SlavicFolder + "Nature/Bushes/EA03_Nature_Bush_03b_PRE.prefab",
+            SlavicFolder + "Nature/Bushes/EA03_Nature_Bush_04a_PRE.prefab",
+            NatureFolder + "Vegetation/Bushes/Prefabs/UNS_Bush.prefab",
+            PolytopeNature + "/Prefabs/Shrubs/PT_Generic_Shrub_01_green.prefab",
+            PolytopeNature + "/Prefabs/Shrubs/PT_Generic_Shrub_01_dead.prefab"
+        };
+        foreach (var p in paths) { var pf = LoadPrefab(p); if (pf != null) pool.Add(pf); }
+        if (pool.Count == 0) return;
+
+        System.Random rng = new System.Random(4242);
+        int target = 300;
+        int placed = 0;
+        int attempts = 0;
+        while (placed < target && attempts < 15000)
+        {
+            attempts++;
+            float x = 18f + (float)rng.NextDouble() * (WorldSize - 36f);
+            float z = 18f + (float)rng.NextDouble() * (WorldSize - 36f);
+            if (RoadDistance(new Vector2(x, z)) < 3.8f) continue;
+            if (Dist(x, z, PStart.x, PStart.y) < 25f) continue;
+            if (Dist(x, z, PHealer.x, PHealer.y) < 26f) continue;
+            if (Dist(x, z, PVillage.x, PVillage.y) < 34f) continue;
+            if (Dist(x, z, PGates.x, PGates.y) < 9f) continue;
+            if (Dist(x, z, PCamp.x, PCamp.y) < 7f) continue;
+            if (Dist(x, z, PAltar.x, PAltar.y) < 9f) continue;
+            if (Dist(x, z, PTomb.x, PTomb.y) < 9f) continue;
+            if (Mathf.Abs(x - RiverX(z)) < 22f) continue;
+            if (Mathf.Abs(z - BridgeZ) < 14f && Mathf.Abs(x - RiverX(BridgeZ)) < 40f) continue;
+            float sx = (x - PSwamp.x) / SwampRx;
+            float sz = (z - PSwamp.y) / SwampRz;
+            float sr = Mathf.Sqrt(sx * sx + sz * sz);
+            if (sr < 0.94f) continue;
+
+            float gT, gD;
+            GroveProject(x, z, out gT, out gD);
+            float gW = GroveHalfWidth(gT);
+            if (gT >= 0f && gD > gW - 6f && gD < gW + 8f) continue;
+            if (gT >= 0f && gD < gW - 6f && gD < 8f) continue;
+
+            float field = EllipseMask(x, z, PField.x, PField.y, FieldRx, FieldRz);
+            float forest = ForestZoneWeight(x, z);
+            float darkArea = DarkPlateauMask(x, z);
+            if (field > 0.35f && rng.NextDouble() > 0.16) continue;
+            if (darkArea > 0.3f)
             {
-                Bounds b = renderers[0].bounds;
-                for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
-                go.transform.position = new Vector3(pos.x, pos.y + terrainY - b.min.y - 0.15f, pos.z);
-                return;
+                if (rng.NextDouble() > 0.5) continue;
+            }
+            else if (forest < 0.25f && field < 0.3f && rng.NextDouble() > 0.28) continue;
+
+            float h = SampleHeight(heights, x, z);
+            if (h < 8.4f || h > 52f) continue;
+            float hL = SampleHeight(heights, x - 3f, z);
+            float hR = SampleHeight(heights, x + 3f, z);
+            float hD = SampleHeight(heights, x, z - 3f);
+            float hU = SampleHeight(heights, x, z + 3f);
+            float slope = Mathf.Sqrt((hR - hL) * (hR - hL) + (hU - hD) * (hU - hD)) / 6f;
+            if (slope > 0.6f) continue;
+
+            GameObject pf = pool[rng.Next(0, pool.Count)];
+            float scale = 0.75f + (float)rng.NextDouble() * 0.8f;
+            var bushGo = PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.08f);
+            if (bushGo != null && darkArea > 0.3f) ApplyDarkMaterials(bushGo, 0.62f);
+            placed++;
+            _bushCount++;
+        }
+    }
+
+    // ---------- Rocks ----------
+
+    private static void ScatterRocks(float[] heights, Transform parent)
+    {
+        var cliffPool = new List<GameObject>();
+        var standardPool = new List<GameObject>();
+        var tinyPool = new List<GameObject>();
+
+        string[] cliffPaths =
+        {
+            NatureFolder + "Rocks/Forest/Prefabs/UNS_Standard_Rock_01.prefab",
+            NatureFolder + "Rocks/Forest/Prefabs/UNS_Standard_Rock_02.prefab",
+            NatureFolder + "Rocks/Forest/Prefabs/UNS_Standard_Rock_03.prefab",
+            NatureFolder + "Rocks/Forest/Prefabs/UNS_Standard_Rock_04.prefab",
+            NatureFolder + "Rocks/Forest/Prefabs/UNS_Standard_Rock_05.prefab"
+        };
+        string[] standardPaths =
+        {
+            NatureFolder + "Rocks/Forest/Prefabs/UNS_Standard_Rock_01.prefab",
+            NatureFolder + "Rocks/Forest/Prefabs/UNS_Standard_Rock_02.prefab",
+            NatureFolder + "Rocks/Forest/Prefabs/UNS_Standard_Rock_03.prefab",
+            NatureFolder + "Rocks/Forest/Prefabs/UNS_Standard_Rock_04.prefab",
+            NatureFolder + "Rocks/Forest/Prefabs/UNS_Standard_Rock_05.prefab"
+        };
+        string[] tinyPaths =
+        {
+            NatureFolder + "Rocks/River/Prefabs/UNS_Tiny_Rock_01.prefab",
+            NatureFolder + "Rocks/River/Prefabs/UNS_Tiny_Rock_02.prefab",
+            NatureFolder + "Rocks/River/Prefabs/UNS_Tiny_Rock_03.prefab",
+            NatureFolder + "Rocks/River/Prefabs/UNS_Tiny_Rock_04.prefab",
+            NatureFolder + "Rocks/River/Prefabs/UNS_Tiny_Rock_05.prefab"
+        };
+        foreach (var p in cliffPaths) { var pf = LoadPrefab(p); if (pf != null) cliffPool.Add(pf); }
+        foreach (var p in standardPaths) { var pf = LoadPrefab(p); if (pf != null) standardPool.Add(pf); }
+        foreach (var p in tinyPaths) { var pf = LoadPrefab(p); if (pf != null) tinyPool.Add(pf); }
+        if (cliffPool.Count == 0) return;
+
+        System.Random rng = new System.Random(9001);
+
+        // 1. Скалы у обрыва стартового плато (только на обращённой к лесу стороне)
+        int startCliffRocks = 0, startAttempts = 0;
+        while (startCliffRocks < 26 && startAttempts < 300)
+        {
+            startAttempts++;
+            float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+            float dx = Mathf.Sin(a), dz = Mathf.Cos(a);
+            float side = dx * 0.79f + dz * (-0.62f);
+            if (side > -0.12f) continue;
+            float radius = 38f + (float)rng.NextDouble() * 10f;
+            float x = PStart.x + dx * radius;
+            float z = PStart.y + dz * radius;
+            if (RoadDistance(new Vector2(x, z)) < 4.6f) continue;
+            if (Dist(x, z, PTomb.x, PTomb.y) < 12f) continue;
+            var pf = cliffPool[rng.Next(0, cliffPool.Count)];
+            float scale = 0.8f + (float)rng.NextDouble() * 0.95f;
+            PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.75f);
+            _rockCount++;
+            startCliffRocks++;
+        }
+        for (int i = 0; i < 18; i++)
+        {
+            float a = (float)Mathf.PI * 2f * (i + (float)rng.NextDouble() * 0.6f) / 18f;
+            float radius = 22f + (float)rng.NextDouble() * 9f;
+            float x = PStart.x + Mathf.Sin(a) * radius;
+            float z = PStart.y + Mathf.Cos(a) * radius;
+            if (Dist(x, z, PStart.x, PStart.y) < 9f) continue;
+            if (RoadDistance(new Vector2(x, z)) < 3.8f) continue;
+            var pf = standardPool[rng.Next(0, standardPool.Count)];
+            float scale = 0.45f + (float)rng.NextDouble() * 0.65f;
+            PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.25f);
+            _rockCount++;
+        }
+
+        // 2. Скалы вдоль серпантина
+        var serpentine = _roads[0];
+        for (int i = 1; i < serpentine.Points.Length - 1; i++)
+        {
+            Vector2 a = serpentine.Points[i - 1];
+            Vector2 b = serpentine.Points[i + 1];
+            Vector2 tang = (b - a).normalized;
+            Vector2 perp = new Vector2(tang.y, -tang.x);
+            Vector2 p = serpentine.Points[i];
+            for (int sideSign = -1; sideSign <= 1; sideSign += 2)
+            {
+                if (rng.NextDouble() > 0.8) continue;
+                float offset = sideSign > 0 ? 2.35f + (float)rng.NextDouble() * 3.8f : 4.2f + (float)rng.NextDouble() * 4.5f;
+                float x = p.x + perp.x * offset * sideSign;
+                float z = p.y + perp.y * offset * sideSign;
+                if (RoadDistance(new Vector2(x, z)) < (sideSign > 0 ? 2.0f : 3.4f)) continue;
+                var pf = sideSign < 0 ? cliffPool[rng.Next(0, cliffPool.Count)] : standardPool[rng.Next(0, standardPool.Count)];
+                float scale = sideSign > 0 ? 0.65f + (float)rng.NextDouble() * 0.75f : 0.5f + (float)rng.NextDouble() * 0.6f;
+                PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.75f);
+                _rockCount++;
             }
         }
-        go.transform.position = new Vector3(pos.x, terrainY, pos.z);
+
+        // 3. Скалы по краям гряд Рощи
+        int groveRocks = 0, attempts = 0;
+        while (groveRocks < 54 && attempts < 900)
+        {
+            attempts++;
+            float t = 0.03f + (float)rng.NextDouble() * 0.94f;
+            float tx, tz;
+            GrovePointAt(t, out tx, out tz);
+            float nx, nz;
+            GroveTangentAt(t, out nx, out nz);
+            float w = GroveHalfWidth(t);
+            float side = rng.NextDouble() < 0.5 ? -1f : 1f;
+            float off = w + (float)rng.NextDouble() * 14f;
+            float x = tx + (-nz) * off * side;
+            float z = tz + nx * off * side;
+            if (RoadDistance(new Vector2(x, z)) < 3.2f) continue;
+            var pf = cliffPool[rng.Next(0, cliffPool.Count)];
+            float scale = 0.65f + (float)rng.NextDouble() * 0.85f;
+            PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.9f);
+            _rockCount++;
+            groveRocks++;
+        }
+
+        // 4b. Пара крупных камней у могилы Паскуды
+        Vector2[] tombRockOffsets = { new Vector2(-2.6f, 1.6f), new Vector2(2.8f, 1.9f), new Vector2(-2.2f, -1.4f), new Vector2(2.4f, -1.8f) };
+        for (int i = 0; i < tombRockOffsets.Length; i++)
+        {
+            var pf = standardPool[rng.Next(0, standardPool.Count)];
+            float scale = 0.55f + (float)rng.NextDouble() * 0.35f;
+            PlacePrefab(pf, new Vector2(PTomb.x + tombRockOffsets[i].x, PTomb.y + tombRockOffsets[i].y), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.35f);
+            _rockCount++;
+        }
+
+        // 4. Валуны и скальные выходы на холмах
+        int hillRocks = 0;
+        attempts = 0;
+        while (hillRocks < 74 && attempts < 1800)
+        {
+            attempts++;
+            float x = 280f + (float)rng.NextDouble() * 390f;
+            float z = 35f + (float)rng.NextDouble() * 300f;
+            float hm;
+            HillsAdd(x, z, out hm);
+            if (hm < 0.2f) continue;
+            if (RoadDistance(new Vector2(x, z)) < 4f) continue;
+            if (Dist(x, z, PVillage.x, PVillage.y) < 38f) continue;
+            if (Mathf.Abs(x - RiverX(z)) < 26f) continue;
+            var pf = standardPool[rng.Next(0, standardPool.Count)];
+            float scale = 0.9f + (float)rng.NextDouble() * 1.5f;
+            PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.22f);
+            _rockCount++;
+            hillRocks++;
+        }
+        // Кластеры скальных образований на вершинах холмов
+        Vector2[] hillPeaks =
+        {
+            new Vector2(330f, 170f), new Vector2(405f, 110f), new Vector2(360f, 68f),
+            new Vector2(320f, 262f), new Vector2(420f, 252f), new Vector2(470f, 158f),
+            new Vector2(555f, 120f), new Vector2(628f, 192f), new Vector2(648f, 80f),
+            new Vector2(540f, 222f), new Vector2(300f, 300f)
+        };
+        for (int hi = 0; hi < hillPeaks.Length; hi++)
+        {
+            Vector2 peak = hillPeaks[hi];
+            int count = 5 + rng.Next(0, 3);
+            for (int i = 0; i < count; i++)
+            {
+                float a = ((float)rng.NextDouble() - 0.5f) * Mathf.PI * 2f;
+                float rr = 4f + (float)rng.NextDouble() * 24f;
+                float x = peak.x + Mathf.Sin(a) * rr;
+                float z = peak.y + Mathf.Cos(a) * rr * 0.85f;
+                if (RoadDistance(new Vector2(x, z)) < 4f) continue;
+                if (Dist(x, z, PVillage.x, PVillage.y) < 36f) continue;
+                if (Mathf.Abs(x - RiverX(z)) < 26f) continue;
+                if (Dist(x, z, PField.x, PField.y) < 90f) continue;
+                var pf = standardPool[rng.Next(0, standardPool.Count)];
+                float scale = 1.1f + (float)rng.NextDouble() * 1.5f;
+                PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.32f);
+                _rockCount++;
+            }
+        }
+        // Валуны на общем горном основании к западу от Рощи
+        int baseRocks = 0;
+        attempts = 0;
+        while (baseRocks < 32 && attempts < 400)
+        {
+            attempts++;
+            float x = 25f + (float)rng.NextDouble() * 190f;
+            float z = 280f + (float)rng.NextDouble() * 330f;
+            float h = SampleHeight(heights, x, z);
+            if (h < 34f || h > 76f) continue;
+            if (RoadDistance(new Vector2(x, z)) < 4f) continue;
+            if (Dist(x, z, PHealer.x, PHealer.y) < 38f) continue;
+            var pf = standardPool[rng.Next(0, standardPool.Count)];
+            float scale = 0.8f + (float)rng.NextDouble() * 1.4f;
+            PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.45f);
+            _rockCount++;
+            baseRocks++;
+        }
+        int fieldRocks = 0;
+        attempts = 0;
+        while (fieldRocks < 18 && attempts < 500)
+        {
+            attempts++;
+            float x = PField.x + ((float)rng.NextDouble() * 2f - 1f) * FieldRx * 0.9f;
+            float z = PField.y + ((float)rng.NextDouble() * 2f - 1f) * FieldRz * 0.9f;
+            if (EllipseMask(x, z, PField.x, PField.y, FieldRx, FieldRz) < 0.3f) continue;
+            if (RoadDistance(new Vector2(x, z)) < 4f) continue;
+            var pf = standardPool[rng.Next(0, standardPool.Count)];
+            float scale = 0.5f + (float)rng.NextDouble() * 0.8f;
+            PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.15f);
+            _rockCount++;
+            fieldRocks++;
+        }
+
+        // 5. Камни вдоль реки и болота
+        int riverRocks = 0;
+        attempts = 0;
+        while (riverRocks < 90 && attempts < 1200)
+        {
+            attempts++;
+            float z = 25f + (float)rng.NextDouble() * 650f;
+            float cx = RiverX(z);
+            float side = rng.NextDouble() < 0.5 ? -1f : 1f;
+            float offset = (float)rng.NextDouble() * 22f;
+            float x = cx + side * (6f + offset);
+            if (Mathf.Abs(z - BridgeZ) < 6f && offset < 10f) continue;
+            float h = SampleHeight(heights, x, z);
+            if (h > 11.5f) continue;
+            bool tiny = rng.NextDouble() < 0.55;
+            var pf = tiny ? tinyPool[rng.Next(0, tinyPool.Count)] : standardPool[rng.Next(0, standardPool.Count)];
+            float scale = tiny ? 2.0f + (float)rng.NextDouble() * 3.0f : 0.45f + (float)rng.NextDouble() * 0.75f;
+            PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, tiny ? 0.1f : 0.25f);
+            _rockCount++;
+            riverRocks++;
+        }
+
+        int swampRocks = 0;
+        attempts = 0;
+        while (swampRocks < 40 && attempts < 700)
+        {
+            attempts++;
+            float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+            float rn = 0.55f + (float)rng.NextDouble() * 0.5f;
+            float x = PSwamp.x + Mathf.Cos(a) * rn * SwampRx;
+            float z = PSwamp.y + Mathf.Sin(a) * rn * SwampRz;
+            float h = SampleHeight(heights, x, z);
+            if (h < 6.4f || h > 9.8f) continue;
+            if (Dist(x, z, PIdol.x, PIdol.y) < 16f) continue;
+            if (IsNearSwampWalkway(x, z, 1.5f)) continue;
+            var pf = standardPool[rng.Next(0, standardPool.Count)];
+            float scale = 0.4f + (float)rng.NextDouble() * 0.7f;
+            PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.2f);
+            _rockCount++;
+            swampRocks++;
+        }
+    }
+
+    // ---------- Forest / field props ----------
+
+    private static void ScatterForestProps(float[] heights, Transform parent)
+    {
+        var stumpPool = new List<GameObject>();
+        var logPool = new List<GameObject>();
+        var branchPool = new List<GameObject>();
+        var mushroomPool = new List<GameObject>();
+
+        string[] stumpPaths =
+        {
+            NatureFolder + "Props/Logs/Prefabs/UNS_Stump.prefab",
+            PolytopeNature + "/Prefabs/Trees/PT_Pine_Tree_03_stump.prefab",
+            PolytopeNature + "/Prefabs/Trees/PT_Fruit_Tree_01_stump.prefab",
+            SlavicFolder + "Prop/Carpentry/EA03_Prop_Tool_Stump_02a_PRE.prefab"
+        };
+        string[] logPaths =
+        {
+            NatureFolder + "Props/Logs/Prefabs/UNS_Log.prefab",
+            PolytopeNature + "/Prefabs/Trees/PT_Pine_Tree_03_logs.prefab",
+            PolytopeNature + "/Prefabs/Trees/PT_Fruit_Tree_01_logs.prefab"
+        };
+        string[] branchPaths =
+        {
+            NatureFolder + "Props/Branches/Prefabs/UNS_Branch.prefab",
+            SlavicFolder + "Prop/Carpentry/EA03_Prop_Brushwood_03a_PRE.prefab"
+        };
+        string[] mushroomPaths =
+        {
+            NatureFolder + "Vegetation/Mushrooms/Prefabs/UNS_Mushroom_Patch.prefab",
+            PolytopeNature + "/Prefabs/Mushrooms/PT_Caesars_Mushroom_01.prefab"
+        };
+        foreach (var p in stumpPaths) { var pf = LoadPrefab(p); if (pf != null) stumpPool.Add(pf); }
+        foreach (var p in logPaths) { var pf = LoadPrefab(p); if (pf != null) logPool.Add(pf); }
+        foreach (var p in branchPaths) { var pf = LoadPrefab(p); if (pf != null) branchPool.Add(pf); }
+        foreach (var p in mushroomPaths) { var pf = LoadPrefab(p); if (pf != null) mushroomPool.Add(pf); }
+
+        System.Random rng = new System.Random(5511);
+
+        ScatterPropGroup(stumpPool, 78, rng, parent, (x, z) => true, 0.75f, 1.45f, 0.05f);
+        ScatterPropGroup(logPool, 46, rng, parent, (x, z) => true, 0.85f, 1.5f, 0.12f);
+        ScatterPropGroup(branchPool, 62, rng, parent, (x, z) => true, 0.9f, 1.8f, 0.02f);
+        ScatterPropGroup(mushroomPool, 85, rng, parent, (x, z) => true, 0.9f, 1.8f, 0.02f);
+
+        // Отдельно: немного пней/брёвен/веток на полях и холмах
+        ScatterPropGroup(stumpPool, 24, rng, parent, (x, z) =>
+        {
+            return EllipseMask(x, z, PField.x, PField.y, FieldRx, FieldRz) > 0.35f || IsOnHill(x, z);
+        }, 0.7f, 1.25f, 0.05f);
+        ScatterPropGroup(logPool, 12, rng, parent, (x, z) =>
+        {
+            return EllipseMask(x, z, PField.x, PField.y, FieldRx, FieldRz) > 0.35f || IsOnHill(x, z);
+        }, 0.8f, 1.3f, 0.12f);
+        ScatterPropGroup(branchPool, 20, rng, parent, (x, z) =>
+        {
+            return EllipseMask(x, z, PField.x, PField.y, FieldRx, FieldRz) > 0.35f || IsOnHill(x, z);
+        }, 0.9f, 1.6f, 0.02f);
+        ScatterPropGroup(mushroomPool, 18, rng, parent, (x, z) =>
+        {
+            return EllipseMask(x, z, PField.x, PField.y, FieldRx, FieldRz) > 0.35f || IsOnHill(x, z);
+        }, 0.9f, 1.6f, 0.02f);
+
+        // Дополнительный валежник/грибы/пни в тёмном лесу на плато
+        ScatterPropGroup(stumpPool, 22, rng, parent, (x, z) => DarkPlateauMask(x, z) > 0.35f, 0.8f, 1.5f, 0.05f);
+        ScatterPropGroup(logPool, 18, rng, parent, (x, z) => DarkPlateauMask(x, z) > 0.35f, 0.9f, 1.6f, 0.12f);
+        ScatterPropGroup(branchPool, 26, rng, parent, (x, z) => DarkPlateauMask(x, z) > 0.35f, 0.9f, 1.8f, 0.02f);
+        ScatterPropGroup(mushroomPool, 24, rng, parent, (x, z) => DarkPlateauMask(x, z) > 0.35f, 0.9f, 1.8f, 0.02f);
+    }
+
+    private static bool IsOnHill(float x, float z)
+    {
+        float hm;
+        HillsAdd(x, z, out hm);
+        return hm > 0.22f;
+    }
+
+    private static void ScatterPropGroup(List<GameObject> pool, int target, System.Random rng, Transform parent, Func<float, float, bool> zoneFilter, float minScale, float maxScale, float sink)
+    {
+        if (pool.Count == 0) return;
+        int placed = 0;
+        int attempts = 0;
+        while (placed < target && attempts < target * 40)
+        {
+            attempts++;
+            float x = 25f + (float)rng.NextDouble() * (WorldSize - 50f);
+            float z = 25f + (float)rng.NextDouble() * (WorldSize - 50f);
+            if (RoadDistance(new Vector2(x, z)) < 3.2f) continue;
+            if (Dist(x, z, PStart.x, PStart.y) < 24f) continue;
+            if (Dist(x, z, PHealer.x, PHealer.y) < 24f) continue;
+            if (Dist(x, z, PVillage.x, PVillage.y) < 28f) continue;
+            if (Dist(x, z, PGates.x, PGates.y) < 8f) continue;
+            if (Dist(x, z, PCamp.x, PCamp.y) < 7f) continue;
+            if (Dist(x, z, PAltar.x, PAltar.y) < 9f) continue;
+            if (Dist(x, z, PTomb.x, PTomb.y) < 8f) continue;
+            if (Mathf.Abs(x - RiverX(z)) < 26f) continue;
+            if (Mathf.Abs(z - BridgeZ) < 14f && Mathf.Abs(x - RiverX(BridgeZ)) < 40f) continue;
+            if (IsNearSwampWalkway(x, z, 1.5f)) continue;
+            float sx = (x - PSwamp.x) / SwampRx;
+            float sz = (z - PSwamp.y) / SwampRz;
+            if (Mathf.Sqrt(sx * sx + sz * sz) < 1.02f) continue;
+            if (!zoneFilter(x, z)) continue;
+
+            float field = EllipseMask(x, z, PField.x, PField.y, FieldRx, FieldRz);
+            float forest = ForestZoneWeight(x, z);
+            bool darkSpot = DarkPlateauMask(x, z) > 0.3f;
+            bool forestSpot = forest > 0.3f || darkSpot;
+            bool fieldSpot = field > 0.35f || IsOnHill(x, z);
+            if (!forestSpot && !fieldSpot) continue;
+            if (forestSpot && fieldSpot && rng.NextDouble() < 0.5) continue;
+
+            float h = SampleHeight(_heightsMeters, x, z);
+            if (h < 8.5f || h > 50f) continue;
+            float hL = SampleHeight(_heightsMeters, x - 3f, z);
+            float hR = SampleHeight(_heightsMeters, x + 3f, z);
+            float hD = SampleHeight(_heightsMeters, x, z - 3f);
+            float hU = SampleHeight(_heightsMeters, x, z + 3f);
+            float slope = Mathf.Sqrt((hR - hL) * (hR - hL) + (hU - hD) * (hU - hD)) / 6f;
+            if (slope > 0.6f) continue;
+
+            GameObject pf = pool[rng.Next(0, pool.Count)];
+            float scale = Mathf.Lerp(minScale, maxScale, (float)rng.NextDouble());
+            PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, sink);
+            placed++;
+            _propCount++;
+        }
+    }
+
+    // ---------- Reeds ----------
+
+    private static void ScatterReeds(float[] heights, Transform parent)
+    {
+        var pool = new List<GameObject>();
+        for (int i = 0; i < 5; i++)
+        {
+            char c = (char)('a' + i);
+            string p = SlavicFolder + "Nature/Plant/EA03_Nature_SweetFlag_01" + c + "_PRE.prefab";
+            var pf = LoadPrefab(p);
+            if (pf != null) pool.Add(pf);
+        }
+        if (pool.Count == 0) return;
+        System.Random rng = new System.Random(6622);
+        int placed = 0;
+        int attempts = 0;
+
+        // Камыш по берегам болота (полоса у внешнего берега)
+        while (placed < 200 && attempts < 8000)
+        {
+            attempts++;
+            float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+            float rn = 0.62f + (float)rng.NextDouble() * 0.44f;
+            float x = PSwamp.x + Mathf.Cos(a) * rn * SwampRx;
+            float z = PSwamp.y + Mathf.Sin(a) * rn * SwampRz;
+            float h = SampleHeight(heights, x, z);
+            if (h < 6.4f || h > 9.2f) continue;
+            if (Dist(x, z, PIdol.x, PIdol.y) < 16f) continue;
+            if (IsNearSwampWalkway(x, z, 1.2f)) continue;
+            PlacePrefab(pool[rng.Next(0, pool.Count)], new Vector2(x, z), (float)rng.NextDouble() * 360f, 0.7f + (float)rng.NextDouble() * 0.6f, parent, true, false, 0.05f);
+            placed++;
+            _propCount++;
+        }
+
+        // Камыш вокруг кочек и илистых островков
+        for (int hi = 1; hi < SwampHummocks.Length; hi++)
+        {
+            var hm = SwampHummocks[hi];
+            for (int i = 0; i < 12; i++)
+            {
+                float a = ((float)rng.NextDouble() - 0.5f) * Mathf.PI * 2f;
+                float rr = hm.Radius * (0.45f + (float)rng.NextDouble() * 0.85f);
+                float x = hm.Pos.x + Mathf.Sin(a) * rr;
+                float z = hm.Pos.y + Mathf.Cos(a) * rr;
+                float h = SampleHeight(heights, x, z);
+                if (h < 6.4f || h > 8.9f) continue;
+                if (IsNearSwampWalkway(x, z, 1.2f)) continue;
+                PlacePrefab(pool[rng.Next(0, pool.Count)], new Vector2(x, z), (float)rng.NextDouble() * 360f, 0.65f + (float)rng.NextDouble() * 0.6f, parent, true, false, 0.05f);
+                _propCount++;
+            }
+        }
+
+        // Камыш вдоль реки
+        int riverPlaced = 0;
+        attempts = 0;
+        while (riverPlaced < 80 && attempts < 2000)
+        {
+            attempts++;
+            float z = 20f + (float)rng.NextDouble() * 660f;
+            if (Mathf.Abs(z - BridgeZ) < 7f) continue;
+            float cx = RiverX(z);
+            float side = rng.NextDouble() < 0.5 ? -1f : 1f;
+            float offset = 11f + (float)rng.NextDouble() * 12f;
+            float x = cx + side * offset;
+            float h = SampleHeight(heights, x, z);
+            if (h < 6.7f || h > 9.3f) continue;
+            if (RoadDistance(new Vector2(x, z)) < 3f) continue;
+            PlacePrefab(pool[rng.Next(0, pool.Count)], new Vector2(x, z), (float)rng.NextDouble() * 360f, 0.6f + (float)rng.NextDouble() * 0.5f, parent, true, false, 0.05f);
+            riverPlaced++;
+            _propCount++;
+        }
+    }
+
+    // ---------- Grass / wheat billboard chunks ----------
+
+    private static Material CreateFoliageBillboardMaterial(string name, Texture2D tex, Color color)
+    {
+        Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+        if (lit == null) lit = Shader.Find("Standard");
+        var mat = new Material(lit) { name = name };
+        if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+        if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.05f);
+        if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 1f);
+        if (mat.HasProperty("_Cutoff")) mat.SetFloat("_Cutoff", 0.32f);
+        mat.EnableKeyword("_ALPHATEST_ON");
+        mat.SetOverrideTag("RenderType", "TransparentCutout");
+        if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
+        mat.renderQueue = (int)RenderQueue.AlphaTest;
+        mat.enableInstancing = true;
+        AssetDatabase.CreateAsset(mat, OutputFolder + "/" + name + ".mat");
+        return mat;
+    }
+
+    private static void AddBillboardQuad(List<Vector3> verts, List<Vector2> uvs, List<int> tris, List<Vector3> norms,
+        float x, float z, float groundH, float width, float height, float yawDeg)
+    {
+        float baseY = groundH - 0.06f;
+        Vector3 pos = new Vector3(x, baseY, z);
+        for (int q = 0; q < 2; q++)
+        {
+            float ang = (yawDeg + q * 90f) * Mathf.Deg2Rad;
+            Vector3 right = new Vector3(Mathf.Cos(ang), 0f, -Mathf.Sin(ang)) * (width * 0.5f);
+            int i0 = verts.Count;
+            verts.Add(pos - right);
+            verts.Add(pos + right);
+            verts.Add(pos + right + Vector3.up * height);
+            verts.Add(pos - right + Vector3.up * height);
+            uvs.Add(new Vector2(0f, 0f));
+            uvs.Add(new Vector2(1f, 0f));
+            uvs.Add(new Vector2(1f, 1f));
+            uvs.Add(new Vector2(0f, 1f));
+            norms.Add(Vector3.up); norms.Add(Vector3.up); norms.Add(Vector3.up); norms.Add(Vector3.up);
+            tris.Add(i0); tris.Add(i0 + 2); tris.Add(i0 + 1);
+            tris.Add(i0); tris.Add(i0 + 3); tris.Add(i0 + 2);
+        }
+    }
+
+    private static void CreateChunkObject(Transform parent, string name, List<Vector3> verts, List<Vector2> uvs, List<int> tris, List<Vector3> norms, Material mat)
+    {
+        if (verts.Count == 0) return;
+        var mesh = new Mesh { name = name };
+        mesh.SetVertices(verts);
+        mesh.SetUVs(0, uvs);
+        mesh.SetNormals(norms);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateBounds();
+        AssetDatabase.CreateAsset(mesh, OutputFolder + "/Grass/" + name + ".asset");
+        var go = new GameObject(name);
+        SceneManager.MoveGameObjectToScene(go, _buildScene);
+        go.transform.SetParent(parent, false);
+        go.transform.position = Vector3.zero;
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = mat;
+        mr.shadowCastingMode = ShadowCastingMode.Off;
+        mr.receiveShadows = true;
+    }
+
+    private static void BuildGrassChunks(float[] heights, Transform envParent, Scene scene)
+    {
+        Texture2D grassTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/ImportingAssets/Terrain&GrassPack/Art/Textures/Grass_Billboard/Grass_1_Billboard.png");
+        if (grassTex == null) return;
+        EnsureFolder(OutputFolder + "/Grass");
+        Material matGrass = CreateFoliageBillboardMaterial("M_GrassChunk", grassTex, new Color(0.50f, 0.82f, 0.34f, 1f));
+        Material matWheat = CreateFoliageBillboardMaterial("M_WheatChunk", grassTex, new Color(0.94f, 0.78f, 0.32f, 1f));
+        Material matGrassDark = CreateFoliageBillboardMaterial("M_GrassChunkDark", grassTex, new Color(0.20f, 0.35f, 0.23f, 1f));
+
+        Transform grassRoot = CreateChild(envParent, "GrassChunks").transform;
+        Transform darkGrassRoot = CreateChild(envParent, "DarkGrassChunks").transform;
+        Transform wheatRoot = CreateChild(envParent, "WheatChunks").transform;
+
+        const float chunkSize = 70f;
+        const float step = 1.35f;
+        int chunkCount = Mathf.CeilToInt(WorldSize / chunkSize);
+        System.Random rng = new System.Random(424242);
+
+        for (int cz = 0; cz < chunkCount; cz++)
+        {
+            for (int cx = 0; cx < chunkCount; cx++)
+            {
+                float x0 = cx * chunkSize;
+                float z0 = cz * chunkSize;
+                float x1 = Mathf.Min(WorldSize, x0 + chunkSize);
+                float z1 = Mathf.Min(WorldSize, z0 + chunkSize);
+                var gVerts = new List<Vector3>();
+                var gUvs = new List<Vector2>();
+                var gTris = new List<int>();
+                var gNorms = new List<Vector3>();
+                var wVerts = new List<Vector3>();
+                var wUvs = new List<Vector2>();
+                var wTris = new List<int>();
+                var wNorms = new List<Vector3>();
+                var dVerts = new List<Vector3>();
+                var dUvs = new List<Vector2>();
+                var dTris = new List<int>();
+                var dNorms = new List<Vector3>();
+
+                for (float z = z0 + step * 0.5f; z < z1; z += step)
+                {
+                    for (float x = x0 + step * 0.5f; x < x1; x += step)
+                    {
+                        float px = x + ((float)rng.NextDouble() - 0.5f) * step * 0.9f;
+                        float pz = z + ((float)rng.NextDouble() - 0.5f) * step * 0.9f;
+                        if (px < 1f || px > WorldSize - 1f || pz < 1f || pz > WorldSize - 1f) continue;
+                        if (RoadWeight(px, pz) > 0.12f) continue;
+                        float riverDist = Mathf.Abs(px - RiverX(pz));
+                        if (riverDist < BedHalf + 3.5f) continue;
+
+                        float h = SampleHeight(heights, px, pz);
+                        if (h > 58f) continue;
+                        float sx = (px - PSwamp.x) / SwampRx;
+                        float sz = (pz - PSwamp.y) / SwampRz;
+                        float sr = Mathf.Sqrt(sx * sx + sz * sz);
+                        float swampPerturb = (Fbm(px * 0.0114f + 51f, pz * 0.0114f + 23f, 3) - 0.5f) * 0.26f;
+                        float swampMask = 1f - Smooth(0.86f, 1.06f, sr + swampPerturb);
+                        if (swampMask > 0.3f && h < 7.55f) continue;
+
+                        float hL = SampleHeight(heights, px - 2f, pz);
+                        float hR = SampleHeight(heights, px + 2f, pz);
+                        float hD = SampleHeight(heights, px, pz - 2f);
+                        float hU = SampleHeight(heights, px, pz + 2f);
+                        float slope = Mathf.Sqrt((hR - hL) * (hR - hL) + (hU - hD) * (hU - hD)) / 4f;
+                        if (slope > 0.58f) continue;
+
+                        float r = (float)rng.NextDouble();
+
+                        // Тёмное лесное плато: редкая приглушённая трава
+                        float darkMask = DarkPlateauMask(px, pz);
+                        if (darkMask > 0.3f)
+                        {
+                            if (r < 0.24f * (0.7f + 0.3f * darkMask))
+                            {
+                                float dw = 0.45f + (float)rng.NextDouble() * 0.4f;
+                                float dh = 0.35f + (float)rng.NextDouble() * 0.5f;
+                                AddBillboardQuad(dVerts, dUvs, dTris, dNorms, px, pz, h, dw, dh, (float)rng.NextDouble() * 180f);
+                                _grassInstances++;
+                            }
+                            continue;
+                        }
+
+                        // Спелое злаковое поле
+                        float cropW = CropFieldMask(px, pz);
+                        if (cropW > 0.34f && swampMask < 0.3f)
+                        {
+                            if (r < 0.94f)
+                            {
+                                float row = 0.82f + 0.2f * Mathf.Sin(px * 0.85f + pz * 0.32f);
+                                int count = rng.NextDouble() < 0.62 ? 2 : 1;
+                                for (int k = 0; k < count; k++)
+                                {
+                                    float jx = px + ((float)rng.NextDouble() - 0.5f) * 0.75f;
+                                    float jz = pz + ((float)rng.NextDouble() - 0.5f) * 0.75f;
+                                    float jh = SampleHeight(heights, jx, jz);
+                                    float w = 0.42f + (float)rng.NextDouble() * 0.22f;
+                                    float hgt = (1.05f + (float)rng.NextDouble() * 0.55f) * row;
+                                    AddBillboardQuad(wVerts, wUvs, wTris, wNorms, jx, jz, jh, w, hgt, (float)rng.NextDouble() * 180f);
+                                    _wheatInstances++;
+                                }
+                            }
+                            continue;
+                        }
+
+                        // Зелёная трава по биомам
+                        float dStart = Dist(px, pz, PStart.x, PStart.y);
+                        float startMeadow = 1f - Smooth(25f, 41f, dStart);
+                        float healerClearing = 1f - Smooth(26f, 54f, Dist(px, pz, PHealer.x, PHealer.y));
+                        float villageClearing = 1f - Smooth(26f, 46f, Dist(px, pz, PVillage.x, PVillage.y));
+
+                        float gT, gD;
+                        GroveProject(px, pz, out gT, out gD);
+                        float gW = GroveHalfWidth(gT);
+                        float gEnd = 1f - Smooth(0.93f, 1f, gT);
+                        float groveInside = gT >= 0f ? (1f - Smooth(gW - 1.5f, gW + 3.5f, gD)) * gEnd : 0f;
+                        if (gT >= 0f && groveInside < 0.05f && gD > gW - 1.5f && gD < gW + 24f) continue;
+
+                        float fieldE = EllipseMask(px, pz, PField.x, PField.y, FieldRx, FieldRz);
+                        float forestWeight = (1f - Smooth(295f, 350f, px)) * (1f - Smooth(392f, 452f, pz));
+                        forestWeight *= (1f - startMeadow) * (1f - healerClearing) * (1f - groveInside) * (1f - swampMask);
+                        forestWeight = Mathf.Clamp01(forestWeight);
+                        float hillMask;
+                        HillsAdd(px, pz, out hillMask);
+                        float hillGrass = Mathf.Clamp01(hillMask * 1.1f);
+
+                        float prob;
+                        if (swampMask > 0.3f)
+                        {
+                            prob = 0.30f * Smooth(7.45f, 8.4f, h);
+                        }
+                        else
+                        {
+                            float lush = Mathf.Max(startMeadow, groveInside);
+                            lush = Mathf.Max(lush, healerClearing * 0.8f);
+                            lush = Mathf.Max(lush, villageClearing * 0.65f);
+                            lush = Mathf.Max(lush, fieldE * 0.65f);
+                            if (lush > 0.25f) prob = 0.78f * (0.55f + 0.45f * lush);
+                            else if (hillGrass > 0.18f) prob = 0.62f * (0.55f + 0.45f * hillGrass);
+                            else if (forestWeight > 0.3f) prob = 0.17f;
+                            else prob = 0.42f;
+                        }
+                        if (h > 40f) prob *= 0.5f;
+                        if (r < prob)
+                        {
+                            float w = 0.55f + (float)rng.NextDouble() * 0.5f;
+                            float hgt = 0.42f + (float)rng.NextDouble() * 0.72f;
+                            AddBillboardQuad(gVerts, gUvs, gTris, gNorms, px, pz, h, w, hgt, (float)rng.NextDouble() * 180f);
+                            _grassInstances++;
+                        }
+                    }
+                }
+
+                string suffix = cx + "_" + cz;
+                CreateChunkObject(grassRoot, "GrassChunk_" + suffix, gVerts, gUvs, gTris, gNorms, matGrass);
+                CreateChunkObject(darkGrassRoot, "DarkGrassChunk_" + suffix, dVerts, dUvs, dTris, dNorms, matGrassDark);
+                CreateChunkObject(wheatRoot, "WheatChunk_" + suffix, wVerts, wUvs, wTris, wNorms, matWheat);
+            }
+        }
+    }
+
+    // ---------- Start flower circle ----------
+
+    private static void ScatterStartFlowerCircle(float[] heights, Transform parent)
+    {
+        var flowerPrefab = LoadPrefab(NatureFolder + "Vegetation/Flowers/Prefabs/UNS_Flower.prefab");
+        var poppyPrefab = LoadPrefab(PolytopeNature + "/Prefabs/Flowers/PT_Poppy_02.prefab");
+        Material flowerSrc = AssetDatabase.LoadAssetAtPath<Material>("Assets/ImportingAssets/InnerverseInteractive/Ultimate Nature \u2013 Starter/Environment/Vegetation/Flowers/Materials/UNS_Flower.mat");
+        if (flowerSrc == null)
+        {
+            string[] guids = AssetDatabase.FindAssets("UNS_Flower t:Material");
+            foreach (var g in guids)
+            {
+                var m = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(g));
+                if (m != null && m.name == "UNS_Flower") { flowerSrc = m; break; }
+            }
+        }
+        Material[] flowerMats = null;
+        if (flowerSrc != null)
+        {
+            Color[] tints =
+            {
+                new Color(1.0f, 0.42f, 0.55f, 1f), // розовые
+                new Color(0.72f, 0.55f, 1.0f, 1f), // фиолетовые
+                new Color(1.0f, 0.88f, 0.35f, 1f), // жёлтые
+                new Color(0.98f, 0.98f, 1.0f, 1f), // белые
+                new Color(0.45f, 0.65f, 1.0f, 1f)  // голубые
+            };
+            string[] names = { "Pink", "Violet", "Yellow", "White", "Blue" };
+            flowerMats = new Material[tints.Length];
+            for (int i = 0; i < tints.Length; i++)
+            {
+                var m = new Material(flowerSrc);
+                m.name = "M_Flower_" + names[i];
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tints[i]);
+                string path = OutputFolder + "/M_Flower_" + names[i] + ".mat";
+                if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) AssetDatabase.DeleteAsset(path);
+                AssetDatabase.CreateAsset(m, path);
+                flowerMats[i] = m;
+            }
+        }
+
+        System.Random rng = new System.Random(2025);
+        int ringCount = 30;
+        for (int i = 0; i < ringCount; i++)
+        {
+            float a = (i / (float)ringCount) * Mathf.PI * 2f + ((float)rng.NextDouble() - 0.5f) * 0.1f;
+            float radius = 3.1f + (float)rng.NextDouble() * 0.7f;
+            float x = PStart.x + Mathf.Cos(a) * radius;
+            float z = PStart.y + Mathf.Sin(a) * radius;
+            bool useUns = rng.NextDouble() < 0.42;
+            GameObject pf = useUns ? flowerPrefab : poppyPrefab;
+            if (pf == null) pf = flowerPrefab != null ? flowerPrefab : poppyPrefab;
+            if (pf == null) continue;
+            float scale = useUns ? 0.55f + (float)rng.NextDouble() * 0.3f : 0.95f + (float)rng.NextDouble() * 0.35f;
+            GameObject go = PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.03f);
+            if (go != null && flowerMats != null && pf == flowerPrefab)
+            {
+                var mat = flowerMats[rng.Next(0, flowerMats.Length)];
+                foreach (var rend in go.GetComponentsInChildren<Renderer>(true))
+                {
+                    var mats = rend.sharedMaterials;
+                    for (int mi = 0; mi < mats.Length; mi++)
+                    {
+                        if (mats[mi] != null && mats[mi].name == "UNS_Flower")
+                            mats[mi] = mat;
+                    }
+                    rend.sharedMaterials = mats;
+                }
+            }
+            _propCount++;
+        }
+
+        // Цветочные пятна по стартовой поляне
+        int meadowClusters = 10;
+        for (int c = 0; c < meadowClusters; c++)
+        {
+            float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+            float r = 7f + (float)rng.NextDouble() * 19f;
+            float cx = PStart.x + Mathf.Cos(a) * r;
+            float cz = PStart.y + Mathf.Sin(a) * r;
+            if (RoadDistance(new Vector2(cx, cz)) < 3.2f) continue;
+            int count = 4 + rng.Next(0, 4);
+            for (int i = 0; i < count; i++)
+            {
+                float x = cx + ((float)rng.NextDouble() - 0.5f) * 4.5f;
+                float z = cz + ((float)rng.NextDouble() - 0.5f) * 4.5f;
+                if (RoadDistance(new Vector2(x, z)) < 3f) continue;
+                bool useUns = rng.NextDouble() < 0.4;
+                GameObject pf = useUns ? flowerPrefab : poppyPrefab;
+                if (pf == null) continue;
+                float scale = useUns ? 0.5f + (float)rng.NextDouble() * 0.3f : 0.9f + (float)rng.NextDouble() * 0.35f;
+                GameObject go = PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.03f);
+                if (go != null && flowerMats != null && pf == flowerPrefab)
+                {
+                    var mat = flowerMats[rng.Next(0, flowerMats.Length)];
+                    foreach (var rend in go.GetComponentsInChildren<Renderer>(true))
+                    {
+                        var mats = rend.sharedMaterials;
+                        for (int mi = 0; mi < mats.Length; mi++)
+                            if (mats[mi] != null && mats[mi].name == "UNS_Flower") mats[mi] = mat;
+                        rend.sharedMaterials = mats;
+                    }
+                }
+                _propCount++;
+            }
+        }
     }
 
     // ============================================================
     // Structures
     // ============================================================
 
-    private static void BuildHouse(Transform parent, string name, Vector2 pos, float yaw, float scale, Material wallMat, Material woodMat, Material roofMat, Material stoneMat, Terrain terrain = null)
+    private static void BuildStructures(Terrain terrain, Transform structuresRoot, Transform housesRoot, Material woodMat, Material woodLightMat, Material stoneMat, Material stoneDarkMat, Material plasterMat, Material roofMat, Material fireMat, float[] heights)
     {
-        float y = 0f;
-        if (terrain == null) terrain = _currentTerrain ?? FindTerrainInScene();
-        if (terrain != null) y = terrain.SampleHeight(new Vector3(pos.x, 0f, pos.y)) + terrain.transform.position.y;
-        GameObject root = new GameObject(name);
-        SceneManager.MoveGameObjectToScene(root, SceneManager.GetActiveScene());
-        root.transform.SetParent(parent, false);
-        root.transform.position = new Vector3(pos.x, y, pos.y);
-        root.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-        root.transform.localScale = Vector3.one * scale;
+        // Дом знахаря и деревня из ассетов EmaceArt
+        PlaceHouse(SlavicFolder + "Town/Building/EA03_Town_House_Comp_01a_PRE.prefab", "House_Healer", PHealer, 28f, 0.92f, housesRoot);
+        PlaceHouse(SlavicFolder + "Town/Building/EA03_Town_House_Comp_03c_PRE.prefab", "House_Village_1", new Vector2(582f, 327f), 22f, 0.82f, housesRoot);
+        PlaceHouse(SlavicFolder + "Village/OutBuilding/EA03_Village_OutBuilding_PentHouse_01a_PRE.prefab", "House_Village_2", new Vector2(611f, 326f), 200f, 0.95f, housesRoot);
+        PlaceHouse(SlavicFolder + "Village/OutBuilding/EA03_Village_OutBuilding_Shed_01a_PRE.prefab", "House_Village_3", new Vector2(584f, 301f), 110f, 0.9f, housesRoot);
+        PlaceHouse(SlavicFolder + "Town/Building/EA03_Town_House_Comp_01a_PRE.prefab", "House_Village_4", new Vector2(610f, 300f), 185f, 0.85f, housesRoot);
+        PlaceHouse(SlavicFolder + "Village/OutBuilding/EA03_Village_OutBuilding_WoodRoof_01b_PRE.prefab", "House_Village_Shed", new Vector2(621f, 312f), 300f, 1.1f, housesRoot);
 
-        CreateBox(root.transform, "Foundation", new Vector3(0f, 0.15f, 0f), new Vector3(4.9f, 0.3f, 4.6f), stoneMat);
-        CreateBox(root.transform, "Walls", new Vector3(0f, 1.55f, 0f), new Vector3(4.4f, 2.8f, 4.0f), wallMat);
-        CreateBox(root.transform, "Door", new Vector3(0f, 1.0f, 2.02f), new Vector3(0.95f, 1.85f, 0.14f), woodMat);
-        CreateBox(root.transform, "BeamFront", new Vector3(0f, 2.92f, 2.02f), new Vector3(4.7f, 0.25f, 0.28f), woodMat);
-        CreateBox(root.transform, "BeamBack", new Vector3(0f, 2.92f, -2.02f), new Vector3(4.7f, 0.25f, 0.28f), woodMat);
-        // Двускатная крыша из двух наклонных плит
-        CreateBox(root.transform, "RoofLeft", new Vector3(0f, 3.85f, -1.17f), new Vector3(5.1f, 0.2f, 2.65f), roofMat, Quaternion.Euler(34f, 0f, 0f));
-        CreateBox(root.transform, "RoofRight", new Vector3(0f, 3.85f, 1.17f), new Vector3(5.1f, 0.2f, 2.65f), roofMat, Quaternion.Euler(-34f, 0f, 0f));
-        CreateBox(root.transform, "Chimney", new Vector3(1.35f, 4.55f, -0.8f), new Vector3(0.55f, 1.4f, 0.55f), stoneMat);
+        // Декор у домов
+        PlaceHouseProp(SlavicFolder + "Prop/Container/EA03_Prop_Container_Barrel_01d_PRE.prefab", new Vector2(586f, 317f), 0f, 1.0f, structuresRoot);
+        PlaceHouseProp(SlavicFolder + "Prop/Container/EA03_Prop_Container_Crate_01a_PRE.prefab", new Vector2(590f, 314f), 25f, 1.0f, structuresRoot);
+        PlaceHouseProp(SlavicFolder + "Prop/Container/EA03_Prop_Container_Basket_01a_PRE.prefab", new Vector2(603f, 315f), 0f, 1.0f, structuresRoot);
+        PlaceHouseProp(SlavicFolder + "Prop/Furniture/EA03_Prop_Town_Bench_01a_PRE.prefab", new Vector2(596f, 316f), 35f, 1.0f, structuresRoot);
+        PlaceHouseProp(SlavicFolder + "Prop/Container/EA03_Prop_Container_Barrel_01d_PRE.prefab", new Vector2(248f, 297f), 0f, 1.0f, structuresRoot);
+
+        // Заборы у деревни и поля
+        string fencePath = SlavicFolder + "Fence/Plank2/EA03_Village_Fence_01a_PRE.prefab";
+        PlaceHouseProp(fencePath, new Vector2(622f, 334f), 0f, 0.8f, structuresRoot);
+        PlaceHouseProp(fencePath, new Vector2(622f, 329f), 0f, 0.8f, structuresRoot);
+        PlaceHouseProp(fencePath, new Vector2(622f, 324f), 0f, 0.8f, structuresRoot);
+        PlaceHouseProp(fencePath, new Vector2(584f, 427f), 90f, 0.8f, structuresRoot);
+        PlaceHouseProp(fencePath, new Vector2(589f, 427f), 90f, 0.8f, structuresRoot);
+        PlaceHouseProp(fencePath, new Vector2(601f, 427f), 90f, 0.8f, structuresRoot);
+        PlaceHouseProp(fencePath, new Vector2(606f, 427f), 90f, 0.8f, structuresRoot);
+        PlaceHouseProp(fencePath, new Vector2(611f, 427f), 90f, 0.8f, structuresRoot);
+
+        // Снопы/токи у злакового поля
+        string balePath = SlavicFolder + "Prop/Container/EA03_Prop_Container_Bale_01a_PRE.prefab";
+        PlaceHouseProp(balePath, new Vector2(565f, 425f), 15f, 1.0f, structuresRoot);
+        PlaceHouseProp(balePath, new Vector2(571f, 431f), 75f, 1.0f, structuresRoot);
+        PlaceHouseProp(balePath, new Vector2(560f, 432f), 40f, 1.0f, structuresRoot);
+        PlaceHouseProp(balePath, new Vector2(576f, 424f), 120f, 1.0f, structuresRoot);
+
+        // Мост через реку
+        BuildBridge(terrain, structuresRoot, woodMat, woodLightMat, stoneMat, stoneDarkMat);
+
+        // Три деревянных настила через болото
+        BuildSwampWalkways(terrain, structuresRoot, woodMat, woodLightMat, heights);
+
+        // Врата, Идол, Алтарь, лагерь Гниды
+        BuildGates(terrain, structuresRoot, stoneMat, stoneDarkMat);
+        BuildIdol(terrain, structuresRoot, stoneMat, stoneDarkMat);
+        BuildAltar(terrain, structuresRoot, stoneMat, stoneDarkMat);
+        BuildCamp(terrain, structuresRoot, woodMat, stoneMat, fireMat);
+
+        // Могила Паскуды под скалой
+        BuildTomb(terrain, structuresRoot, woodMat, stoneMat, stoneDarkMat);
     }
 
-    private static void BuildBridge(Terrain terrain, Transform parent, Material woodMat)
+    private static GameObject PlaceHouse(string prefabPath, string name, Vector2 pos, float yaw, float scale, Transform parent)
     {
-        float bridgeX = RiverX(500f);
-        float z = 500f;
-        float westY = terrain.SampleHeight(new Vector3(bridgeX - 42f, 0f, z)) + terrain.transform.position.y;
-        float eastY = terrain.SampleHeight(new Vector3(bridgeX + 42f, 0f, z)) + terrain.transform.position.y;
-        float deckY = Mathf.Max(westY, eastY) + 0.25f;
-        GameObject root = new GameObject("Bridge_River");
-        SceneManager.MoveGameObjectToScene(root, SceneManager.GetActiveScene());
-        root.transform.SetParent(parent, false);
-        root.transform.position = new Vector3(bridgeX, deckY, z);
-
-        CreateBox(root.transform, "Deck", new Vector3(0f, 0f, 0f), new Vector3(86f, 0.35f, 7.4f), woodMat);
-        CreateBox(root.transform, "RailNorth", new Vector3(0f, 1.05f, 3.55f), new Vector3(86f, 0.16f, 0.16f), woodMat);
-        CreateBox(root.transform, "RailSouth", new Vector3(0f, 1.05f, -3.55f), new Vector3(86f, 0.16f, 0.16f), woodMat);
-        for (int i = -5; i <= 5; i++)
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        if (prefab == null)
         {
-            float x = i * 8f;
-            CreateBox(root.transform, "PostN_" + i, new Vector3(x, 0.55f, 3.55f), new Vector3(0.2f, 1.2f, 0.2f), woodMat);
-            CreateBox(root.transform, "PostS_" + i, new Vector3(x, 0.55f, -3.55f), new Vector3(0.2f, 1.2f, 0.2f), woodMat);
+            Debug.LogWarning("[TestIslandTerrainBuilder] Дом не найден: " + prefabPath);
+            return null;
         }
-        // Пара заездов-пандусов к берегам
-        CreateBox(root.transform, "RampWest", new Vector3(-44f, -0.25f, 0f), new Vector3(5f, 0.3f, 7.4f), woodMat);
-        CreateBox(root.transform, "RampEast", new Vector3(44f, -0.25f, 0f), new Vector3(5f, 0.3f, 7.4f), woodMat);
+        var go = PrefabUtility.InstantiatePrefab(prefab) as GameObject;
+        if (go == null) return null;
+        SceneManager.MoveGameObjectToScene(go, _buildScene);
+        go.name = name;
+        go.transform.SetParent(parent, false);
+        go.transform.position = new Vector3(pos.x, 0f, pos.y);
+        go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        go.transform.localScale = Vector3.one * scale;
+        ConvertInstanceMaterials(go);
+
+        var rs = go.GetComponentsInChildren<Renderer>(true);
+        bool has = false;
+        Bounds b = new Bounds();
+        foreach (var r in rs)
+        {
+            if (!has) { b = r.bounds; has = true; }
+            else b.Encapsulate(r.bounds);
+        }
+        float groundY = SampleHeight(_heightsMeters, pos.x, pos.y);
+        float minY = has ? b.min.y : 0f;
+        // Префабы EmaceArt имеют pivot на уровне земли (minY ≈ 0)
+        go.transform.position = new Vector3(pos.x, groundY - Mathf.Min(0f, minY), pos.y);
+
+        // Простой коллайдер по габаритам дома, если у префаба нет коллайдеров
+        if (go.GetComponentInChildren<Collider>() == null && has)
+        {
+            var col = go.AddComponent<BoxCollider>();
+            Vector3 centerWorld = b.center;
+            col.center = go.transform.InverseTransformPoint(centerWorld);
+            Vector3 ls = go.transform.lossyScale;
+            col.size = new Vector3(b.size.x / Mathf.Max(0.001f, ls.x), b.size.y / Mathf.Max(0.001f, ls.y), b.size.z / Mathf.Max(0.001f, ls.z));
+        }
+        return go;
     }
 
-    private static void BuildGates(Terrain terrain, Transform parent, Material stoneMat)
+    private static void PlaceHouseProp(string prefabPath, Vector2 pos, float yaw, float scale, Transform parent)
     {
-        float y = terrain.SampleHeight(new Vector3(PGates.x, 0f, PGates.y)) + terrain.transform.position.y;
-        Vector2 dir = (PGates - PGrove).normalized;
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        if (prefab == null) return;
+        var go = PrefabUtility.InstantiatePrefab(prefab) as GameObject;
+        if (go == null) return;
+        SceneManager.MoveGameObjectToScene(go, _buildScene);
+        go.transform.SetParent(parent, false);
+        go.transform.position = new Vector3(pos.x, 0f, pos.y);
+        go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        go.transform.localScale = Vector3.one * scale;
+        ConvertInstanceMaterials(go);
+        var rs = go.GetComponentsInChildren<Renderer>(true);
+        bool has = false;
+        Bounds b = new Bounds();
+        foreach (var r in rs)
+        {
+            if (!has) { b = r.bounds; has = true; }
+            else b.Encapsulate(r.bounds);
+        }
+        float groundY = SampleHeight(_heightsMeters, pos.x, pos.y);
+        if (has) go.transform.position = new Vector3(pos.x, groundY - b.min.y, pos.y);
+        else go.transform.position = new Vector3(pos.x, groundY, pos.y);
+    }
+
+    private static void BuildBridge(Terrain terrain, Transform parent, Material woodMat, Material woodLightMat, Material stoneMat, Material stoneDarkMat)
+    {
+        float left = _bridgeXLeft;
+        float right = _bridgeXRight;
+        float z = BridgeZ;
+        float deckY = _bridgeDeckY;
+        float span = right - left;
+        float width = 4.6f;
+        GameObject root = new GameObject("Bridge_River");
+        SceneManager.MoveGameObjectToScene(root, _buildScene);
+        root.transform.SetParent(parent, false);
+        root.transform.position = Vector3.zero;
+
+        // Настил из досок
+        int planks = Mathf.Max(8, Mathf.RoundToInt(span / 0.62f));
+        float stepX = span / planks;
+        float plankLen = stepX - 0.045f;
+        for (int i = 0; i < planks; i++)
+        {
+            float x = left + (i + 0.5f) * stepX;
+            CreateBox(root.transform, "Plank_" + i, new Vector3(x, deckY - 0.07f, z), new Vector3(plankLen, 0.14f, width), i % 2 == 0 ? woodMat : woodLightMat, null, true);
+        }
+        // Продольные балки
+        for (int i = -1; i <= 1; i++)
+            CreateBox(root.transform, "Stringer_" + (i + 1), new Vector3((left + right) * 0.5f, deckY - 0.26f, z + i * 1.75f), new Vector3(span, 0.28f, 0.24f), woodMat, null, true);
+        // Перила
+        for (int s = -1; s <= 1; s += 2)
+        {
+            float pz = z + s * (width * 0.5f - 0.12f);
+            CreateBox(root.transform, "RailTop_" + s, new Vector3((left + right) * 0.5f, deckY + 0.98f, pz), new Vector3(span, 0.14f, 0.16f), woodMat, null, true);
+            CreateBox(root.transform, "RailMid_" + s, new Vector3((left + right) * 0.5f, deckY + 0.52f, pz), new Vector3(span, 0.10f, 0.12f), woodMat, null, true);
+            int posts = Mathf.Max(2, Mathf.RoundToInt(span / 3.4f));
+            for (int i = 0; i <= posts; i++)
+            {
+                float x = left + 0.25f + (span - 0.5f) * i / posts;
+                CreateBox(root.transform, "Post_" + s + "_" + i, new Vector3(x, deckY + 0.52f, pz), new Vector3(0.18f, 1.22f, 0.18f), woodMat, null, true);
+            }
+        }
+        // Каменные быки и береговые упоры
+        CreateBox(root.transform, "AbutmentLeft", new Vector3(left - 0.3f, deckY - 2.4f, z), new Vector3(2.0f, 4.8f, width + 0.9f), stoneMat, null, true);
+        CreateBox(root.transform, "AbutmentRight", new Vector3(right + 0.3f, deckY - 2.4f, z), new Vector3(2.0f, 4.8f, width + 0.9f), stoneMat, null, true);
+        float pierOff = span * 0.2f;
+        for (int i = -1; i <= 1; i += 2)
+        {
+            float px = (left + right) * 0.5f + i * pierOff;
+            CreateBox(root.transform, "Pier_" + i, new Vector3(px, 4.3f, z), new Vector3(1.1f, 5.8f, width * 0.72f), stoneDarkMat, null, true);
+            CreateBox(root.transform, "PierCap_" + i, new Vector3(px, deckY - 0.38f, z), new Vector3(1.5f, 0.3f, width + 0.4f), stoneMat, null, true);
+        }
+        // Небольшие заезды-пандусы
+        CreateBox(root.transform, "RampLeft", new Vector3(left - 1.4f, deckY - 0.2f, z), new Vector3(2.8f, 0.12f, width), woodMat, Quaternion.Euler(0f, 0f, -3.5f), true);
+        CreateBox(root.transform, "RampRight", new Vector3(right + 1.4f, deckY - 0.2f, z), new Vector3(2.8f, 0.12f, width), woodMat, Quaternion.Euler(0f, 0f, 3.5f), true);
+    }
+
+    private static void BuildSwampWalkways(Terrain terrain, Transform parent, Material woodMat, Material woodLightMat, float[] heights)
+    {
+        GameObject rootAll = new GameObject("Swamp_WoodenWalkways");
+        SceneManager.MoveGameObjectToScene(rootAll, _buildScene);
+        rootAll.transform.SetParent(parent, false);
+        rootAll.transform.position = Vector3.zero;
+
+        for (int wi = 0; wi < SwampWalkways.Length; wi++)
+        {
+            var wd = SwampWalkways[wi];
+            Vector2 ab = wd.B - wd.A;
+            float len = ab.magnitude;
+            if (len < 1f) continue;
+            Vector2 dir = ab / len;
+            Vector2 mid = (wd.A + wd.B) * 0.5f;
+            float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
+
+            // высота настила: чуть выше самой высокой точки по линии (с запасом над кочками)
+            float maxH = 0f;
+            int steps = Mathf.Max(4, Mathf.CeilToInt(len / 1.0f));
+            for (int i = 0; i <= steps; i++)
+            {
+                float u = i / (float)steps;
+                Vector2 p = Vector2.Lerp(wd.A, wd.B, u);
+                float h = SampleHeight(heights, p.x, p.y);
+                if (h > maxH) maxH = h;
+            }
+            float deckY = maxH + 0.14f;
+
+            var root = new GameObject("SwampWalkway_" + (wi + 1));
+            SceneManager.MoveGameObjectToScene(root, _buildScene);
+            root.transform.SetParent(rootAll.transform, false);
+            root.transform.position = new Vector3(mid.x, 0f, mid.y);
+            root.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            float width = wd.Width;
+            int planks = Mathf.Max(6, Mathf.RoundToInt(len / 0.5f));
+            float step = len / planks;
+            float plankLen = step - 0.045f;
+            for (int i = 0; i < planks; i++)
+            {
+                float localZ = -len * 0.5f + (i + 0.5f) * step;
+                CreateBox(root.transform, "Plank_" + i, new Vector3(0f, deckY - 0.06f, localZ), new Vector3(width, 0.12f, plankLen), i % 2 == 0 ? woodMat : woodLightMat, null, false);
+            }
+            // продольные лаги
+            for (int s = -1; s <= 1; s += 2)
+            {
+                CreateBox(root.transform, "Stringer_" + s, new Vector3(s * (width * 0.5f - 0.22f), deckY - 0.22f, 0f), new Vector3(0.16f, 0.2f, len), woodMat, null, false);
+            }
+            // опоры-сваи до дна/воды
+            int posts = Mathf.Max(2, Mathf.RoundToInt(len / 3.2f));
+            for (int i = 0; i <= posts; i++)
+            {
+                float localZ = -len * 0.5f + 0.35f + (len - 0.7f) * i / posts;
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    float px = s * (width * 0.5f - 0.16f);
+                    float worldZ = mid.y + dir.y * localZ + (-dir.x) * px;
+                    float worldX = mid.x + dir.x * localZ + dir.y * px;
+                    float groundH = SampleHeight(heights, worldX, worldZ);
+                    float bottom = Mathf.Min(groundH, 5.6f) - 0.3f;
+                    float top = deckY - 0.12f;
+                    if (top - bottom < 0.4f) continue;
+                    float hgt = top - bottom;
+                    CreateBox(root.transform, "Post_" + i + "_" + s, new Vector3(px, bottom + hgt * 0.5f, localZ), new Vector3(0.16f, hgt, 0.16f), woodMat, null, false);
+                }
+            }
+            // небольшие бортики-перила по краям (низкие, чтобы не закрывали вид)
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float px = s * (width * 0.5f - 0.06f);
+                CreateBox(root.transform, "EdgeRail_" + s, new Vector3(px, deckY + 0.32f, 0f), new Vector3(0.1f, 0.1f, len), woodMat, null, false);
+                int postsR = Mathf.Max(2, Mathf.RoundToInt(len / 3.0f));
+                for (int i = 0; i <= postsR; i++)
+                {
+                    float localZ = -len * 0.5f + 0.2f + (len - 0.4f) * i / postsR;
+                    CreateBox(root.transform, "RailPost_" + s + "_" + i, new Vector3(px, deckY + 0.16f, localZ), new Vector3(0.11f, 0.48f, 0.11f), woodMat, null, false);
+                }
+            }
+        }
+    }
+
+    private static void BuildGates(Terrain terrain, Transform parent, Material stoneMat, Material stoneDarkMat)
+    {
+        float y = SampleHeight(_heightsMeters, PGates.x, PGates.y);
+        Vector2 dir = (PAltar - PGates).normalized;
         float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
         GameObject root = new GameObject("SacredGrove_Gates");
-        SceneManager.MoveGameObjectToScene(root, SceneManager.GetActiveScene());
+        SceneManager.MoveGameObjectToScene(root, _buildScene);
         root.transform.SetParent(parent, false);
         root.transform.position = new Vector3(PGates.x, y, PGates.y);
         root.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-        // Врата поперёк ущелья: локальная X — поперёк прохода
         CreateBox(root.transform, "PillarLeft", new Vector3(-3.2f, 3.2f, 0f), new Vector3(2.0f, 6.4f, 2.0f), stoneMat);
         CreateBox(root.transform, "PillarRight", new Vector3(3.2f, 3.2f, 0f), new Vector3(2.0f, 6.4f, 2.0f), stoneMat);
         CreateBox(root.transform, "Lintel", new Vector3(0f, 6.8f, 0f), new Vector3(8.8f, 1.2f, 2.0f), stoneMat);
-        CreateBox(root.transform, "GateLeafLeft", new Vector3(-1.5f, 2.2f, 0f), new Vector3(2.6f, 4.2f, 0.25f), stoneMat);
-        CreateBox(root.transform, "GateLeafRight", new Vector3(1.5f, 2.2f, 0f), new Vector3(2.6f, 4.2f, 0.25f), stoneMat);
+        CreateBox(root.transform, "GateLeafLeft", new Vector3(-1.5f, 2.2f, 0f), new Vector3(2.6f, 4.2f, 0.25f), stoneDarkMat);
+        CreateBox(root.transform, "GateLeafRight", new Vector3(1.5f, 2.2f, 0f), new Vector3(2.6f, 4.2f, 0.25f), stoneDarkMat);
     }
 
-    private static void BuildIdol(Terrain terrain, Transform parent, Material stoneMat)
+    private static void BuildIdol(Terrain terrain, Transform parent, Material stoneMat, Material stoneDarkMat)
     {
-        float y = terrain.SampleHeight(new Vector3(PIdol.x, 0f, PIdol.y)) + terrain.transform.position.y;
+        float y = SampleHeight(_heightsMeters, PIdol.x, PIdol.y);
         GameObject root = new GameObject("Idol_Ushkong");
-        SceneManager.MoveGameObjectToScene(root, SceneManager.GetActiveScene());
+        SceneManager.MoveGameObjectToScene(root, _buildScene);
         root.transform.SetParent(parent, false);
         root.transform.position = new Vector3(PIdol.x, y, PIdol.y);
-        CreatePrimitive(root.transform, PrimitiveType.Cylinder, "Pedestal", new Vector3(0f, 0.8f, 0f), new Vector3(2.2f, 0.8f, 2.2f), stoneMat);
+        root.transform.localScale = Vector3.one * 1.35f;
+        CreatePrimitive(root.transform, PrimitiveType.Cylinder, "Pedestal", new Vector3(0f, 0.8f, 0f), new Vector3(2.2f, 0.8f, 2.2f), stoneDarkMat);
         CreateBox(root.transform, "Torso", new Vector3(0f, 2.9f, 0f), new Vector3(1.7f, 3.4f, 1.5f), stoneMat);
         CreatePrimitive(root.transform, PrimitiveType.Sphere, "Head", new Vector3(0f, 5.25f, 0f), new Vector3(1.4f, 1.6f, 1.4f), stoneMat);
         CreateBox(root.transform, "HornLeft", new Vector3(-0.85f, 6.15f, 0f), new Vector3(0.28f, 1.4f, 0.28f), stoneMat, Quaternion.Euler(0f, 0f, 25f));
         CreateBox(root.transform, "HornRight", new Vector3(0.85f, 6.15f, 0f), new Vector3(0.28f, 1.4f, 0.28f), stoneMat, Quaternion.Euler(0f, 0f, -25f));
     }
 
-    private static void BuildAltar(Terrain terrain, Transform parent, Material stoneMat)
+    private static void BuildAltar(Terrain terrain, Transform parent, Material stoneMat, Material stoneDarkMat)
     {
-        float y = terrain.SampleHeight(new Vector3(PAltar.x, 0f, PAltar.y)) + terrain.transform.position.y;
+        float y = SampleHeight(_heightsMeters, PAltar.x, PAltar.y);
         GameObject root = new GameObject("SacredGrove_Altar");
-        SceneManager.MoveGameObjectToScene(root, SceneManager.GetActiveScene());
+        SceneManager.MoveGameObjectToScene(root, _buildScene);
         root.transform.SetParent(parent, false);
         root.transform.position = new Vector3(PAltar.x, y, PAltar.y);
         CreateBox(root.transform, "Base", new Vector3(0f, 0.45f, 0f), new Vector3(2.6f, 0.9f, 1.5f), stoneMat);
-        CreateBox(root.transform, "Top", new Vector3(0f, 1.05f, 0f), new Vector3(2.1f, 0.3f, 1.15f), stoneMat);
+        CreateBox(root.transform, "Top", new Vector3(0f, 1.05f, 0f), new Vector3(2.1f, 0.3f, 1.15f), stoneDarkMat);
         CreateBox(root.transform, "PillarLeft", new Vector3(-1.5f, 1.5f, 0f), new Vector3(0.45f, 3.0f, 0.45f), stoneMat);
         CreateBox(root.transform, "PillarRight", new Vector3(1.5f, 1.5f, 0f), new Vector3(0.45f, 3.0f, 0.45f), stoneMat);
     }
 
     private static void BuildCamp(Terrain terrain, Transform parent, Material woodMat, Material stoneMat, Material fireMat)
     {
-        Vector2 p = new Vector2(368f, 576f);
-        float y = terrain.SampleHeight(new Vector3(p.x, 0f, p.y)) + terrain.transform.position.y;
+        float y = SampleHeight(_heightsMeters, PCamp.x, PCamp.y);
         GameObject root = new GameObject("GnidaCamp");
-        SceneManager.MoveGameObjectToScene(root, SceneManager.GetActiveScene());
+        SceneManager.MoveGameObjectToScene(root, _buildScene);
         root.transform.SetParent(parent, false);
-        root.transform.position = new Vector3(p.x, y, p.y);
+        root.transform.position = new Vector3(PCamp.x, y, PCamp.y);
         CreatePrimitive(root.transform, PrimitiveType.Cylinder, "FireRing", new Vector3(0f, 0.15f, 0f), new Vector3(1.3f, 0.1f, 1.3f), stoneMat);
         CreateBox(root.transform, "Log1", new Vector3(0f, 0.35f, 0f), new Vector3(1.2f, 0.18f, 0.18f), woodMat, Quaternion.Euler(0f, 20f, 15f));
         CreateBox(root.transform, "Log2", new Vector3(0f, 0.42f, 0f), new Vector3(1.2f, 0.18f, 0.18f), woodMat, Quaternion.Euler(0f, 70f, -15f));
         CreatePrimitive(root.transform, PrimitiveType.Sphere, "FireGlow", new Vector3(0f, 0.65f, 0f), new Vector3(0.45f, 0.7f, 0.45f), fireMat);
-        CreateBox(root.transform, "Tent", new Vector3(2.6f, 1.2f, 0f), new Vector3(2.6f, 2.4f, 2.8f), woodMat, Quaternion.Euler(0f, 0f, 0f));
+        CreateBox(root.transform, "Tent", new Vector3(2.6f, 1.2f, 0f), new Vector3(2.6f, 2.4f, 2.8f), woodMat);
     }
 
-    private static void CreatePoi(Transform parent, string name, Vector2 pos, Terrain terrain)
+    private static void BuildTomb(Terrain terrain, Transform parent, Material woodMat, Material stoneMat, Material stoneDarkMat)
     {
-        float y = terrain.SampleHeight(new Vector3(pos.x, 0f, pos.y)) + terrain.transform.position.y;
-        GameObject go = new GameObject(name);
-        SceneManager.MoveGameObjectToScene(go, SceneManager.GetActiveScene());
-        go.transform.SetParent(parent, false);
-        go.transform.position = new Vector3(pos.x, y + 0.5f, pos.y);
+        float y = SampleHeight(_heightsMeters, PTomb.x, PTomb.y);
+        GameObject root = new GameObject("Tomb_Paskuda");
+        SceneManager.MoveGameObjectToScene(root, _buildScene);
+        root.transform.SetParent(parent, false);
+        root.transform.position = new Vector3(PTomb.x, y, PTomb.y);
+        root.transform.rotation = Quaternion.Euler(0f, 35f, 0f);
+
+        // Надгробная плита и крест
+        CreateBox(root.transform, "GraveSlab", new Vector3(0f, 0.22f, 0f), new Vector3(1.15f, 0.44f, 2.4f), stoneDarkMat);
+        CreateBox(root.transform, "CrossVertical", new Vector3(0f, 1.75f, -0.95f), new Vector3(0.20f, 2.6f, 0.20f), woodMat);
+        CreateBox(root.transform, "CrossBeam", new Vector3(0f, 2.35f, -0.95f), new Vector3(1.15f, 0.20f, 0.20f), woodMat);
+        CreateBox(root.transform, "CrossBase", new Vector3(0f, 0.55f, -0.95f), new Vector3(0.65f, 0.55f, 0.65f), stoneMat);
+        // Каменная оградка-валуны
+        CreateBox(root.transform, "StoneLeft", new Vector3(-1.25f, 0.35f, 0.1f), new Vector3(0.55f, 0.7f, 1.1f), stoneMat, Quaternion.Euler(0f, 18f, 0f));
+        CreateBox(root.transform, "StoneRight", new Vector3(1.25f, 0.3f, 0.15f), new Vector3(0.55f, 0.6f, 1.2f), stoneMat, Quaternion.Euler(0f, -22f, 0f));
+        CreateBox(root.transform, "SmallStone", new Vector3(0.9f, 0.15f, -1.15f), new Vector3(0.5f, 0.3f, 0.45f), stoneDarkMat, Quaternion.Euler(0f, 25f, 0f));
     }
 
-    private static GameObject CreateBox(Transform parent, string name, Vector3 localPos, Vector3 size, Material mat, Quaternion? localRot = null)
+    private static void CreateBox(Transform parent, string name, Vector3 localPos, Vector3 size, Material mat, Quaternion? localRot = null, bool worldSpacePos = false)
     {
         GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
         go.name = name;
-        SceneManager.MoveGameObjectToScene(go, SceneManager.GetActiveScene());
+        SceneManager.MoveGameObjectToScene(go, _buildScene);
         go.transform.SetParent(parent, false);
-        go.transform.localPosition = localPos;
+        if (worldSpacePos)
+        {
+            go.transform.position = localPos;
+        }
+        else
+        {
+            go.transform.localPosition = localPos;
+        }
         go.transform.localRotation = localRot ?? Quaternion.identity;
         go.transform.localScale = size;
         go.GetComponent<MeshRenderer>().sharedMaterial = mat;
-        return go;
     }
 
     private static GameObject CreatePrimitive(Transform parent, PrimitiveType type, string name, Vector3 localPos, Vector3 size, Material mat)
     {
         GameObject go = GameObject.CreatePrimitive(type);
         go.name = name;
-        SceneManager.MoveGameObjectToScene(go, SceneManager.GetActiveScene());
+        SceneManager.MoveGameObjectToScene(go, _buildScene);
         go.transform.SetParent(parent, false);
         go.transform.localPosition = localPos;
         go.transform.localScale = size;
         go.GetComponent<MeshRenderer>().sharedMaterial = mat;
         return go;
+    }
+
+    private static void CreatePoi(Transform parent, string name, Vector2 pos, Terrain terrain)
+    {
+        float y = SampleHeight(_heightsMeters, pos.x, pos.y);
+        GameObject go = new GameObject(name);
+        SceneManager.MoveGameObjectToScene(go, _buildScene);
+        go.transform.SetParent(parent, false);
+        go.transform.position = new Vector3(pos.x, y + 0.5f, pos.y);
     }
 
     // ============================================================
@@ -1208,7 +3237,7 @@ public static class TestIslandTerrainBuilder
         player.layer = 8;
         float startY = terrain.SampleHeight(new Vector3(PStart.x, 0f, PStart.y)) + terrain.transform.position.y;
         player.transform.position = new Vector3(PStart.x, startY + 0.5f, PStart.y);
-        player.transform.rotation = Quaternion.Euler(0f, 35f, 0f);
+        player.transform.rotation = Quaternion.Euler(0f, 49f, 0f);
 
         var stats = player.AddComponent<PlayerStats>();
         var stamina = player.AddComponent<PlayerStamina>();
@@ -1293,10 +3322,12 @@ public static class TestIslandTerrainBuilder
             return;
 
         Vector3 startPos = player.transform.position;
+        Vector3 forward = player.transform.forward;
         GameObject camClone = UnityEngine.Object.Instantiate(srcCamera);
         camClone.name = "Main Camera";
         SceneManager.MoveGameObjectToScene(camClone, scene);
-        camClone.transform.position = new Vector3(startPos.x, startPos.y + 3f, startPos.z - 5f);
+        camClone.transform.position = new Vector3(startPos.x, startPos.y + 3f, startPos.z) - forward * 5f;
+        camClone.transform.rotation = Quaternion.Euler(15f, 49f, 0f);
         var cam = camClone.GetComponent<Camera>();
         if (cam != null)
         {
@@ -1304,6 +3335,14 @@ public static class TestIslandTerrainBuilder
             cam.backgroundColor = new Color(0.55f, 0.72f, 0.86f);
             cam.nearClipPlane = 0.2f;
             cam.farClipPlane = 2500f;
+            Type camDataType = FindRuntimeType("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData");
+            if (camDataType != null)
+            {
+                var camData = camClone.GetComponent(camDataType);
+                if (camData == null) camData = camClone.AddComponent(camDataType);
+                var ppProp = camDataType.GetProperty("renderPostProcessing");
+                if (ppProp != null && ppProp.CanWrite) ppProp.SetValue(camData, true, null);
+            }
         }
 
         GameObject cineClone = UnityEngine.Object.Instantiate(srcCine);
@@ -1314,7 +3353,7 @@ public static class TestIslandTerrainBuilder
         {
             SetCinemachineTarget(cineClone, target);
         }
-        cineClone.transform.position = new Vector3(startPos.x, startPos.y + 3f, startPos.z - 5f);
+        cineClone.transform.position = new Vector3(startPos.x, startPos.y + 3f, startPos.z) - forward * 5f;
 
         var controller = player.GetComponent<PlayerController>();
         if (controller != null && camClone != null)
@@ -1323,6 +3362,97 @@ public static class TestIslandTerrainBuilder
             so.FindProperty("cameraTransform").objectReferenceValue = camClone.transform;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
+    }
+
+    private static void CreateDarkPlateauAtmosphere(Scene scene)
+    {
+        Type profileType = FindRuntimeType("UnityEngine.Rendering.VolumeProfile");
+        Type volumeType = FindRuntimeType("UnityEngine.Rendering.Volume");
+        Type colorAdjType = FindRuntimeType("UnityEngine.Rendering.Universal.ColorAdjustments");
+        if (profileType == null || volumeType == null)
+        {
+            Debug.LogWarning("[TestIslandTerrainBuilder] Volume/VolumeProfile не найдены — локальные сумерки не созданы");
+            return;
+        }
+        string profilePath = OutputFolder + "/DarkPlateau_TwilightProfile.asset";
+        var existingProfile = AssetDatabase.LoadAssetAtPath(profilePath, profileType);
+        if (existingProfile != null) AssetDatabase.DeleteAsset(profilePath);
+        var profile = ScriptableObject.CreateInstance(profileType);
+        profile.name = "DarkPlateau_TwilightProfile";
+        AssetDatabase.CreateAsset(profile, profilePath);
+
+        if (colorAdjType != null)
+        {
+            var addMethod = profileType.GetMethod("Add", new[] { typeof(Type), typeof(bool) });
+            object ca = addMethod != null ? addMethod.Invoke(profile, new object[] { colorAdjType, true }) : null;
+            if (ca != null)
+            {
+                var caObj = ca as UnityEngine.Object;
+                if (caObj != null) AssetDatabase.AddObjectToAsset(caObj, profile);
+                var activeProp = colorAdjType.GetProperty("active");
+                if (activeProp != null && activeProp.CanWrite) activeProp.SetValue(ca, true, null);
+                SetVolumeParamReflect(ca, "postExposure", -1.15f);
+                SetVolumeParamReflect(ca, "colorFilter", new Color(0.54f, 0.66f, 0.84f, 1f));
+                SetVolumeParamReflect(ca, "saturation", -24f);
+                SetVolumeParamReflect(ca, "contrast", 10f);
+                if (caObj != null) EditorUtility.SetDirty(caObj);
+            }
+        }
+        EditorUtility.SetDirty(profile);
+
+        var go = new GameObject("DarkPlateau_TwilightVolume");
+        SceneManager.MoveGameObjectToScene(go, scene);
+        go.transform.position = new Vector3(100f, 45f, 475f);
+        var box = go.AddComponent<BoxCollider>();
+        box.isTrigger = true;
+        box.size = new Vector3(190f, 130f, 345f);
+        var vol = go.AddComponent(volumeType);
+        SetMemberReflect(vol, "isGlobal", false);
+        SetMemberReflect(vol, "priority", 10f);
+        SetMemberReflect(vol, "blendDistance", 22f);
+        SetMemberReflect(vol, "weight", 1f);
+        SetMemberReflect(vol, "sharedProfile", profile);
+    }
+
+    private static void SetMemberReflect(object obj, string name, object value)
+    {
+        if (obj == null) return;
+        var t = obj.GetType();
+        var p = t.GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
+        if (p != null && p.CanWrite) { p.SetValue(obj, value, null); return; }
+        var f = t.GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        if (f != null) f.SetValue(obj, value);
+    }
+
+    private static void SetVolumeParamReflect(object comp, string name, object value)
+    {
+        if (comp == null) return;
+        var f = comp.GetType().GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        if (f == null) return;
+        var param = f.GetValue(comp);
+        if (param == null) return;
+        try
+        {
+            var m = param.GetType().GetMethod("Override", BindingFlags.Public | BindingFlags.Instance);
+            if (m != null) m.Invoke(param, new[] { value });
+        }
+        catch { }
+        try
+        {
+            var vp = param.GetType().GetProperty("value", BindingFlags.Public | BindingFlags.Instance);
+            if (vp != null && vp.CanWrite) vp.SetValue(param, value, null);
+        }
+        catch { }
+    }
+
+    private static Type FindRuntimeType(string fullName)
+    {
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            Type t = asm.GetType(fullName);
+            if (t != null) return t;
+        }
+        return null;
     }
 
     private static void SetCinemachineTarget(GameObject cineObject, Transform target)
@@ -1368,14 +3498,14 @@ public static class TestIslandTerrainBuilder
     private static GameObject CreateChild(Transform parent, string name)
     {
         var go = new GameObject(name);
-        SceneManager.MoveGameObjectToScene(go, SceneManager.GetActiveScene());
+        SceneManager.MoveGameObjectToScene(go, _buildScene);
         go.transform.SetParent(parent, false);
         return go;
     }
 
     private static float RiverX(float z)
     {
-        return 700f + 35f * Mathf.Sin((z - 100f) * 0.008f) + 12f * Mathf.Sin(z * 0.025f);
+        return 490f + 24.5f * Mathf.Sin((z - 70f) * 0.0114286f) + 8.4f * Mathf.Sin(z * 0.0357143f);
     }
 
     private static float Dist(float x, float z, float ax, float az)
@@ -1398,12 +3528,21 @@ public static class TestIslandTerrainBuilder
     private static float RoadDistance(Vector2 p)
     {
         float min = float.MaxValue;
-        foreach (var road in Roads)
+        if (_roads == null) return min;
+        foreach (var road in _roads)
         {
             for (int s = 0; s < road.Points.Length - 1; s++)
             {
                 Vector2 a = road.Points[s];
                 Vector2 b = road.Points[s + 1];
+                if (road.FadeOutEnd)
+                {
+                    float abx = b.x - a.x;
+                    float abz = b.y - a.y;
+                    float lenSq = Mathf.Max(0.0001f, abx * abx + abz * abz);
+                    float tLoc = Mathf.Clamp01(((p.x - a.x) * abx + (p.y - a.y) * abz) / lenSq);
+                    if (RoadProgress(road, s, tLoc) > 0.84f) continue;
+                }
                 float d = DistToSegment(p.x, p.y, a.x, a.y, b.x, b.y);
                 if (d < min) min = d;
             }
@@ -1414,20 +3553,106 @@ public static class TestIslandTerrainBuilder
     private static float RoadWeight(float x, float z)
     {
         float best = 0f;
-        foreach (var road in Roads)
+        if (_roads == null) return 0f;
+        foreach (var road in _roads)
         {
             float maxDist = road.HalfWidth + road.Shoulder;
             for (int s = 0; s < road.Points.Length - 1; s++)
             {
                 Vector2 a = road.Points[s];
                 Vector2 b = road.Points[s + 1];
+                float abx = b.x - a.x;
+                float abz = b.y - a.y;
+                float lenSq = Mathf.Max(0.0001f, abx * abx + abz * abz);
+                float tLoc = Mathf.Clamp01(((x - a.x) * abx + (z - a.y) * abz) / lenSq);
+                float fade = RoadFade(road, s, tLoc);
+                if (fade <= 0.001f) continue;
                 float d = DistToSegment(x, z, a.x, a.y, b.x, b.y);
                 if (d > maxDist) continue;
-                float w = 1f - Smooth(road.HalfWidth * 0.8f, road.HalfWidth * 1.45f, d);
+                float w = (1f - Smooth(road.HalfWidth * 0.8f, road.HalfWidth * 1.45f, d)) * fade;
                 if (w > best) best = w;
             }
         }
         return Mathf.Clamp01(best);
+    }
+
+    private static float[] BuildCumulativeLengths(Vector2[] pts)
+    {
+        float[] cum = new float[pts.Length];
+        for (int i = 1; i < pts.Length; i++)
+            cum[i] = cum[i - 1] + Vector2.Distance(pts[i - 1], pts[i]);
+        return cum;
+    }
+
+    private static void GroveProject(float x, float z, out float t, out float dist)
+    {
+        float bestDistSq = float.MaxValue;
+        float bestArc = 0f;
+        bool behindStart = false;
+        for (int i = 0; i < GroveLine.Length - 1; i++)
+        {
+            Vector2 a = GroveLine[i];
+            Vector2 b = GroveLine[i + 1];
+            float abx = b.x - a.x;
+            float abz = b.y - a.y;
+            float lenSq = abx * abx + abz * abz;
+            float dot = (x - a.x) * abx + (z - a.y) * abz;
+            float u = lenSq > 0.0001f ? Mathf.Clamp01(dot / lenSq) : 0f;
+            float px = a.x + abx * u;
+            float pz = a.y + abz * u;
+            float dx = x - px;
+            float dz = z - pz;
+            float dsq = dx * dx + dz * dz;
+            if (dsq < bestDistSq)
+            {
+                bestDistSq = dsq;
+                bestArc = GroveCum[i] + Mathf.Sqrt(lenSq) * u;
+                behindStart = (i == 0 && dot < 0f);
+            }
+        }
+        dist = Mathf.Sqrt(bestDistSq);
+        if (behindStart) bestArc = -dist;
+        t = GroveLength > 0.0001f ? bestArc / GroveLength : 0f;
+    }
+
+    private static void GrovePointAt(float t, out float x, out float z)
+    {
+        float target = Mathf.Clamp01(t) * GroveLength;
+        for (int i = 0; i < GroveLine.Length - 1; i++)
+        {
+            if (GroveCum[i + 1] >= target || i == GroveLine.Length - 2)
+            {
+                float segLen = GroveCum[i + 1] - GroveCum[i];
+                float u = segLen > 0.0001f ? Mathf.Clamp01((target - GroveCum[i]) / segLen) : 0f;
+                Vector2 p = Vector2.Lerp(GroveLine[i], GroveLine[i + 1], u);
+                x = p.x; z = p.y;
+                return;
+            }
+        }
+        x = GroveLine[GroveLine.Length - 1].x;
+        z = GroveLine[GroveLine.Length - 1].y;
+    }
+
+    private static void GroveTangentAt(float t, out float tx, out float tz)
+    {
+        float target = Mathf.Clamp01(t) * GroveLength;
+        for (int i = 0; i < GroveLine.Length - 1; i++)
+        {
+            if (GroveCum[i + 1] >= target || i == GroveLine.Length - 2)
+            {
+                Vector2 dir = (GroveLine[i + 1] - GroveLine[i]).normalized;
+                tx = dir.x; tz = dir.y;
+                return;
+            }
+        }
+        tx = 0f; tz = 1f;
+    }
+
+    private static float GroveHalfWidth(float t)
+    {
+        float open = Smooth(0.015f, 0.14f, t);
+        float close = Smooth(0.90f, 1.0f, t);
+        return 5.5f + 32.5f * open - 10f * close;
     }
 
     private static float EllipseMask(float x, float z, float cx, float cz, float rx, float rz)
@@ -1492,6 +3717,41 @@ public static class TestIslandTerrainBuilder
         AssetDatabase.CreateFolder(parent, name);
     }
 
+    private static Texture2D CreateCropTexture()
+    {
+        int size = 512;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
+        tex.name = "T_CropField";
+        var px = new Color[size * size];
+        Color dark = new Color(0.32f, 0.22f, 0.07f, 1f);
+        Color mid = new Color(0.58f, 0.42f, 0.14f, 1f);
+        Color light = new Color(0.86f, 0.72f, 0.34f, 1f);
+        for (int y = 0; y < size; y++)
+        {
+            float fy = y / (float)size;
+            for (int x = 0; x < size; x++)
+            {
+                float fx = x / (float)size;
+                // Полосы-ряды злаков (периодические по обеим осям для бесшовной тайлинг-текстуры)
+                float row = 0.5f + 0.5f * Mathf.Sin((fy * Mathf.PI * 2f) * 9f + Mathf.Sin(fx * Mathf.PI * 2f) * 1.2f);
+                float n = Fbm(fx * 7f + 3f, fy * 7f + 7f, 3);
+                float n2 = Mathf.PerlinNoise(fx * 38f + 11f, fy * 38f + 2f);
+                float t = Mathf.Clamp01(n * 0.64f + row * 0.36f);
+                Color c = Color.Lerp(dark, mid, t);
+                c = Color.Lerp(c, light, Mathf.Clamp01((n2 - 0.4f) * 1.3f + (row - 0.5f) * 0.35f));
+                if (n2 > 0.73f) c *= 0.82f;
+                c.a = 1f;
+                px[y * size + x] = c;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply(true, false);
+        tex.wrapMode = TextureWrapMode.Repeat;
+        tex.filterMode = FilterMode.Bilinear;
+        AssetDatabase.CreateAsset(tex, OutputFolder + "/T_CropField.asset");
+        return tex;
+    }
+
     private static Material CreateLitMaterial(string name, Color color)
     {
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
@@ -1500,6 +3760,22 @@ public static class TestIslandTerrainBuilder
         if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
         if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
         AssetDatabase.CreateAsset(mat, OutputFolder + "/" + name + ".mat");
+        return mat;
+    }
+
+    private static Material CreateWaterVariant(string name, Material source, Color color, Color fadeColor, float depthFade, float normalStrength, Color foamColor)
+    {
+        if (source == null) return null;
+        var mat = new Material(source) { name = name };
+        if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
+        if (mat.HasProperty("_FadeColor")) mat.SetColor("_FadeColor", fadeColor);
+        if (mat.HasProperty("_DepthFadeDistance")) mat.SetFloat("_DepthFadeDistance", depthFade);
+        if (mat.HasProperty("_NormalStrength")) mat.SetFloat("_NormalStrength", normalStrength);
+        if (mat.HasProperty("_FoamColor")) mat.SetColor("_FoamColor", foamColor);
+        string path = OutputFolder + "/" + name + ".mat";
+        var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (existing != null) AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(mat, path);
         return mat;
     }
 
