@@ -71,15 +71,3 @@ $RECYCLE.BIN/
 artifacts/
 publish/
 
-# ==========================================
-# Local AI agent tooling (do not commit)
-# ==========================================
-.opencode/
-opencode.json
-opencode.jsonc
-opencode.local.json
-.claude/
-.agents/
-AGENTS.md
-CLAUDE.md
-.mcp.json
