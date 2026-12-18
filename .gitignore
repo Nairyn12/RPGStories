@@ -71,3 +71,7 @@ $RECYCLE.BIN/
 artifacts/
 publish/
 
+# Local oversized HDRI skybox (exceeds GitHub 100 MB limit; kept on disk only)
+UNS_HDRI.hdr
+UNS_HDRI.hdr.meta
+
