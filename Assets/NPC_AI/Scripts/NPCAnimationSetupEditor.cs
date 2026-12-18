@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -14,6 +15,33 @@ namespace Game.RPG.NPC.Editor
         private const string ControllerPath = AnimationFolder + "/NPCAnimator.controller";
         private const string IdleClipPath = AnimationFolder + "/NPCIdle.anim";
 
+        private static readonly (string FileName, string StateName)[] ImportedStates =
+        {
+            ("Paladin J Nordstrom@Drunk Walking Turn.fbx", "DrunkWalkingTurn"),
+            ("Paladin J Nordstrom@Injured Walking.fbx", "InjuredWalking"),
+            ("Paladin J Nordstrom@Iv Pole Walking.fbx", "PoleWalking"),
+            ("Paladin J Nordstrom@Left Strafe Walking.fbx", "LeftStrafeWalking"),
+            ("Paladin J Nordstrom@Lying Down.fbx", "LyingDown"),
+            ("Paladin J Nordstrom@Right Strafe Walking.fbx", "RightStrafeWalking"),
+            ("Paladin J Nordstrom@Running (1).fbx", "Running1"),
+            ("Paladin J Nordstrom@Running (2).fbx", "Running2"),
+            ("Paladin J Nordstrom@Running.fbx", "Running"),
+            ("Paladin J Nordstrom@Start Walking.fbx", "StartWalking"),
+            ("Paladin J Nordstrom@Stop Walking.fbx", "StopWalking"),
+            ("Paladin J Nordstrom@Walking.fbx", "Walking"),
+            ("Sit To Stand.fbx", "SitToStand"),
+            ("Sitting (1).fbx", "Sitting1"),
+            ("Sitting Idle (1).fbx", "SittingIdle1"),
+            ("Sitting Idle (2).fbx", "SittingIdle2"),
+            ("Sitting Idle.fbx", "SittingIdle"),
+            ("Sitting Talking.fbx", "SittingTalking"),
+            ("Sitting.fbx", "Sitting"),
+            ("Stand To Sit.fbx", "StandToSit"),
+            ("Talking (1).fbx", "Talking1"),
+            ("Talking.fbx", "Talking"),
+            ("Thoughtful Head Nod.fbx", "ThoughtfulHeadNod")
+        };
+
         [MenuItem("Tools/NPC AI/Configure Animations and Controller")]
         public static void Configure()
         {
@@ -28,7 +56,7 @@ namespace Game.RPG.NPC.Editor
             BuildController();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[NPC AI] Humanoid-клипы и NPCAnimator.controller настроены.");
+            Debug.Log("[NPC AI] Все Humanoid-клипы добавлены в NPCAnimator.controller.");
         }
 
         private static void ConfigureAnimationImports(Avatar avatar)
@@ -60,70 +88,25 @@ namespace Game.RPG.NPC.Editor
 
         private static void BuildController()
         {
-            AssetDatabase.DeleteAsset(ControllerPath);
-            AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
-            controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
-            controller.AddParameter("Sit", AnimatorControllerParameterType.Trigger);
-            controller.AddParameter("Stand", AnimatorControllerParameterType.Trigger);
-            controller.AddParameter("Talk", AnimatorControllerParameterType.Trigger);
-            controller.AddParameter("Sleep", AnimatorControllerParameterType.Bool);
-            controller.AddParameter("IsSitting", AnimatorControllerParameterType.Bool);
-            controller.AddParameter("Activity", AnimatorControllerParameterType.Int);
+            AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+            if (controller == null)
+                controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
 
-            AnimationClip idle = GetOrCreateIdleClip();
-            AnimationClip walk = LoadClip("Paladin J Nordstrom@Walking.fbx");
-            AnimationClip run = LoadClip("Paladin J Nordstrom@Running.fbx");
-            AnimationClip standToSit = LoadClip("Stand To Sit.fbx");
-            AnimationClip sittingIdle = LoadClip("Sitting Idle.fbx");
-            AnimationClip sitToStand = LoadClip("Sit To Stand.fbx");
-            AnimationClip talking = LoadClip("Talking.fbx");
-            AnimationClip sittingTalking = LoadClip("Sitting Talking.fbx");
-            AnimationClip lyingDown = LoadClip("Paladin J Nordstrom@Lying Down.fbx");
-
+            controller.parameters = Array.Empty<AnimatorControllerParameter>();
             AnimatorStateMachine stateMachine = controller.layers[0].stateMachine;
-            AnimatorState locomotion = stateMachine.AddState("Locomotion");
-            AnimatorState sitDown = AddState(stateMachine, "StandToSit", standToSit);
-            AnimatorState sitting = AddState(stateMachine, "SittingIdle", sittingIdle);
-            AnimatorState standUp = AddState(stateMachine, "SitToStand", sitToStand);
-            AnimatorState talk = AddState(stateMachine, "Talking", talking);
-            AnimatorState seatedTalk = AddState(stateMachine, "SittingTalking", sittingTalking);
-            AnimatorState sleep = AddState(stateMachine, "Sleeping", lyingDown);
-            stateMachine.defaultState = locomotion;
+            stateMachine.states = Array.Empty<ChildAnimatorState>();
+            stateMachine.stateMachines = Array.Empty<ChildAnimatorStateMachine>();
+            stateMachine.anyStateTransitions = Array.Empty<AnimatorStateTransition>();
+            stateMachine.entryTransitions = Array.Empty<AnimatorTransition>();
 
-            BlendTree locomotionTree = new BlendTree
-            {
-                name = "Locomotion Blend Tree",
-                blendType = BlendTreeType.Simple1D,
-                blendParameter = "Speed",
-                useAutomaticThresholds = false
-            };
-            AssetDatabase.AddObjectToAsset(locomotionTree, controller);
-            locomotionTree.AddChild(idle, 0f);
-            locomotionTree.AddChild(walk, 0.42f);
-            locomotionTree.AddChild(run, 1f);
-            locomotion.motion = locomotionTree;
+            AnimatorState idle = AddState(stateMachine, "NPCIdle", GetOrCreateIdleClip());
+            stateMachine.defaultState = idle;
 
-            AddConditionTransition(locomotion, sitDown, "Sit", AnimatorConditionMode.If, false);
-            AddExitTransition(sitDown, sitting);
-            AddConditionTransition(sitting, standUp, "Stand", AnimatorConditionMode.If, false);
-            AddExitTransition(standUp, locomotion);
+            foreach ((string fileName, string stateName) in ImportedStates)
+                AddState(stateMachine, stateName, LoadClip(fileName));
 
-            AnimatorStateTransition toTalk = stateMachine.AddAnyStateTransition(talk);
-            ConfigureImmediateTransition(toTalk);
-            toTalk.AddCondition(AnimatorConditionMode.If, 0f, "Talk");
-            toTalk.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsSitting");
-            AddExitTransition(talk, locomotion);
-
-            AnimatorStateTransition toSeatedTalk = stateMachine.AddAnyStateTransition(seatedTalk);
-            ConfigureImmediateTransition(toSeatedTalk);
-            toSeatedTalk.AddCondition(AnimatorConditionMode.If, 0f, "Talk");
-            toSeatedTalk.AddCondition(AnimatorConditionMode.If, 0f, "IsSitting");
-            AddExitTransition(seatedTalk, sitting);
-
-            AnimatorStateTransition toSleep = stateMachine.AddAnyStateTransition(sleep);
-            ConfigureImmediateTransition(toSleep);
-            toSleep.AddCondition(AnimatorConditionMode.If, 0f, "Sleep");
-            AddConditionTransition(sleep, locomotion, "Sleep", AnimatorConditionMode.IfNot, false);
+            EditorUtility.SetDirty(controller);
+            EditorUtility.SetDirty(stateMachine);
         }
 
         private static AnimatorState AddState(AnimatorStateMachine stateMachine, string name, Motion motion)
@@ -131,33 +114,6 @@ namespace Game.RPG.NPC.Editor
             AnimatorState state = stateMachine.AddState(name);
             state.motion = motion;
             return state;
-        }
-
-        private static void AddConditionTransition(
-            AnimatorState from,
-            AnimatorState to,
-            string parameter,
-            AnimatorConditionMode mode,
-            bool hasExitTime)
-        {
-            AnimatorStateTransition transition = from.AddTransition(to);
-            transition.hasExitTime = hasExitTime;
-            transition.duration = 0.15f;
-            transition.AddCondition(mode, 0f, parameter);
-        }
-
-        private static void AddExitTransition(AnimatorState from, AnimatorState to)
-        {
-            AnimatorStateTransition transition = from.AddTransition(to);
-            transition.hasExitTime = true;
-            transition.exitTime = 0.95f;
-            transition.duration = 0.15f;
-        }
-
-        private static void ConfigureImmediateTransition(AnimatorStateTransition transition)
-        {
-            transition.hasExitTime = false;
-            transition.duration = 0.15f;
         }
 
         private static AnimationClip GetOrCreateIdleClip()

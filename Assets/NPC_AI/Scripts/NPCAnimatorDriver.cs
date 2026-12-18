@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Game.RPG.NPC
@@ -5,65 +6,106 @@ namespace Game.RPG.NPC
     [RequireComponent(typeof(Animator))]
     public sealed class NPCAnimatorDriver : MonoBehaviour
     {
-        private static readonly int SpeedHash = Animator.StringToHash("Speed");
-        private static readonly int SitHash = Animator.StringToHash("Sit");
-        private static readonly int StandHash = Animator.StringToHash("Stand");
-        private static readonly int TalkHash = Animator.StringToHash("Talk");
-        private static readonly int SleepHash = Animator.StringToHash("Sleep");
-        private static readonly int IsSittingHash = Animator.StringToHash("IsSitting");
-        private static readonly int ActivityHash = Animator.StringToHash("Activity");
+        [SerializeField, Min(0f)] private float transitionDuration = 0.15f;
 
+        private readonly HashSet<string> _missingStates = new();
         private Animator _animator;
+        private NPCAnimationProfile _profile = new();
+        private string _currentState;
+        private bool _locomotionEnabled = true;
+        private bool _isSitting;
 
         private void Awake()
         {
             _animator = GetComponent<Animator>();
         }
 
+        public void Configure(NPCAnimationProfile profile)
+        {
+            _profile = profile ?? new NPCAnimationProfile();
+        }
+
+        public void BeginTravel()
+        {
+            _locomotionEnabled = true;
+            _isSitting = false;
+        }
+
         public void SetMovementSpeed(float currentSpeed, float runSpeed)
         {
+            if (!_locomotionEnabled)
+                return;
+
             float normalizedSpeed = runSpeed > 0f ? Mathf.Clamp01(currentSpeed / runSpeed) : 0f;
-            _animator.SetFloat(SpeedHash, normalizedSpeed, 0.1f, Time.deltaTime);
+            if (normalizedSpeed < 0.05f)
+                PlayState(_profile.IdleState);
+            else if (normalizedSpeed < 0.7f)
+                PlayState(_profile.WalkState);
+            else
+                PlayState(_profile.RunState);
         }
 
         public void SetActivity(NPCActionType action)
         {
-            _animator.SetInteger(ActivityHash, (int)action);
+            _locomotionEnabled = false;
+            PlayState(_profile.GetActionState(action));
         }
 
         public void BeginSit()
         {
-            ResetTransientTriggers();
-            _animator.SetTrigger(SitHash);
+            _locomotionEnabled = false;
+            PlayState(_profile.SitDownState);
         }
 
         public void SetSitting(bool value)
         {
-            _animator.SetBool(IsSittingHash, value);
+            _isSitting = value;
+            _locomotionEnabled = false;
+            if (value)
+                PlayState(_profile.SittingIdleState);
         }
 
         public void BeginStand()
         {
-            ResetTransientTriggers();
-            _animator.SetTrigger(StandHash);
+            _locomotionEnabled = false;
+            PlayState(_profile.StandUpState);
         }
 
         public void SetSleeping(bool value)
         {
-            _animator.SetBool(SleepHash, value);
+            if (!value)
+                return;
+
+            _locomotionEnabled = false;
+            PlayState(_profile.SleepState);
         }
 
         public void BeginTalk()
         {
-            ResetTransientTriggers();
-            _animator.SetTrigger(TalkHash);
+            _locomotionEnabled = false;
+            PlayState(_isSitting ? _profile.SittingTalkState : _profile.TalkState);
         }
 
-        public void ResetTransientTriggers()
+        private void PlayState(string stateName)
         {
-            _animator.ResetTrigger(SitHash);
-            _animator.ResetTrigger(StandHash);
-            _animator.ResetTrigger(TalkHash);
+            if (_animator == null || string.IsNullOrWhiteSpace(stateName) || _currentState == stateName)
+                return;
+
+            int stateHash = Animator.StringToHash($"Base Layer.{stateName}");
+            if (!_animator.HasState(0, stateHash))
+            {
+                if (_missingStates.Add(stateName))
+                    Debug.LogWarning($"[NPCAnimatorDriver] В controller отсутствует state '{stateName}'.", this);
+                return;
+            }
+
+            _animator.CrossFadeInFixedTime(stateHash, transitionDuration);
+            _currentState = stateName;
+        }
+
+        private void OnValidate()
+        {
+            transitionDuration = Mathf.Max(0f, transitionDuration);
         }
     }
 }

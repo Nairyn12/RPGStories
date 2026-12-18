@@ -317,43 +317,29 @@ Blocked
 
 ### 10.1 Общий контроллер
 
-Все NPC используют `NPCAnimator.controller`. Позднее визуальные варианты персонажей могут использовать `AnimatorOverrideController`, не копируя state machine.
+Все NPC используют `NPCAnimator.controller`. Controller содержит отдельные states для `NPCIdle.anim` и всех 23 импортированных FBX-клипов. Animator parameters и вручную настроенные transitions не используются: `NPCAnimatorDriver` выполняет `CrossFadeInFixedTime` только при фактической смене выбранного state.
 
-Параметры:
+### 10.2 Профиль анимаций NPC
 
-```text
-Speed       Float
-Sit         Trigger
-Stand       Trigger
-Talk        Trigger
-Sleep       Bool
-IsSitting   Bool
-Activity    Int
-```
-
-Имена параметров принадлежат `NPCAnimatorDriver`; остальные классы не вызывают Animator напрямую.
-
-### 10.2 Locomotion
-
-Locomotion реализуется 1D Blend Tree:
-
-```text
-Idle → Walk → Run
-```
-
-`Speed` рассчитывается из фактической скорости `NavMeshAgent`, нормализованной относительно настроенной скорости бега. Это исключает выбор Run-анимации, когда агент фактически не движется.
-
-### 10.3 Состояния первой версии
+В `NPCBrain` находится сериализуемый `NPCAnimationProfile`. Inspector показывает отдельные enum-dropdown для:
 
 - Idle;
 - Walk;
 - Run;
-- StandToSit;
-- SittingIdle;
-- SittingTalk;
-- SitToStand;
-- Talking;
-- Lying/Sleeping.
+- Work;
+- Eat;
+- Talk;
+- Stand To Sit;
+- Sitting Idle;
+- Sitting Talk;
+- Sit To Stand;
+- Sleep.
+
+Каждый dropdown содержит только подходящую группу клипов. Поэтому разные NPC могут использовать разные варианты ходьбы, бега, разговора и сидения при одном общем Animator Controller.
+
+### 10.3 Locomotion
+
+`NPCAnimatorDriver` выбирает назначенные в профиле Idle, Walk или Run по фактической скорости `NavMeshAgent`. Текущий state кэшируется, поэтому `CrossFadeInFixedTime` не вызывается каждый кадр.
 
 ### 10.4 Импорт клипов
 
@@ -386,11 +372,12 @@ NPCBrain
 2. назначить созданный `NPCAnimator.controller`;
 3. назначить `NPCScheduleSO`;
 4. задать уникальный `NpcId`;
-5. задать скорости шага и бега;
-6. назначить либо автоматически найти scene-сервисы;
-7. убедиться, что NPC находится на запечённом NavMesh;
-8. создать необходимые `NPCSchedulePoint` и `NPCSeat`;
-9. проверить уникальность всех ID.
+5. настроить dropdown-поля `Animation Profile`;
+6. задать скорости шага и бега;
+7. назначить либо автоматически найти scene-сервисы;
+8. убедиться, что NPC находится на запечённом NavMesh;
+9. создать необходимые `NPCSchedulePoint` и `NPCSeat`;
+10. проверить уникальность всех ID.
 
 Автопоиск сервисов допускается как запасной вариант, но Inspector-ссылки остаются предпочтительными.
 

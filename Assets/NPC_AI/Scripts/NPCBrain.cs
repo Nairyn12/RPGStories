@@ -29,6 +29,9 @@ namespace Game.RPG.NPC
         [SerializeField] private NPCPointRegistry pointRegistry;
         [SerializeField] private NPCAnimatorDriver animatorDriver;
 
+        [Header("Animation Profile")]
+        [SerializeField] private NPCAnimationProfile animationProfile = new();
+
         [Header("Movement")]
         [SerializeField, Min(0.1f)] private float walkSpeed = 1.6f;
         [SerializeField, Min(0.1f)] private float runSpeed = 3.8f;
@@ -75,6 +78,7 @@ namespace Game.RPG.NPC
             _agent = GetComponent<NavMeshAgent>();
             if (animatorDriver == null)
                 animatorDriver = GetComponent<NPCAnimatorDriver>();
+            animatorDriver?.Configure(animationProfile);
         }
 
         private void Start()
@@ -108,8 +112,6 @@ namespace Game.RPG.NPC
 
             if (animatorDriver != null)
             {
-                animatorDriver.ResetTransientTriggers();
-                animatorDriver.SetSleeping(false);
                 animatorDriver.SetSitting(false);
                 animatorDriver.SetMovementSpeed(0f, runSpeed);
             }
@@ -259,9 +261,7 @@ namespace Game.RPG.NPC
 
         private void CleanupCurrentAction()
         {
-            animatorDriver?.SetSleeping(false);
             animatorDriver?.SetSitting(false);
-            animatorDriver?.ResetTransientTriggers();
             ReleaseSeat();
 
             if (_agent.enabled && _agent.isOnNavMesh)
@@ -295,7 +295,7 @@ namespace Game.RPG.NPC
             _agent.isStopped = false;
             _agent.SetPath(path);
             currentState = RuntimeState.Travelling;
-            animatorDriver?.SetActivity(entry.Action);
+            animatorDriver?.BeginTravel();
         }
 
         private float SelectTravelSpeed(NPCScheduleEntry entry, float pathLength)
@@ -435,8 +435,6 @@ namespace Game.RPG.NPC
                 return;
 
             currentAction = _activeEntry.Action;
-            animatorDriver?.SetActivity(currentAction);
-            animatorDriver?.SetSleeping(currentAction == NPCActionType.Sleep);
 
             if (currentAction == NPCActionType.Sit)
             {
@@ -444,8 +442,12 @@ namespace Game.RPG.NPC
                 return;
             }
 
-            if (currentAction == NPCActionType.Talk)
+            if (currentAction == NPCActionType.Sleep)
+                animatorDriver?.SetSleeping(true);
+            else if (currentAction == NPCActionType.Talk)
                 animatorDriver?.BeginTalk();
+            else
+                animatorDriver?.SetActivity(currentAction);
 
             currentState = RuntimeState.PerformingAction;
         }
@@ -532,7 +534,6 @@ namespace Game.RPG.NPC
             blockedReason = reason;
             _nextRetryTime = Time.time + blockedRetryInterval;
 
-            animatorDriver?.SetSleeping(false);
             animatorDriver?.SetSitting(false);
             animatorDriver?.SetMovementSpeed(0f, runSpeed);
 
