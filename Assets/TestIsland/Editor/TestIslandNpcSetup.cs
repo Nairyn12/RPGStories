@@ -31,6 +31,13 @@ namespace Game.TestIsland.EditorTools
         private const string VariantsMaterialsFolder = Root + "/Materials/Variants";
         private const string ControllerPath = Root + "/Animations/NPC_Imitator.controller";
         private const string AtmosphereFolder = Root + "/Atmosphere";
+        // Дизайн-координаты сцены заданы в пространстве 700x700 и сжимаются в мир 550x550.
+        private const float S = TestIslandTerrainBuilder.WorldScale;
+
+        private static Vector2 W(float designX, float designZ)
+        {
+            return new Vector2(designX * S, designZ * S);
+        }
 
         private class RoleDef
         {
@@ -584,81 +591,87 @@ namespace Game.TestIsland.EditorTools
             Transform zonesRoot = NewSceneObject("Zones", npcsRoot.transform).transform;
 
             // --- Места сидения ---
-            SeatInfo benchA = CreateBench("Bench_HunterWife1", new Vector2(568.5f, 332.0f), 90f, seatsRoot);
-            SeatInfo benchB = CreateBench("Bench_HunterWife2", new Vector2(600.5f, 342.0f), 180f, seatsRoot);
-            SeatInfo benchC = CreateBench("Bench_ElderWife", new Vector2(571.5f, 311.0f), 90f, seatsRoot);
-            SeatInfo benchD = CreateBench("Bench_PeasantWife", new Vector2(596.5f, 302.0f), 0f, seatsRoot);
-            SeatInfo stoolTrader = CreateStool("Stool_Trader", new Vector2(610.5f, 310.5f), 270f, seatsRoot);
+            // Координаты деревни заданы в мировом пространстве 550x550 (дома увеличены x1.3,
+            // поэтому лавки и точки обхода вынесены на свободную площадь и восточную/западную/южную полосы).
+            SeatInfo benchA = CreateBench("Bench_HunterWife1", new Vector2(489.8f, 237.0f), 90f, seatsRoot);
+            SeatInfo benchB = CreateBench("Bench_HunterWife2", new Vector2(496.5f, 232.5f), 0f, seatsRoot);
+            SeatInfo benchC = CreateBench("Bench_ElderWife", new Vector2(440.5f, 252.0f), 270f, seatsRoot);
+            SeatInfo benchD = CreateBench("Bench_PeasantWife", new Vector2(463.0f, 221.5f), 180f, seatsRoot);
+            SeatInfo stoolTrader = CreateStool("Stool_Trader", new Vector2(500.2f, 236.8f), 270f, seatsRoot);
 
             // --- Деревня: охотники (маршруты по точкам) ---
-            Transform h1a = CreateMarker(pointsRoot, "Hunter1_A", new Vector2(576f, 344f), 90f);
-            Transform h1b = CreateMarker(pointsRoot, "Hunter1_B", new Vector2(601f, 308f), 180f);
-            Transform h1c = CreateMarker(pointsRoot, "Hunter1_C", new Vector2(562f, 302f), 20f);
-            Transform h1d = CreateMarker(pointsRoot, "Hunter1_D", new Vector2(590f, 350f), 270f);
-            GameObject hunter1 = PlaceNpc("Hunter1", npcs, new Vector2(576f, 344f), 90f);
+            Transform h1a = CreateMarker(pointsRoot, "Hunter1_A", new Vector2(442.5f, 272.0f), 90f);
+            Transform h1b = CreateMarker(pointsRoot, "Hunter1_B", new Vector2(439.5f, 238.0f), 180f);
+            Transform h1c = CreateMarker(pointsRoot, "Hunter1_C", new Vector2(471.0f, 272.0f), 0f);
+            Transform h1d = CreateMarker(pointsRoot, "Hunter1_D", new Vector2(481.0f, 222.5f), 270f);
+            GameObject hunter1 = PlaceNpc("Hunter1", npcs, new Vector2(442.5f, 272.0f), 90f);
             ConfigureNpc(hunter1, NpcStartMode.LoopStops, 1.4f, 2f, false, null,
                 new[] { (h1a, (SimpleNpcSeat)null, 4.5f), (h1b, (SimpleNpcSeat)null, 5.5f), (h1c, (SimpleNpcSeat)null, 4f), (h1d, (SimpleNpcSeat)null, 5f) }, null, 2);
 
-            Transform h2a = CreateMarker(pointsRoot, "Hunter2_A", new Vector2(603f, 346f), 180f);
-            Transform h2b = CreateMarker(pointsRoot, "Hunter2_B", new Vector2(617f, 343f), 270f);
-            Transform h2c = CreateMarker(pointsRoot, "Hunter2_C", new Vector2(594f, 291f), 0f);
-            Transform h2d = CreateMarker(pointsRoot, "Hunter2_D", new Vector2(586f, 354f), 200f);
-            GameObject hunter2 = PlaceNpc("Hunter2", npcs, new Vector2(603f, 346f), 180f);
+            Transform h2a = CreateMarker(pointsRoot, "Hunter2_A", new Vector2(461.5f, 272.5f), 180f);
+            Transform h2b = CreateMarker(pointsRoot, "Hunter2_B", new Vector2(492.5f, 241.5f), 0f);
+            Transform h2c = CreateMarker(pointsRoot, "Hunter2_C", new Vector2(447.0f, 222.0f), 200f);
+            Transform h2d = CreateMarker(pointsRoot, "Hunter2_D", new Vector2(501.5f, 229.5f), 270f);
+            GameObject hunter2 = PlaceNpc("Hunter2", npcs, new Vector2(461.5f, 272.5f), 180f);
             ConfigureNpc(hunter2, NpcStartMode.LoopStops, 1.35f, 2f, false, null,
                 new[] { (h2a, (SimpleNpcSeat)null, 5f), (h2b, (SimpleNpcSeat)null, 4f), (h2c, (SimpleNpcSeat)null, 5.5f), (h2d, (SimpleNpcSeat)null, 4.5f) }, null, 2);
 
             // --- Крестьянин ---
-            Transform pa = CreateMarker(pointsRoot, "Peasant_A", new Vector2(589f, 351f), 180f);
-            Transform pb = CreateMarker(pointsRoot, "Peasant_B", new Vector2(563f, 323f), 80f);
-            Transform pc = CreateMarker(pointsRoot, "Peasant_C", new Vector2(600f, 293f), 0f);
-            Transform pd = CreateMarker(pointsRoot, "Peasant_D", new Vector2(610f, 349f), 270f);
-            GameObject peasant = PlaceNpc("Peasant", npcs, new Vector2(589f, 351f), 180f);
+            Transform pa = CreateMarker(pointsRoot, "Peasant_A", new Vector2(476.5f, 271.5f), 180f);
+            Transform pb = CreateMarker(pointsRoot, "Peasant_B", new Vector2(438.5f, 244.5f), 80f);
+            Transform pc = CreateMarker(pointsRoot, "Peasant_C", new Vector2(473.5f, 222.5f), 0f);
+            Transform pd = CreateMarker(pointsRoot, "Peasant_D", new Vector2(483.5f, 271.0f), 270f);
+            GameObject peasant = PlaceNpc("Peasant", npcs, new Vector2(476.5f, 271.5f), 180f);
             ConfigureNpc(peasant, NpcStartMode.LoopStops, 1.25f, 2f, false, null,
                 new[] { (pa, (SimpleNpcSeat)null, 5f), (pb, (SimpleNpcSeat)null, 6f), (pc, (SimpleNpcSeat)null, 6f), (pd, (SimpleNpcSeat)null, 5f) }, null, 2);
 
             // --- Жёны: сидят на лавках, встают и переходят к точке рядом ---
-            Transform wh1Stand = CreateMarker(pointsRoot, "HunterWife1_Stand", new Vector2(563.5f, 340.5f), 120f);
+            Transform wh1Stand = CreateMarker(pointsRoot, "HunterWife1_Stand", new Vector2(492.5f, 236.5f), 0f);
             GameObject wifeH1 = PlaceNpc("HunterWife1", npcs, new Vector2(benchA.approach.position.x, benchA.approach.position.z), 90f);
             ConfigureNpc(wifeH1, NpcStartMode.LoopStops, 1.15f, 2f, false, null,
                 new[] { (benchA.approach, benchA.seat, 16f), (wh1Stand, (SimpleNpcSeat)null, 7f) }, null, 2);
 
-            Transform wh2Stand = CreateMarker(pointsRoot, "HunterWife2_Stand", new Vector2(607.5f, 347f), 240f);
-            GameObject wifeH2 = PlaceNpc("HunterWife2", npcs, new Vector2(benchB.approach.position.x, benchB.approach.position.z), 180f);
+            Transform wh2Stand = CreateMarker(pointsRoot, "HunterWife2_Stand", new Vector2(499.8f, 233.0f), 240f);
+            GameObject wifeH2 = PlaceNpc("HunterWife2", npcs, new Vector2(benchB.approach.position.x, benchB.approach.position.z), 0f);
             ConfigureNpc(wifeH2, NpcStartMode.LoopStops, 1.15f, 2f, false, null,
                 new[] { (benchB.approach, benchB.seat, 16f), (wh2Stand, (SimpleNpcSeat)null, 7f) }, null, 2);
 
-            Transform ewStand = CreateMarker(pointsRoot, "ElderWife_Stand", new Vector2(565.5f, 305.5f), 45f);
-            GameObject wifeElder = PlaceNpc("ElderWife", npcs, new Vector2(benchC.approach.position.x, benchC.approach.position.z), 90f);
+            Transform ewStand = CreateMarker(pointsRoot, "ElderWife_Stand", new Vector2(438.5f, 256.0f), 45f);
+            GameObject wifeElder = PlaceNpc("ElderWife", npcs, new Vector2(benchC.approach.position.x, benchC.approach.position.z), 270f);
             ConfigureNpc(wifeElder, NpcStartMode.LoopStops, 1.12f, 2f, false, null,
                 new[] { (benchC.approach, benchC.seat, 18f), (ewStand, (SimpleNpcSeat)null, 8f) }, null, 2);
 
-            Transform pwStand = CreateMarker(pointsRoot, "PeasantWife_Stand", new Vector2(599.5f, 307.5f), 20f);
-            GameObject wifePeasant = PlaceNpc("PeasantWife", npcs, new Vector2(benchD.approach.position.x, benchD.approach.position.z), 0f);
+            Transform pwStand = CreateMarker(pointsRoot, "PeasantWife_Stand", new Vector2(466.0f, 220.5f), 20f);
+            GameObject wifePeasant = PlaceNpc("PeasantWife", npcs, new Vector2(benchD.approach.position.x, benchD.approach.position.z), 180f);
             ConfigureNpc(wifePeasant, NpcStartMode.LoopStops, 1.12f, 2f, false, null,
                 new[] { (benchD.approach, benchD.seat, 15f), (pwStand, (SimpleNpcSeat)null, 6f) }, null, 2);
 
             // --- Торговец: сидит на табурете / стоит у товара ---
-            Transform traderStand = CreateMarker(pointsRoot, "Trader_Stand", new Vector2(606f, 312f), 250f);
+            Transform traderStand = CreateMarker(pointsRoot, "Trader_Stand", new Vector2(497.8f, 239.8f), 250f);
             GameObject trader = PlaceNpc("Trader", npcs, new Vector2(stoolTrader.approach.position.x, stoolTrader.approach.position.z), 270f);
             ConfigureNpc(trader, NpcStartMode.LoopStops, 1.15f, 2f, false, null,
                 new[] { (stoolTrader.approach, stoolTrader.seat, 12f), (traderStand, (SimpleNpcSeat)null, 10f) }, null, 2);
 
             // --- Гнида в лагере ---
-            Vector2 gnidaPos = new Vector2(256.5f, 404f);
-            float gnidaYaw = Mathf.Atan2(258f - gnidaPos.x, 403f - gnidaPos.y) * Mathf.Rad2Deg;
+            Vector2 gnidaPos = W(256.5f, 404f);
+            Vector2 gnidaLook = W(258f, 403f);
+            float gnidaYaw = Mathf.Atan2(gnidaLook.x - gnidaPos.x, gnidaLook.y - gnidaPos.y) * Mathf.Rad2Deg;
             GameObject gnida = PlaceNpc("Gnida", npcs, gnidaPos, gnidaYaw);
             ConfigureNpc(gnida, NpcStartMode.Stationary, 1.2f, 2f, false, null, null, null);
 
             // --- Знахарь на островке с Идолом ---
-            Vector3 healerPos3 = OnGround(374.8f, 482.2f);
+            Vector2 healerWorld = W(374.8f, 482.2f);
+            Vector3 healerPos3 = OnGround(healerWorld.x, healerWorld.y);
             Vector2 healerPos = new Vector2(healerPos3.x, healerPos3.z);
-            float healerYaw = Mathf.Atan2(371f - healerPos.x, 483f - healerPos.y) * Mathf.Rad2Deg;
+            Vector2 idolWorld = W(371f, 483f);
+            float healerYaw = Mathf.Atan2(idolWorld.x - healerPos.x, idolWorld.y - healerPos.y) * Mathf.Rad2Deg;
             GameObject healer = PlaceNpc("Healer", npcs, healerPos, healerYaw);
             ConfigureNpc(healer, NpcStartMode.Stationary, 1.0f, 2f, false, null, null, null, 4);
 
             // --- Староста: дорога от дома знахаря через мост в деревню ---
-            Vector2 elderStart = new Vector2(262f, 296.43f);
-            float elderStartYaw = Mathf.Atan2(294f - elderStart.x, 301f - elderStart.y) * Mathf.Rad2Deg;
+            Vector2 elderStart = W(262f, 296.43f);
+            Vector2 elderLook = W(294f, 301f);
+            float elderStartYaw = Mathf.Atan2(elderLook.x - elderStart.x, elderLook.y - elderStart.y) * Mathf.Rad2Deg;
             GameObject elder = PlaceNpc("Elder", npcs, elderStart, elderStartYaw);
             Transform waypointsRoot = NewSceneObject("Elder_Waypoints", pointsRoot).transform;
             Transform[] elderWaypoints = BuildElderWaypoints(waypointsRoot).ToArray();
@@ -668,9 +681,9 @@ namespace Game.TestIsland.EditorTools
             // У каждой зоны своя область навмеша (2/3/4), чтобы перекрывающиеся тайлы
             // не мешали агентам соседних зон искажать маршруты и точки назначения.
             Transform[] villageTargets = CollectTransforms(hunter1, hunter2, peasant, wifeH1, wifeH2, wifeElder, wifePeasant, trader);
-            CreateNavZone(zonesRoot, "NavMeshZone_Village", villageTargets, 100f, 2.5f, 12f, 2);
-            CreateNavZone(zonesRoot, "NavMeshZone_Elder", new[] { elder != null ? elder.transform : null }, 90f, 2.5f, 12f, 3);
-            CreateNavZone(zonesRoot, "NavMeshZone_Healer", new[] { healer != null ? healer.transform : null }, 70f, 2.5f, 15f, 4);
+            CreateNavZone(zonesRoot, "NavMeshZone_Village", villageTargets, 80f, 2.5f, 10f, 2);
+            CreateNavZone(zonesRoot, "NavMeshZone_Elder", new[] { elder != null ? elder.transform : null }, 70f, 2.5f, 10f, 3);
+            CreateNavZone(zonesRoot, "NavMeshZone_Healer", new[] { healer != null ? healer.transform : null }, 55f, 2.5f, 15f, 4);
 
             // --- UI-подпись при наведении прицела ---
             GameObject hoverGo = NewSceneObject("HoverUI", npcsRoot.transform);
@@ -705,6 +718,9 @@ namespace Game.TestIsland.EditorTools
             so.FindProperty("rebuildDistance").floatValue = rebuildDistance;
             so.FindProperty("navArea").intValue = areaIndex;
             so.FindProperty("includeBridge").boolValue = name.Contains("Elder");
+            so.FindProperty("bridgeCenterXZ").vector2Value = W(488.15f, 350f);
+            so.FindProperty("bridgeSizeXZ").vector2Value = new Vector2(51f * S, 4.6f * S);
+            so.FindProperty("bridgeTopY").floatValue = 11.25f;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -715,9 +731,9 @@ namespace Game.TestIsland.EditorTools
             {
                 new Vector2(262f, 296.43f), new Vector2(294f, 301f), new Vector2(350f, 314f),
                 new Vector2(402f, 326f), new Vector2(448f, 340f), new Vector2(462f, 350f),
-                new Vector2(488.15f, 350f), new Vector2(514f, 350f), new Vector2(540f, 342f),
-                new Vector2(566f, 328f), new Vector2(582f, 319f), new Vector2(595f, 315f),
-                new Vector2(598.5f, 311f)
+                new Vector2(488.15f, 350f), new Vector2(514f, 350f), new Vector2(530f, 354f),
+                new Vector2(560f, 356f), new Vector2(590f, 355f), new Vector2(620f, 350f),
+                new Vector2(637f, 337f), new Vector2(644f, 322f), new Vector2(640f, 311f)
             };
             float spacing = 14f;
             // Первая точка не нужна как цель — начинаем со следующей
@@ -745,12 +761,13 @@ namespace Game.TestIsland.EditorTools
             var result = new List<Transform>();
             for (int i = 0; i < cleaned.Count; i++)
             {
-                Vector2 p = cleaned[i];
+                Vector2 pd = cleaned[i];
+                Vector2 nextD = i + 1 < cleaned.Count ? cleaned[i + 1] : pd + (pd - (i > 0 ? cleaned[i - 1] : pd));
+                Vector2 p = pd * S;
                 float y = GroundY(p.x, p.y);
-                if (p.x >= 462.5f && p.x <= 513.5f && Mathf.Abs(p.y - 350f) < 3f)
+                if (pd.x >= 462.5f && pd.x <= 513.5f && Mathf.Abs(pd.y - 350f) < 3f)
                     y = 11.25f;
-                Vector2 next = i + 1 < cleaned.Count ? cleaned[i + 1] : p + (p - (i > 0 ? cleaned[i - 1] : p));
-                float yaw = Mathf.Atan2(next.x - p.x, next.y - p.y) * Mathf.Rad2Deg;
+                float yaw = Mathf.Atan2(nextD.x - pd.x, nextD.y - pd.y) * Mathf.Rad2Deg;
                 Transform wp = NewSceneObject("Elder_WP_" + i.ToString("00"), parent).transform;
                 wp.position = new Vector3(p.x, y, p.y);
                 wp.rotation = Quaternion.Euler(0f, yaw, 0f);
@@ -767,8 +784,9 @@ namespace Game.TestIsland.EditorTools
         {
             var root = NewSceneObject("TestIsland_Atmosphere");
             root.transform.position = Vector3.zero;
+            Vector2 center = W(371f, 483f);
             var swamp = NewSceneObject("Swamp_Center_Idol", root.transform);
-            swamp.transform.position = new Vector3(371f, 0f, 483f);
+            swamp.transform.position = new Vector3(center.x, 0f, center.y);
 
             // --- Тёмный Volume (мрак) ---
             string profilePath = AtmosphereFolder + "/SwampGloomProfile.asset";
@@ -794,10 +812,10 @@ namespace Game.TestIsland.EditorTools
             EditorUtility.SetDirty(profile);
 
             var volumeGo = NewSceneObject("Swamp_GloomVolume", swamp.transform);
-            volumeGo.transform.position = new Vector3(371f, 35f, 483f);
+            volumeGo.transform.position = new Vector3(center.x, 35f, center.y);
             var box = volumeGo.AddComponent<BoxCollider>();
             box.isTrigger = true;
-            box.size = new Vector3(170f, 100f, 170f);
+            box.size = new Vector3(170f * S, 100f, 170f * S);
             var volume = volumeGo.AddComponent<Volume>();
             volume.isGlobal = false;
             volume.priority = 10f;
@@ -811,9 +829,9 @@ namespace Game.TestIsland.EditorTools
             Material fogMat = CreateParticleMaterial(AtmosphereFolder + "/M_SwampFogPuff.mat", fogTex);
             Material midgeMat = CreateParticleMaterial(AtmosphereFolder + "/M_SwampMidge.mat", midgeTex);
 
-            // --- Туман ---
+            // --- Туман (облегчён для GPU: меньше и компактнее билборды, ощутимо меньше overdraw) ---
             var fogGo = NewSceneObject("Swamp_FogVolume", swamp.transform);
-            fogGo.transform.position = new Vector3(371f, 10.5f, 483f);
+            fogGo.transform.position = new Vector3(center.x, 10.5f, center.y);
             var fog = fogGo.AddComponent<ParticleSystem>();
             var fogMain = fog.main;
             fogMain.loop = true;
@@ -822,19 +840,19 @@ namespace Game.TestIsland.EditorTools
             fogMain.simulationSpace = ParticleSystemSimulationSpace.World;
             fogMain.startLifetime = new ParticleSystem.MinMaxCurve(16f, 28f);
             fogMain.startSpeed = new ParticleSystem.MinMaxCurve(0.08f, 0.35f);
-            fogMain.startSize = new ParticleSystem.MinMaxCurve(18f, 34f);
+            fogMain.startSize = new ParticleSystem.MinMaxCurve(12f, 22f);
             fogMain.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             fogMain.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(0.66f, 0.76f, 0.72f, 0.18f),
-                new Color(0.74f, 0.82f, 0.78f, 0.28f));
-            fogMain.maxParticles = 90;
+                new Color(0.66f, 0.76f, 0.72f, 0.16f),
+                new Color(0.74f, 0.82f, 0.78f, 0.26f));
+            fogMain.maxParticles = 40;
             var fogEm = fog.emission;
             fogEm.enabled = true;
-            fogEm.rateOverTime = new ParticleSystem.MinMaxCurve(3.0f);
+            fogEm.rateOverTime = new ParticleSystem.MinMaxCurve(1.4f);
             var fogShape = fog.shape;
             fogShape.enabled = true;
             fogShape.shapeType = ParticleSystemShapeType.Box;
-            fogShape.scale = new Vector3(160f, 4f, 160f);
+            fogShape.scale = new Vector3(160f * S, 4f, 160f * S);
             var fogCol = fog.colorOverLifetime;
             fogCol.enabled = true;
             fogCol.color = new ParticleSystem.MinMaxGradient(MakeFadeGradient());
@@ -852,16 +870,70 @@ namespace Game.TestIsland.EditorTools
             var fogRenderer = fog.GetComponent<ParticleSystemRenderer>();
             fogRenderer.sharedMaterial = fogMat;
             fogRenderer.renderMode = ParticleSystemRenderMode.Billboard;
-            fogRenderer.maxParticleSize = 64f;
+            fogRenderer.maxParticleSize = 32f;
             fogRenderer.shadowCastingMode = ShadowCastingMode.Off;
             fogRenderer.receiveShadows = false;
 
-            // --- Мошкара: зона вокруг Идола ---
-            CreateMidgeSystem(NewSceneObject("Swamp_MidgesZone", swamp.transform), new Vector3(371f, 10.2f, 483f),
-                new Vector3(150f, 3.2f, 150f), 50f, 4f, 7f, 0.06f, 0.115f, 400, midgeMat, 1.0f, 0.5f);
+            // --- Плотное аномальное облако тумана в центре болота (непроглядный купол) ---
+            var anomalyFogGo = NewSceneObject("Swamp_AnomalyFogCloud", swamp.transform);
+            anomalyFogGo.transform.position = new Vector3(center.x, 11.5f, center.y);
+            var anomalyFog = anomalyFogGo.AddComponent<ParticleSystem>();
+            var aMain = anomalyFog.main;
+            aMain.loop = true;
+            aMain.prewarm = true;
+            aMain.playOnAwake = true;
+            aMain.simulationSpace = ParticleSystemSimulationSpace.World;
+            aMain.startLifetime = new ParticleSystem.MinMaxCurve(10f, 17f);
+            aMain.startSpeed = new ParticleSystem.MinMaxCurve(0.04f, 0.22f);
+            aMain.startSize = new ParticleSystem.MinMaxCurve(9f, 15f);
+            aMain.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            aMain.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.72f, 0.80f, 0.77f, 0.48f),
+                new Color(0.82f, 0.88f, 0.85f, 0.70f));
+            aMain.maxParticles = 78;
+            var aEm = anomalyFog.emission;
+            aEm.enabled = true;
+            aEm.rateOverTime = new ParticleSystem.MinMaxCurve(5.4f);
+            var aShape = anomalyFog.shape;
+            aShape.enabled = true;
+            aShape.shapeType = ParticleSystemShapeType.Sphere;
+            aShape.radius = 15f;
+            var aCol = anomalyFog.colorOverLifetime;
+            aCol.enabled = true;
+            aCol.color = new ParticleSystem.MinMaxGradient(MakeFadeGradient());
+            var aSize = anomalyFog.sizeOverLifetime;
+            aSize.enabled = true;
+            aSize.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.85f), new Keyframe(1f, 1.35f)));
+            var aNoise = anomalyFog.noise;
+            aNoise.enabled = true;
+            aNoise.strength = 0.25f;
+            aNoise.frequency = 0.08f;
+            aNoise.scrollSpeed = 0.04f;
+            var aRot = anomalyFog.rotationOverLifetime;
+            aRot.enabled = true;
+            aRot.z = new ParticleSystem.MinMaxCurve(-0.04f, 0.04f);
+            var aRenderer = anomalyFogGo.GetComponent<ParticleSystemRenderer>();
+            aRenderer.sharedMaterial = fogMat;
+            aRenderer.renderMode = ParticleSystemRenderMode.Billboard;
+            aRenderer.maxParticleSize = 32f;
+            aRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            aRenderer.receiveShadows = false;
+
+            // --- Логика аномалии: белая мгла -> затемнение -> перенос в случайную точку болота ---
+            var anomaly = swamp.AddComponent<SwampAnomalyFog>();
+            var anomalySo = new SerializedObject(anomaly);
+            anomalySo.FindProperty("fogCenter").vector3Value = new Vector3(center.x, 0f, center.y);
+            anomalySo.FindProperty("swampRadii").vector2Value = new Vector2(134f * S, 126f * S);
+            anomalySo.FindProperty("fogRadius").floatValue = 21f;
+            anomalySo.FindProperty("minGroundY").floatValue = 7.3f;
+            anomalySo.ApplyModifiedPropertiesWithoutUndo();
+
+            // --- Мошкара: зона вокруг Идола (плотность снижена для GPU) ---
+            CreateMidgeSystem(NewSceneObject("Swamp_MidgesZone", swamp.transform), new Vector3(center.x, 10.2f, center.y),
+                new Vector3(150f * S, 3.2f, 150f * S), 28f, 4f, 7f, 0.06f, 0.115f, 220, midgeMat, 1.0f, 0.5f);
             // --- Мошкара: плотнее у Идола/Знахаря ---
-            CreateMidgeSystem(NewSceneObject("Swamp_MidgesIdol", swamp.transform), new Vector3(371f, 9.8f, 483f),
-                new Vector3(26f, 2.4f, 26f), 65f, 2.8f, 5f, 0.06f, 0.105f, 280, midgeMat, 1.6f, 0.9f);
+            CreateMidgeSystem(NewSceneObject("Swamp_MidgesIdol", swamp.transform), new Vector3(center.x, 9.8f, center.y),
+                new Vector3(26f * S, 2.4f, 26f * S), 36f, 2.8f, 5f, 0.06f, 0.105f, 160, midgeMat, 1.6f, 0.9f);
         }
 
         private static Gradient MakeFadeGradient()

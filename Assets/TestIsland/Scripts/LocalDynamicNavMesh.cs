@@ -24,8 +24,8 @@ namespace Game.TestIsland
         [SerializeField] private float cellSize = 2.6f;
         [SerializeField] private int navArea = 2;
         [SerializeField] private bool includeBridge = true;
-        [SerializeField] private Vector2 bridgeCenterXZ = new Vector2(488.15f, 350f);
-        [SerializeField] private Vector2 bridgeSizeXZ = new Vector2(51f, 4.6f);
+        [SerializeField] private Vector2 bridgeCenterXZ = new Vector2(383.55f, 275f);
+        [SerializeField] private Vector2 bridgeSizeXZ = new Vector2(40.07f, 3.61f);
         [SerializeField] private float bridgeTopY = 11.25f;
 
         private Terrain _terrain;

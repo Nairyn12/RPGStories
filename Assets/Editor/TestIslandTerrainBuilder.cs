@@ -19,7 +19,10 @@ public static class TestIslandTerrainBuilder
     public const string OutputFolder = "Assets/Generated/TestIsland";
     public const string TestCoreScenePath = "Assets/Scenes/TestScene/TestCore.unity";
 
-    private const float WorldSize = 700f;
+    public const float DesignSize = 700f;
+    public const float TerrainWorldSize = 550f;
+    public const float WorldScale = TerrainWorldSize / DesignSize;
+    private const float WorldSize = DesignSize;
     private const float TerrainHeight = 120f;
     private const int HeightRes = 1025;
     private const int AlphaRes = 512;
@@ -45,7 +48,7 @@ public static class TestIslandTerrainBuilder
     private static readonly Vector2 PVillage = new Vector2(595f, 315f);
     private static readonly Vector2 PField = new Vector2(595f, 483f);
     private static readonly Vector2 PCamp = new Vector2(258f, 403f);
-    private static readonly Vector2 PTomb = new Vector2(88f, 176f);
+    private static readonly Vector2 PTomb = new Vector2(120f, 232f);
     private static readonly Vector2 PForestPoi = new Vector2(161f, 252f);
 
     private class HummockDef
@@ -117,6 +120,9 @@ public static class TestIslandTerrainBuilder
         public float[] Heights;
         public float HalfWidth;
         public float Shoulder;
+        // Необязательное уширение только в правую сторону (для серпантина — в сторону горы, x1.5)
+        public float HalfWidthRight = -1f;
+        public float ShoulderRight = -1f;
         public bool FadeOutEnd;
         public float FadeStart = 0.72f;
         public float[] Cum;
@@ -144,6 +150,7 @@ public static class TestIslandTerrainBuilder
     private static int _grassInstances;
     private static int _wheatInstances;
     private static int _treeDarkPlateau;
+    private static int _treeGateScreen;
 
     [MenuItem("Tools/RPG/Build Test Island Terrain Scene")]
     public static void BuildMenu()
@@ -241,9 +248,14 @@ public static class TestIslandTerrainBuilder
         AssetDatabase.CreateAsset(terrainData, OutputFolder + "/TestIsland_TerrainData.asset");
 
         float[] heightsMeters = BuildHeightsMeters();
+        ApplyOrganicSlopeTerracing(heightsMeters);
+        AttachSerpentineRightSide(heightsMeters);
         ApplyRoadFlattening(heightsMeters);
         ApplyRiverCarve(heightsMeters);
         ApplyBridgePads(heightsMeters);
+        // Финальная ровная площадка под увеличенный дом знахаря: перекрывает и дорожное сглаживание,
+        // чтобы весь пятно дома (радиус ~11,5 м в мире) стояло на ровных ~14 м, а склон плавно уходил от дома.
+        FlattenCircle(heightsMeters, PHealer.x, PHealer.y, 15.5f, 31f, 14.0f);
         for (int i = 0; i < heightsMeters.Length; i++)
             heightsMeters[i] = Mathf.Clamp(heightsMeters[i], 1.5f, 105f);
         _heightsMeters = heightsMeters;
@@ -268,8 +280,8 @@ public static class TestIslandTerrainBuilder
         Terrain terrain = terrainGo.GetComponent<Terrain>();
         _currentTerrain = terrain;
         terrain.materialTemplate = AssetDatabase.LoadAssetAtPath<Material>("Assets/ImportingAssets/Terrain&GrassPack/Art/Materials/Terrain/TerrainLit.mat");
-        terrain.heightmapPixelError = 4f;
-        terrain.basemapDistance = 350f;
+        terrain.heightmapPixelError = 5f;
+        terrain.basemapDistance = 260f;
         terrain.drawInstanced = true;
         terrain.detailObjectDistance = 100f;
         terrain.detailObjectDensity = 0.85f;
@@ -316,6 +328,7 @@ public static class TestIslandTerrainBuilder
         _grassInstances = 0;
         _wheatInstances = 0;
         _treeDarkPlateau = 0;
+        _treeGateScreen = 0;
 
         ScatterStartFlowerCircle(heightsMeters, flowersRoot.transform);
         ScatterTrees(heightsMeters, treesRoot.transform);
@@ -323,6 +336,7 @@ public static class TestIslandTerrainBuilder
         ScatterRocks(heightsMeters, rocksRoot.transform);
         ScatterForestProps(heightsMeters, propsRoot.transform);
         ScatterReeds(heightsMeters, reedsRoot.transform);
+        int darkShadowOff = ApplyDarkPlateauShadowPolicy(envRoot.transform);
         BuildGrassChunks(heightsMeters, envRoot.transform, scene);
 
         // ---------- Structures ----------
@@ -357,9 +371,18 @@ public static class TestIslandTerrainBuilder
 
         CreateDarkPlateauAtmosphere(scene);
 
+        // Ограничение сцены до 60 FPS (компонент на корне сцены, снимается при выходе из неё)
+        GameObject sceneSettings = new GameObject("SceneSettings");
+        SceneManager.MoveGameObjectToScene(sceneSettings, scene);
+        Type frameCapType = FindRuntimeType("Game.TestIsland.TestIslandFrameRateCap");
+        if (frameCapType != null) sceneSettings.AddComponent(frameCapType);
+        else Debug.LogWarning("[TestIslandTerrainBuilder] Не найден компонент ограничения FPS Game.TestIsland.TestIslandFrameRateCap");
+
         // ---------- Player + Camera ----------
         GameObject playerGo = BuildPlayer(terrain, scene);
         CloneCameraRig(terrain, testCore, scene, playerGo);
+        ApplyWorldCompression(scene, terrainData, terrain, playerGo);
+        RefitSerpentineFence(scene, terrain);
 
         Vector3 playerPos = playerGo.transform.position;
         EditorSceneManager.MarkSceneDirty(scene);
@@ -373,13 +396,152 @@ public static class TestIslandTerrainBuilder
             EditorSceneManager.CloseScene(testCore, true);
 
         sb.AppendLine("Scene saved: " + saved + " -> " + ScenePath);
-        sb.AppendLine("Terrain: " + WorldSize + "x" + WorldSize + " m, height " + TerrainHeight + " m, res " + HeightRes);
+        sb.AppendLine("Terrain: " + TerrainWorldSize + "x" + TerrainWorldSize + " m, height " + TerrainHeight + " m, res " + HeightRes);
         sb.AppendLine("Layers: " + layers.Length + ", detail prototypes: " + terrainData.detailPrototypes.Length);
-        sb.AppendLine("Trees: " + _treeCount + " (thicket " + _treeThicket + ", dark plateau " + _treeDarkPlateau + ", forest " + _treeForest + ", grove " + _treeGrove + ", hills " + _treeHill + ", village " + _treeVillage + "), bushes: " + _bushCount + ", rocks: " + _rockCount + ", props: " + _propCount);
+        sb.AppendLine("Trees: " + _treeCount + " (thicket " + _treeThicket + ", dark plateau " + _treeDarkPlateau + ", forest " + _treeForest + ", grove " + _treeGrove + ", hills " + _treeHill + ", village " + _treeVillage + ", gate screen " + _treeGateScreen + "), bushes: " + _bushCount + ", rocks: " + _rockCount + ", props: " + _propCount);
+        sb.AppendLine("Dark plateau: shadow casters disabled on " + darkShadowOff + " renderers; gates screen trees: " + _treeGateScreen);
         sb.AppendLine("Grass billboards: " + _grassInstances + ", wheat billboards: " + _wheatInstances);
         sb.AppendLine("Bridge: x " + _bridgeXLeft.ToString("F1") + ".." + _bridgeXRight.ToString("F1") + " at z=" + BridgeZ + " y=" + _bridgeDeckY.ToString("F2"));
         sb.AppendLine("Player spawned at " + playerPos);
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Сжимает готовую сцену по X/Z с коэффициентом WorldScale (550/700):
+    /// рельеф и пропорции сохраняются, высоты остаются прежними, а размеры домов,
+    /// NPC, игрока, деревьев по высоте и гор не уменьшаются.
+    /// </summary>
+    private static void ApplyWorldCompression(Scene scene, TerrainData terrainData, Terrain terrain, GameObject player)
+    {
+        float s = WorldScale;
+        Vector3 oldPlayerPos = player.transform.position;
+
+        // Мировые меши воды (вершины в design-space координатах, корень в нуле)
+        foreach (string waterName in new[] { "Water_River", "Water_Swamp" })
+        {
+            var water = FindSceneRoot(scene, waterName);
+            if (water != null)
+            {
+                Vector3 sc = water.transform.localScale;
+                water.transform.localScale = new Vector3(sc.x * s, sc.y, sc.z * s);
+            }
+        }
+
+        // Растительность и пропсы: сдвигаем экземпляры префабов, размеры сохраняем.
+        var env = FindSceneRoot(scene, "Environment");
+        if (env != null)
+        {
+            string[] prefabGroups = { "Trees", "Bushes", "Rocks", "ForestProps", "Reeds", "Flowers_Start" };
+            foreach (string groupName in prefabGroups)
+            {
+                Transform group = env.transform.Find(groupName);
+                if (group == null) continue;
+                foreach (Transform child in group) RemapXZ(child, s);
+            }
+            string[] chunkGroups = { "GrassChunks", "DarkGrassChunks", "WheatChunks" };
+            foreach (string groupName in chunkGroups)
+            {
+                Transform group = env.transform.Find(groupName);
+                if (group == null) continue;
+                foreach (Transform chunk in group)
+                {
+                    Vector3 sc = chunk.localScale;
+                    chunk.localScale = new Vector3(sc.x * s, sc.y, sc.z * s);
+                }
+            }
+        }
+
+        // Дома, декор и составные постройки
+        var structures = FindSceneRoot(scene, "Structures");
+        if (structures != null)
+        {
+            foreach (Transform child in structures.transform)
+            {
+                if (child.name == "Houses")
+                {
+                    foreach (Transform house in child) RemapXZ(house, s);
+                }
+                else if (child.name == "Serpentine_Fence")
+                {
+                    // секции ограды вдоль серпантина расставлены в дизайн-координатах
+                    foreach (Transform fence in child) RemapXZ(fence, s);
+                }
+                else if (child.name == "Bridge_River" || child.name == "Swamp_WoodenWalkways")
+                {
+                    // Мост и настилы сжаты по горизонтали целиком (высоты и толщина досок сохраняются)
+                    Vector3 sc = child.localScale;
+                    child.localScale = new Vector3(sc.x * s, sc.y, sc.z * s);
+                    RemapXZ(child, s);
+                }
+                else
+                {
+                    RemapXZ(child, s);
+                }
+            }
+        }
+
+        var poi = FindSceneRoot(scene, "POI");
+        if (poi != null)
+        {
+            foreach (Transform marker in poi.transform) RemapXZ(marker, s);
+        }
+
+        // Локальный Volume тёмного плато остаётся локальным Volume с BoxCollider-триггером
+        var darkVolume = FindSceneRoot(scene, "DarkPlateau_TwilightVolume");
+        if (darkVolume != null)
+        {
+            RemapXZ(darkVolume.transform, s);
+            var box = darkVolume.GetComponent<BoxCollider>();
+            if (box != null) box.size = new Vector3(box.size.x * s, box.size.y, box.size.z * s);
+        }
+
+        var light = FindSceneRoot(scene, "Directional Light");
+        if (light != null) RemapXZ(light.transform, s);
+
+        // Собственно террейн: сетка высот та же, горизонтальный размер 550x550, высоты не меняются
+        terrainData.size = new Vector3(TerrainWorldSize, TerrainHeight, TerrainWorldSize);
+        EditorUtility.SetDirty(terrainData);
+        terrain.Flush();
+
+        // Игрок сохраняет размер; камеры сохраняют прежнее относительное смещение от игрока
+        RemapXZ(player.transform, s);
+        Vector3 newPlayerPos = player.transform.position;
+        foreach (string camName in new[] { "Main Camera", "CinemachineCamera" })
+        {
+            var camGo = FindSceneRoot(scene, camName);
+            if (camGo == null) continue;
+            Vector3 oldOffset = camGo.transform.position - oldPlayerPos;
+            camGo.transform.position = new Vector3(newPlayerPos.x + oldOffset.x, camGo.transform.position.y, newPlayerPos.z + oldOffset.z);
+        }
+    }
+
+    private static GameObject FindSceneRoot(Scene scene, string name)
+    {
+        foreach (var root in scene.GetRootGameObjects())
+            if (root != null && root.name == name) return root;
+        return null;
+    }
+
+    private static void RefitSerpentineFence(Scene scene, Terrain terrain)
+    {
+        if (terrain == null) return;
+        var structures = FindSceneRoot(scene, "Structures");
+        if (structures == null) return;
+        Transform fence = structures.transform.Find("Serpentine_Fence");
+        if (fence == null) return;
+        terrain.Flush();
+        foreach (Transform seg in fence)
+        {
+            Vector3 p = seg.position;
+            float groundY = terrain.SampleHeight(new Vector3(p.x, 0f, p.z)) + terrain.transform.position.y;
+            seg.position = new Vector3(p.x, groundY + 0.04f, p.z);
+        }
+    }
+
+    private static void RemapXZ(Transform t, float s)
+    {
+        Vector3 p = t.position;
+        t.position = new Vector3(p.x * s, p.y, p.z * s);
     }
 
     private static RoadDef[] CreateRoads()
@@ -397,7 +559,9 @@ public static class TestIslandTerrainBuilder
                     new Vector2(203f, 255f), new Vector2(205f, 276f), new Vector2(224f, 288f), PHealer
                 },
                 Heights = new[] { 46.5f, 45.8f, 43.4f, 39.2f, 35.5f, 31.6f, 27.8f, 23.8f, 19.6f, 16.6f, 14.2f },
-                HalfWidth = 1.6f, Shoulder = 0.55f
+                // Правая (горная) сторона ещё в 1.5 раза шире левой: 2.4 -> 3.6
+                HalfWidth = 2.4f, Shoulder = 0.825f,
+                HalfWidthRight = 3.6f, ShoulderRight = 1.2375f
             },
             new RoadDef
             {
@@ -412,10 +576,12 @@ public static class TestIslandTerrainBuilder
             new RoadDef
             {
                 Name = "BridgeToVillage",
+                // Дорога обходит увеличенные дома с севера и выходит на восточную площадь.
                 Points = new[]
                 {
-                    new Vector2(bx + 26f, BridgeZ), new Vector2(540f, 342f), new Vector2(566f, 328f),
-                    new Vector2(582f, 319f), PVillage
+                    new Vector2(bx + 26f, BridgeZ), new Vector2(530f, 354f), new Vector2(560f, 356f),
+                    new Vector2(590f, 355f), new Vector2(620f, 350f), new Vector2(637f, 337f),
+                    new Vector2(644f, 322f), new Vector2(640f, 311f)
                 },
                 HalfWidth = 2.2f, Shoulder = 5.5f
             },
@@ -437,16 +603,6 @@ public static class TestIslandTerrainBuilder
                     new Vector2(187f, 503f), PAltar
                 },
                 HalfWidth = 1.7f, Shoulder = 4f
-            },
-            new RoadDef
-            {
-                Name = "VillageToField",
-                Points = new[]
-                {
-                    PVillage, new Vector2(595f, 340f), new Vector2(594f, 385f), new Vector2(595f, 430f),
-                    new Vector2(595f, 465f), PField
-                },
-                HalfWidth = 1.9f, Shoulder = 5f
             },
             new RoadDef
             {
@@ -560,11 +716,26 @@ public static class TestIslandTerrainBuilder
 
                 // Выровненная площадка деревни
                 float dVillage = Dist(x, z, PVillage.x, PVillage.y);
-                float villagePad = 1f - Smooth(28f, 48f, dVillage);
+                float villagePad = 1f - Smooth(56f, 80f, dVillage);
                 if (villagePad > 0.001f)
                 {
                     float villageH = 13.4f + (Fbm(x * 0.05f + 2f, z * 0.05f + 5f, 2) - 0.5f) * 0.5f;
                     height = Mathf.Lerp(height, villageH, villagePad * 0.95f);
+                }
+
+                // Финальная ровная площадка под увеличенный дом знахаря (после серпантина и гор)
+                float finalHealerPad = 1f - Smooth(18f, 34f, dHealer);
+                if (finalHealerPad > 0.001f)
+                {
+                    float finalHealerH = 14.0f + (Fbm(x * 0.05f + 7f, z * 0.05f + 3f, 2) - 0.5f) * 0.35f;
+                    height = Mathf.Lerp(height, finalHealerH, finalHealerPad);
+                }
+
+                // Плавное скалистое нарастание горы к востоку от деревни (вместо серпантина вдоль горы)
+                float eastRampMask = EastMountainRampMask(x, z);
+                if (eastRampMask > 0.001f)
+                {
+                    height = Mathf.Lerp(height, EastMountainRampHeight(x, z), eastRampMask);
                 }
 
                 h[iz * n + ix] = height;
@@ -634,6 +805,20 @@ public static class TestIslandTerrainBuilder
         return Mathf.Lerp(h, plateauH, mask * 0.97f);
     }
 
+    // Маска и высота плавного скалистого подъёма горы к востоку от деревни
+    private static float EastMountainRampMask(float x, float z)
+    {
+        return Smooth(630f, 642f, x) * Smooth(105f, 255f, z) * (1f - Smooth(425f, 478f, z));
+    }
+
+    private static float EastMountainRampHeight(float x, float z)
+    {
+        float u = Mathf.Clamp01((x - 640f) / 58f);
+        float ridge = Ridged(x * 0.045f + 4f, z * 0.045f + 9f);
+        float n = Fbm(x * 0.05f + 8f, z * 0.05f + 2f, 3) - 0.5f;
+        return 13.9f + Mathf.Pow(u, 1.35f) * 48f + (ridge - 0.5f) * 9f * u + n * 5f * u;
+    }
+
     private static float HillsAdd(float x, float z, out float mask)
     {
         float total = 0f;
@@ -674,6 +859,9 @@ public static class TestIslandTerrainBuilder
         if (d > 120f) return h;
         float floorH = 17.2f + 2.2f * Mathf.Clamp01(t) + (Fbm(x * 0.035f + 13f, z * 0.035f + 7f, 2) - 0.5f) * 1.3f;
         floorH += 1.5f * (1f - Smooth(3f, 14f, Dist(x, z, PAltar.x, PAltar.y)));
+        // За алтарём дно коридора плавно поднимается к северным горам — вместо отвесной стены в торце
+        float tBeyond = Mathf.Clamp01((t - 0.45f) / 0.55f);
+        floorH += tBeyond * tBeyond * 30f;
 
         if (t < 0f)
         {
@@ -737,7 +925,7 @@ public static class TestIslandTerrainBuilder
         var pts = _roads[0].Points;
         float bestSq = float.MaxValue;
         float bestArc = 0f;
-        float bestLat = 0f;
+        float bestSign = 1f;
         for (int i = 0; i < pts.Length - 1; i++)
         {
             Vector2 a = pts[i];
@@ -757,15 +945,36 @@ public static class TestIslandTerrainBuilder
                 bestSq = dsq;
                 float len = Mathf.Sqrt(Mathf.Max(0.0001f, lenSq));
                 bestArc = _serpCum[i] + len * u;
-                // правая сторона при движении от старта к знахарю
+                // знак стороны: правая сторона при движении от старта к знахарю
                 float rx = abz / len;
                 float rz = -abx / len;
-                bestLat = (x - px) * rx + (z - pz) * rz;
+                bestSign = (ddx * rx + ddz * rz) >= 0f ? 1f : -1f;
             }
         }
         dist = Mathf.Sqrt(bestSq);
         t = _serpLen > 0.0001f ? bestArc / _serpLen : 0f;
-        lateral = bestLat;
+        // знаковое расстояние до осевой линии (непрерывное на изгибах, в отличие от проекции на нормаль)
+        lateral = bestSign * dist;
+    }
+
+    private static Vector2 SerpentinePointAtArc(float arc, out Vector2 tangent)
+    {
+        var road = _roads[0];
+        arc = Mathf.Clamp(arc, 0f, road.TotalLen);
+        for (int i = 0; i < road.Points.Length - 1; i++)
+        {
+            if (road.Cum[i + 1] >= arc || i == road.Points.Length - 2)
+            {
+                Vector2 a = road.Points[i];
+                Vector2 b = road.Points[i + 1];
+                float segLen = Mathf.Max(0.0001f, road.Cum[i + 1] - road.Cum[i]);
+                float u = Mathf.Clamp01((arc - road.Cum[i]) / segLen);
+                tangent = (b - a) / segLen;
+                return a + (b - a) * u;
+            }
+        }
+        tangent = Vector2.up;
+        return road.Points[road.Points.Length - 1];
     }
 
     private static float SerpentineHeightAt(float t)
@@ -784,67 +993,455 @@ public static class TestIslandTerrainBuilder
         return hs[hs.Length - 1];
     }
 
+    // Параметры стартового массива и общего органического террасирования склонов
+    private const float StartPlateauTopEdge = 29f;    // кромка верхней площадки плато (dPlat)
+    private const float StartPlateauBoundary = 30.5f; // нижняя кромка крутого обрыва плато (dPlat)
+    private const float StartRimDrop = 9f;            // высота обрыва по краю плато, м (выше прыжка игрока)
+    private const float StartRimProtectBand = 31f;    // защищённая полоса плато + обрыв (dPlat), без полок-ступеней
+    private const float StartNoTerraceNear = 40f;     // у стартового обрыва террасы не делаем (плавный склон)
+    private const float StartNoTerraceFar = 62f;      // дальше этой границы dPlat террасы снова разрешены
+    private const float StartMountainCrest = 8f;      // ширина верхней полки-гребня, дизайн-ед.
+    private const float StartMountainDescSlope = 1.0f;   // средний уклон внешнего спуска стартовой горы (до террасинга)
+    private const float StartMountainRiseSlope = 0.74f;  // средний уклон подъёма стартовой горы (до террасинга)
+    private const float StartFallSlope = 0.78f;       // средний уклон спуска от кромки стартового плато (до террасинга)
+    private const float SerpentineRightEdge = 4.05f;  // кромка дороги справа (3.6 полуширина + 0.45 полка)
+    private const float GlobalTerraceStep = 4.2f;     // высота ступени органических террас на крутых склонах
+    private const float OrganicDiffusionOmega = 1.55f; // релаксация SOR при смягчении склонов
+    private const int OrganicDiffusionIterations = 320;
+
+    private static float StartPlateauDPlat(float x, float z)
+    {
+        float dx = x - PStart.x;
+        float dz = z - PStart.y;
+        float d = Mathf.Sqrt(dx * dx + dz * dz);
+        float ang = Mathf.Atan2(dz, dx);
+        float angNoise = Mathf.Sin(ang * 2f + 0.55f) * 5.4f
+                       + Mathf.Sin(ang * 3f - 1.1f) * 3.8f
+                       + Mathf.Sin(ang * 5f + 2.1f) * 2.2f
+                       + Mathf.Sin(ang * 7f - 0.4f) * 1.4f
+                       + Mathf.Sin(ang * 9f + 1.3f) * 0.8f
+                       + (Fbm(x * 0.055f + 9f, z * 0.055f + 3f, 2) - 0.5f) * 5.2f;
+        // Ближе к точке старта контур почти круглый (чистая зона), дальше — сильно изрезанный
+        angNoise = Mathf.Clamp(angNoise, -8.5f, 12f) * Smooth(7.5f, 17f, d);
+        return d + angNoise;
+    }
+
+    /// <summary>
+    /// Непрерывное ступенчатое квантование высоты: в каждом диапазоне step — крутой уступ
+    /// (доля riserFrac) и плоская полка. Непрерывно по высоте, поэтому не даёт скачков рельефа.
+    /// </summary>
+    private static float TerraceQuantize(float rawOffset, float step, float riserFrac)
+    {
+        float u = rawOffset / step;
+        float k = Mathf.Floor(u);
+        float f = u - k;
+        float r = Mathf.Clamp01(f / Mathf.Max(0.05f, riserFrac));
+        float q = r * r * (3f - 2f * r);
+        return (k + q) * step;
+    }
+
+    private static float StartPlateauSurfaceH(float x, float z)
+    {
+        float dx = x - PStart.x;
+        float dz = z - PStart.y;
+        float d = Mathf.Sqrt(dx * dx + dz * dz);
+        // Маленькая ровная площадка у точки старта, дальше к краям плато — сильные холмы и низины
+        float hillWeight = Smooth(5.5f, 13.5f, d);
+        float rolling = (Fbm(x * 0.05f + 4f, z * 0.05f + 8f, 3) - 0.5f) * 7.0f
+                      + (Fbm(x * 0.14f + 21f, z * 0.14f + 13f, 2) - 0.5f) * 2.2f;
+        if (hillWeight > 0.001f)
+        {
+            float m1 = Dist(x, z, PStart.x - 15f, PStart.y + 4f);
+            float m2 = Dist(x, z, PStart.x - 4f, PStart.y - 17f);
+            float m3 = Dist(x, z, PStart.x + 11f, PStart.y - 16f);
+            float m4 = Dist(x, z, PStart.x + 19f, PStart.y + 9f);
+            float m5 = Dist(x, z, PStart.x - 20f, PStart.y - 10f);
+            float h1 = Dist(x, z, PStart.x - 12f, PStart.y - 7f);
+            float h2 = Dist(x, z, PStart.x + 5f, PStart.y + 18f);
+            float h3 = Dist(x, z, PStart.x - 6f, PStart.y + 10f);
+            rolling += 4.0f * Mathf.Exp(-(m1 * m1) / 48f);
+            rolling += 3.4f * Mathf.Exp(-(m2 * m2) / 38f);
+            rolling += 3.6f * Mathf.Exp(-(m3 * m3) / 42f);
+            rolling += 2.8f * Mathf.Exp(-(m4 * m4) / 34f);
+            rolling += 3.0f * Mathf.Exp(-(m5 * m5) / 32f);
+            rolling -= 2.8f * Mathf.Exp(-(h1 * h1) / 30f);
+            rolling -= 2.4f * Mathf.Exp(-(h2 * h2) / 36f);
+            rolling -= 1.8f * Mathf.Exp(-(h3 * h3) / 26f);
+        }
+        return PlateauHeight + rolling * hillWeight
+             + (Fbm(x * 0.09f + 2f, z * 0.09f + 4f, 2) - 0.5f) * 0.6f * (0.25f + 0.75f * hillWeight);
+    }
+
     private static float ApplyStartMassif(float x, float z, float h)
     {
         float dx = x - PStart.x;
         float dz = z - PStart.y;
         float d = Mathf.Sqrt(dx * dx + dz * dz);
-        float plateauMask = 0f;
+        float dPlat = StartPlateauDPlat(x, z);
+        float plateauMask = 1f - Smooth(StartPlateauTopEdge, StartPlateauBoundary, dPlat);
+        float plateauH = StartPlateauSurfaceH(x, z);
 
-        if (d < 128f)
-        {
-            float angNoise = (Fbm(x * 0.05f + 9f, z * 0.05f + 3f, 2) - 0.5f) * 8f;
-            float dPlat = d + angNoise;
-            plateauMask = 1f - Smooth(29f, 42f, dPlat);
-            float plateauH = PlateauHeight + (Fbm(x * 0.09f + 2f, z * 0.09f + 4f, 2) - 0.5f) * 0.7f;
+        // Лесная низина у подножия массива
+        float floorH = 15.2f + (Fbm(x * 0.03f + 3f, z * 0.03f + 7f, 2) - 0.5f) * 4f;
+        // Верхняя площадка плато, затем резкий обрыв 9 м (без промежуточных ступеней-полок).
+        float plateauBenchH = plateauH - StartRimDrop;
 
-            // s > 0 — юго-восток (справа при спуске): горы; s < 0 — северо-запад (слева): обрыв и вид
-            float side = dx * 0.79f + dz * (-0.62f);
-            float sideNoise = (Fbm(x * 0.045f + 5f, z * 0.045f + 7f, 2) - 0.5f) * 14f;
-            float sideMountain = Smooth(-6f, 18f, side + sideNoise);
+        // Лёгкое искривление базовых линий склона (основное органическое террасирование — общим проходом)
+        float bWobble = (Fbm(x * 0.05f + 21f, z * 0.05f + 5f, 2) - 0.5f) * 3.0f;
 
-            // Лесная низина прямо под скалой (слева/северо-запад)
-            float localFloor = 15.2f + (Fbm(x * 0.03f + 3f, z * 0.03f + 7f, 2) - 0.5f) * 4f;
-            float cliffFloorMask = Smooth(34f, 46f, dPlat) * (1f - Smooth(66f, 100f, dPlat)) * (1f - sideMountain);
-            h = Mathf.Lerp(h, Mathf.Min(h, localFloor), cliffFloorMask * 0.95f);
+        // Внешний край плато: пологий (до общего террасирования) спуск к низине
+        float b1 = Mathf.Max(0f, dPlat - StartPlateauBoundary);
+        float b1Eff = Mathf.Max(0f, b1 + bWobble * Mathf.Clamp01(b1 / 5f));
+        float fallRaw = Mathf.Max(floorH - plateauBenchH, -StartFallSlope * b1Eff);
+        float fallH = plateauBenchH + fallRaw;
+        float fallEnd = Mathf.Max(0.01f, plateauBenchH - floorH) / StartFallSlope;
+        float fallMask = 1f - Smooth(fallEnd - 2f, fallEnd + 12f, b1Eff);
 
-            // Горные пики справа и сзади плато
-            float ringBand = Smooth(27f, 44f, dPlat) * (1f - Smooth(76f, 116f, dPlat));
-            float ridge = Ridged(x * 0.04f + 11f, z * 0.04f + 5f);
-            float mH = 63f + ridge * 20f + (Fbm(x * 0.05f + 3f, z * 0.05f + 8f, 3) - 0.5f) * 12f;
-            float ringMask = Mathf.Clamp01(ringBand * sideMountain);
-            h = Mathf.Lerp(h, Mathf.Max(h, mH), ringMask);
+        float cand = fallH;
+        float mask = fallMask;
 
-            // Само плато
-            h = Mathf.Lerp(h, plateauH, plateauMask);
-        }
-
-        // Серпантин: справа (lateral > 0) — сплошная горная стена, слева — обрыв в лес с видом
-        if (x > 5f && x < 335f && z > 55f && z < 390f)
+        // Гора справа от серпантина и вокруг юго-восточной стороны плато: гладкий пологий профиль
+        // (подъём от кромки дороги/плато к гребню и спуск к низине); террасы накладываются общим проходом.
+        if (x > 5f && x < 345f && z > 15f && z < 405f)
         {
             float t, lateral, dist;
             SerpentineProject(x, z, out t, out lateral, out dist);
-            if (t > 0.002f && dist < 80f)
+            if (lateral > SerpentineRightEdge)
             {
-                float latNoise = (Fbm(x * 0.055f + 17f, z * 0.055f + 29f, 2) - 0.5f) * 0.8f;
-                float wallFade = 1f - Smooth(0.86f, 0.995f, t);
-                // Скала справа вплотную к дороге, без промежутка и обрыва-щели
-                float wall = Smooth(1.55f, 5.0f, lateral + latNoise) * wallFade * (1f - plateauMask);
-                if (wall > 0.001f)
+                float fade = 1f - Smooth(0.66f, 0.86f, t);
+                if (fade > 0.001f)
                 {
-                    float wr = Ridged(x * 0.042f + 4f, z * 0.042f + 9f);
-                    float mh = 55f + 18f * wr + (Fbm(x * 0.05f + 8f, z * 0.05f + 2f, 3) - 0.5f) * 10f;
-                    h = Mathf.Lerp(h, Mathf.Max(h, mh), wall);
-                }
-                float drop = Smooth(3.2f, 14f, -lateral + latNoise * 0.5f) * (1f - plateauMask) * (1f - wall);
-                if (drop > 0.001f)
-                {
-                    float floorH = 15.2f + (Fbm(x * 0.03f + 3f, z * 0.03f + 7f, 2) - 0.5f) * 3.5f;
-                    h = Mathf.Lerp(h, Mathf.Min(h, floorH), drop * 0.97f);
+                    float peakRaw = 65f + Ridged(x * 0.038f + 11f, z * 0.038f + 5f) * 13f
+                                  + (Fbm(x * 0.05f + 3f, z * 0.05f + 8f, 3) - 0.5f) * 7f;
+                    float b2 = lateral - SerpentineRightEdge;
+                    float b = Mathf.Min(b1, b2);
+                    float bEff = Mathf.Max(0f, b + bWobble * Mathf.Clamp01(b / 5f));
+                    float wPlat = Smooth(-5f, 5f, b2 - b1);
+                    float roadBase = Mathf.Max(SerpentineHeightAt(t), floorH);
+                    float baseH = Mathf.Lerp(roadBase, plateauBenchH, wPlat);
+                    float baseF = Mathf.Lerp(floorH, baseH, fade);
+                    float peakF = Mathf.Lerp(floorH, peakRaw, fade);
+                    float peakOff = Mathf.Max(0f, peakF - baseF);
+                    if (peakOff > 0.001f)
+                    {
+                        float bCrestStart = peakOff / StartMountainRiseSlope;
+                        float bCrestEnd = bCrestStart + StartMountainCrest;
+                        float rawOff;
+                        if (bEff <= bCrestStart) rawOff = StartMountainRiseSlope * bEff;
+                        else if (bEff <= bCrestEnd) rawOff = peakOff;
+                        else rawOff = peakOff - StartMountainDescSlope * (bEff - bCrestEnd);
+                        rawOff = Mathf.Max(floorH - baseF, rawOff);
+                        float hM = baseF + rawOff;
+                        float mEnd = bCrestEnd + Mathf.Max(0f, peakF - floorH) / StartMountainDescSlope;
+                        float mMask = 1f - Smooth(mEnd - 2f, mEnd + 12f, bEff);
+                        if (hM > cand) cand = hM;
+                        if (mMask > mask) mask = mMask;
+                    }
                 }
             }
         }
-        return h;
+
+        if (mask > 0.001f && plateauMask < 0.999f)
+            cand += (Fbm(x * 0.07f + 31f, z * 0.07f + 17f, 3) - 0.5f) * 1.4f;
+
+        float outsideH = Mathf.Lerp(h, cand, Mathf.Clamp01(mask));
+        return Mathf.Lerp(outsideH, plateauH, plateauMask);
+    }
+
+    private static bool IsOrganicPassProtected(float x, float z, float origH)
+    {
+        // Верх плато, чистая стартовая зона и крутой обрыв по его краю
+        if (StartPlateauDPlat(x, z) <= StartRimProtectBand) return true;
+        // Поляна могилы Паскуды в лесу — ровная защищённая площадка
+        if (Dist(x, z, PTomb.x, PTomb.y) < 12f) return true;
+        // Пол коридора Священной Рощи, площадка перед вратами и поляна алтаря
+        float gT, gD;
+        GroveProject(x, z, out gT, out gD);
+        if (gT >= 0f && gD <= GroveHalfWidth(gT) + 1f) return true;
+        if (gT < 0f && gD <= 14f) return true;
+        if (Dist(x, z, PGates.x, PGates.y) < 14f) return true;
+        if (Dist(x, z, PAltar.x, PAltar.y) < 16f) return true;
+        // Болото: только вода, кочки и остров Идола (не закрепляем высокие гряды, попавшие в эллипс)
+        float sx = (x - PSwamp.x) / SwampRx;
+        float sz = (z - PSwamp.y) / SwampRz;
+        float sr = Mathf.Sqrt(sx * sx + sz * sz);
+        float pert = (Fbm(x * 0.0114f + 51f, z * 0.0114f + 23f, 3) - 0.5f) * 0.26f;
+        if (sr + pert < 1.04f && origH < 10.8f) return true;
+        // Поле, деревня с домами/пропсами/площадью, поляна знахаря, лагерь
+        if (EllipseMask(x, z, PField.x, PField.y, FieldRx * 1.06f, FieldRz * 1.06f) > 0.03f) return true;
+        if (EllipseMask(x, z, PVillage.x, PVillage.y, 80f, 62f) > 0.04f) return true;
+        if (Dist(x, z, PHealer.x, PHealer.y) < 27f) return true;
+        if (Dist(x, z, PCamp.x, PCamp.y) < 12f) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Поле «складчатых пластов»: наклонные и извилистые слои породы. Ступени террас
+    /// привязываются к высоте с этим смещением, поэтому идут не ровными горизонталями,
+    /// а косо, дугами и изломами, как естественные скальные уступы.
+    /// </summary>
+    private static float StrataFold(float x, float z)
+    {
+        float t = (x - 350f) * 0.13f + (z - 350f) * 0.075f; // региональный наклон пластов
+        t += (Fbm(x * 0.0048f + 17.3f, z * 0.0048f + 29.1f, 3) - 0.5f) * 20f;   // крупные складки
+        t += (Ridged(x * 0.0085f + 33.7f, z * 0.0085f + 14.2f) - 0.5f) * 11f;  // рваные складки-зигзаги
+        t += (Fbm(x * 0.0155f + 5.7f, z * 0.0155f + 11.9f, 2) - 0.5f) * 5.2f;   // средние изгибы
+        t += (Fbm(x * 0.034f + 43.1f, z * 0.034f + 9.4f, 2) - 0.5f) * 1.6f;     // мелкие неровности
+        return t;
+    }
+
+    /// <summary>
+    /// Общий проход по рельефу: смягчает крутые склоны (SOR-диффузия с закреплёнными
+    /// функциональными зонами), затем превращает их в органические террасы: слои наклонены
+    /// и изогнуты (складки, зигзаги), ступени собраны в разрозненные пятна, уступы —
+    /// умеренной крутизны (не вертикальные стены), а полки имеют разную ширину
+    /// и небольшой природный микрорельеф.
+    /// </summary>
+    private static void ApplyOrganicSlopeTerracing(float[] heights)
+    {
+        int n = HeightRes;
+        float cell = WorldSize / (n - 1);
+        float cellWorld = cell * WorldScale;
+        int total = n * n;
+        bool[] pinned = new bool[total];
+        for (int iz = 0; iz < n; iz++)
+        {
+            float z = iz * cell;
+            for (int ix = 0; ix < n; ix++)
+            {
+                float x = ix * cell;
+                bool edge = ix == 0 || iz == 0 || ix == n - 1 || iz == n - 1;
+                pinned[iz * n + ix] = edge || IsOrganicPassProtected(x, z, heights[iz * n + ix]);
+            }
+        }
+
+        // 1) Диффузия высот со смягчением крутых склонов, функциональные зоны закреплены
+        float[] cur = new float[total];
+        System.Array.Copy(heights, cur, total);
+        for (int it = 0; it < OrganicDiffusionIterations; it++)
+        {
+            for (int parity = 0; parity < 2; parity++)
+            {
+                for (int iz = 1; iz < n - 1; iz++)
+                {
+                    int ixStart = ((iz & 1) == parity) ? 1 : 2;
+                    for (int ix = ixStart; ix < n - 1; ix += 2)
+                    {
+                        int idx = iz * n + ix;
+                        if (pinned[idx]) continue;
+                        float avg = 0.25f * (cur[idx - 1] + cur[idx + 1] + cur[idx - n] + cur[idx + n]);
+                        cur[idx] += OrganicDiffusionOmega * (avg - cur[idx]);
+                    }
+                }
+            }
+        }
+
+        // 2) Вес защиты: 1 внутри закреплённых зон, плавно спадает за ~4,5 дизайн-ед. наружу
+        float[] dist = new float[total];
+        for (int i = 0; i < total; i++) dist[i] = pinned[i] ? 0f : 9999f;
+        float diag = 1.41421356f;
+        for (int iz = 1; iz < n; iz++)
+        {
+            for (int ix = 1; ix < n; ix++)
+            {
+                int idx = iz * n + ix;
+                float best = dist[idx];
+                if (dist[idx - 1] + 1f < best) best = dist[idx - 1] + 1f;
+                if (dist[idx - n] + 1f < best) best = dist[idx - n] + 1f;
+                if (dist[idx - n - 1] + diag < best) best = dist[idx - n - 1] + diag;
+                if (ix < n - 1 && dist[idx - n + 1] + diag < best) best = dist[idx - n + 1] + diag;
+                dist[idx] = best;
+            }
+        }
+        for (int iz = n - 2; iz >= 0; iz--)
+        {
+            for (int ix = n - 2; ix >= 0; ix--)
+            {
+                int idx = iz * n + ix;
+                float best = dist[idx];
+                if (dist[idx + 1] + 1f < best) best = dist[idx + 1] + 1f;
+                if (dist[idx + n] + 1f < best) best = dist[idx + n] + 1f;
+                if (dist[idx + n + 1] + diag < best) best = dist[idx + n + 1] + diag;
+                if (ix > 0 && dist[idx + n - 1] + diag < best) best = dist[idx + n - 1] + diag;
+                dist[idx] = best;
+            }
+        }
+
+        // Предрасчёт поля складчатых пластов и высотно-складчатого поля для оценки уклона
+        float[] strata = new float[total];
+        float[] uField = new float[total];
+        for (int iz = 0; iz < n; iz++)
+        {
+            float z = iz * cell;
+            for (int ix = 0; ix < n; ix++)
+            {
+                int idx = iz * n + ix;
+                float fold = StrataFold(ix * cell, z);
+                strata[idx] = fold;
+                uField[idx] = cur[idx] + fold;
+            }
+        }
+
+        // 3) Органические террасы на склонах круче ~25-35 градусов
+        float[] outH = new float[total];
+        float step = GlobalTerraceStep;
+        for (int iz = 0; iz < n; iz++)
+        {
+            float z = iz * cell;
+            int zd = iz > 0 ? iz - 1 : 0;
+            int zu = iz < n - 1 ? iz + 1 : n - 1;
+            for (int ix = 0; ix < n; ix++)
+            {
+                float x = ix * cell;
+                int idx = iz * n + ix;
+                float hd = cur[idx];
+                // Защита функциональных зон: 1 внутри, плавный спад наружу
+                float protect = 1f - Smooth(0.5f, 4.5f, dist[idx] * cell);
+                if (protect >= 0.999f) { outH[idx] = hd; continue; }
+
+                int xl = ix > 0 ? ix - 1 : 0;
+                int xr = ix < n - 1 ? ix + 1 : n - 1;
+                float gx = (cur[iz * n + xr] - cur[iz * n + xl]) / ((xr - xl) * cellWorld);
+                float gz = (cur[zu * n + ix] - cur[zd * n + ix]) / ((zu - zd) * cellWorld);
+                float slope = Mathf.Sqrt(gx * gx + gz * gz);
+                // Крутые склоны — ступенчатые, но без сплошных колец: пятна террас чередуются
+                // с округлыми гладкими склонами. Хаос рисунку придают наклонные складки пластов
+                // и извилистое искривление координат.
+                float wTer = Smooth(0.38f, 0.68f, slope);
+                if (wTer <= 0.0005f) { outH[idx] = hd; continue; }
+
+                float patchVal = Fbm(x * 0.0095f + 53.3f, z * 0.0095f + 41.7f, 3) * 0.72f
+                               + Fbm(x * 0.026f + 11.2f, z * 0.026f + 27.8f, 2) * 0.28f;
+                float patch = Smooth(0.40f, 0.58f, patchVal);
+                float weight = wTer * Mathf.Lerp(0.10f, 1f, patch) * (1f - protect);
+                // У стартового плато и его обрыва не делаем ступеней — только мягкий/резкий гладкий склон
+                float dStartCell = Mathf.Sqrt((x - PStart.x) * (x - PStart.x) + (z - PStart.y) * (z - PStart.y));
+                if (dStartCell < 110f)
+                {
+                    float dPlatCell = StartPlateauDPlat(x, z);
+                    weight *= Smooth(StartNoTerraceNear, StartNoTerraceFar, dPlatCell);
+                }
+                if (weight <= 0.0005f) { outH[idx] = hd; continue; }
+
+                // Горизонтальное искривление координат: извилистые, не концентрические линии террас
+                float wx = (Fbm(x * 0.0062f + 13.1f, z * 0.0062f + 7.7f, 2) - 0.5f) * 11f
+                         + (Fbm(x * 0.019f + 3.3f, z * 0.019f + 9.1f, 2) - 0.5f) * 3.6f;
+                float wz = (Fbm(x * 0.0062f + 41.7f, z * 0.0062f + 19.4f, 2) - 0.5f) * 11f
+                         + (Fbm(x * 0.019f + 27.9f, z * 0.019f + 5.2f, 2) - 0.5f) * 3.6f;
+                float sx = Mathf.Clamp(x + wx, 0f, WorldSize - 0.5f);
+                float sz = Mathf.Clamp(z + wz, 0f, WorldSize - 0.5f);
+                float hw = SampleHeight(cur, sx, sz);
+                float fold = SampleHeight(strata, sx, sz);
+
+                // Уклон слоистого поля u = h + fold определяет ширину уступа:
+                // целимся в умеренную крутизну уступа (50–57 градусов), а не в отвесную стену.
+                float e = 2f;
+                float sxp = Mathf.Min(WorldSize - 0.5f, sx + e);
+                float sxm = Mathf.Max(0f, sx - e);
+                float szp = Mathf.Min(WorldSize - 0.5f, sz + e);
+                float szm = Mathf.Max(0f, sz - e);
+                float gxd = (SampleHeight(uField, sxp, sz) - SampleHeight(uField, sxm, sz)) / (2f * e);
+                float gzd = (SampleHeight(uField, sx, szp) - SampleHeight(uField, sx, szm)) / (2f * e);
+                float gUWorld = Mathf.Max(0.05f, Mathf.Sqrt(gxd * gxd + gzd * gzd) / WorldScale);
+                float riserSlope = Mathf.Lerp(1.08f, 1.46f, Fbm(x * 0.016f + 23.1f, z * 0.016f + 47.3f, 2));
+                float fR = Mathf.Clamp(gUWorld / riserSlope, 0.06f, 0.88f);
+                float q = TerraceQuantize(hw + fold, step, fR) - fold - (1f - fR) * step * 0.5f;
+                // Лёгкая неровность полок и уступов, чтобы они не выглядели «стрижеными» лентами
+                q += (Fbm(x * 0.105f + 61f, z * 0.105f + 43f, 3) - 0.5f) * 0.5f;
+                outH[idx] = Mathf.Lerp(hd, q, Mathf.Clamp01(weight));
+            }
+        }
+        System.Array.Copy(outH, heights, total);
+    }
+
+    /// <summary>
+    /// Примыкание правой (горной) стороны серпантина к склону: после органической диффузии
+    /// у дороги местами появлялись провалы-щели. Здесь правая сторона плавно продолжается
+    /// от кромки дороги вверх/в сторону склона и бесшовно сливается с рельефом горы.
+    /// </summary>
+    private static void AttachSerpentineRightSide(float[] heights)
+    {
+        if (_roads == null || _roads.Length == 0) return;
+        int n = HeightRes;
+        float cell = WorldSize / (n - 1);
+        float[] src = (float[])heights.Clone();
+        float[] outH = (float[])heights.Clone();
+
+        // Начало участка примыкания — там, где серпантин уже сошёл с верхней площадки плато
+        float startArc = 0f;
+        Vector2 tmpTan;
+        for (float arc = 0f; arc <= _serpLen; arc += 0.75f)
+        {
+            Vector2 c = SerpentinePointAtArc(arc, out tmpTan);
+            if (StartPlateauDPlat(c.x, c.y) > StartRimProtectBand + 1.5f)
+            {
+                startArc = arc;
+                break;
+            }
+        }
+
+        const float maxLateral = 30f; // дизайн-ед. (~23,6 м мира)
+        float edge = SerpentineRightEdge;
+        float span = maxLateral - edge;
+        // Ограничивающий прямоугольник вокруг серпантина (с запасом на правую сторону)
+        int minX = Mathf.Max(0, Mathf.FloorToInt(55f / cell));
+        int maxX = Mathf.Min(n - 1, Mathf.CeilToInt(305f / cell));
+        int minZ = Mathf.Max(0, Mathf.FloorToInt(75f / cell));
+        int maxZ = Mathf.Min(n - 1, Mathf.CeilToInt(345f / cell));
+
+        for (int iz = minZ; iz <= maxZ; iz++)
+        {
+            float z = iz * cell;
+            for (int ix = minX; ix <= maxX; ix++)
+            {
+                float x = ix * cell;
+                float t, lateral, dist;
+                SerpentineProject(x, z, out t, out lateral, out dist);
+                if (lateral <= edge || lateral >= maxLateral) continue;
+                float arc = t * _serpLen;
+                if (arc < startArc) continue;
+                float dPlatCell = StartPlateauDPlat(x, z);
+                if (dPlatCell <= StartRimProtectBand + 0.6f) continue;
+
+                Vector2 tangent;
+                Vector2 center = SerpentinePointAtArc(arc, out tangent);
+                Vector2 rn = new Vector2(tangent.y, -tangent.x);
+                float ox = Mathf.Clamp(center.x + rn.x * maxLateral, 0f, WorldSize - 0.5f);
+                float oz = Mathf.Clamp(center.y + rn.y * maxLateral, 0f, WorldSize - 0.5f);
+                float hOut = SampleHeight(src, ox, oz);
+                float roadH = SerpentineHeightAt(t);
+                float slope = Mathf.Clamp((hOut - roadH) / span, -0.22f, StartMountainRiseSlope);
+                float ramp = roadH + slope * (lateral - edge);
+
+                float u = (lateral - edge) / span;
+                float w = 1f - Smooth(0.12f, 1f, u);
+                if (w <= 0.0005f) continue;
+                int idx = iz * n + ix;
+                float finalH = Mathf.Lerp(src[idx], ramp, w);
+
+                // Рядом с плато не поднимаем внешний рельеф выше безопасной отметки под обрывом
+                // (запас считается по минимальной высоте кромки плато поблизости — прыжок не достанет).
+                if (dPlatCell < 52f)
+                {
+                    float capBlend = 1f - Smooth(44f, 52f, dPlatCell);
+                    float minSurf = StartPlateauSurfaceH(x, z);
+                    for (int soz = -1; soz <= 1; soz++)
+                    {
+                        for (int sox = -1; sox <= 1; sox++)
+                        {
+                            if (sox == 0 && soz == 0) continue;
+                            float s = StartPlateauSurfaceH(x + sox * 12f, z + soz * 12f);
+                            if (s < minSurf) minSurf = s;
+                        }
+                    }
+                    float cap = minSurf - 3.4f;
+                    float capped = Mathf.Min(finalH, cap);
+                    finalH = Mathf.Lerp(finalH, capped, capBlend);
+                }
+                outH[idx] = finalH;
+            }
+        }
+        System.Array.Copy(outH, heights, n * n);
     }
 
     private static void ApplyRoadFlattening(float[] heights)
@@ -855,7 +1452,11 @@ public static class TestIslandTerrainBuilder
 
         foreach (var road in _roads)
         {
-            float maxDist = road.HalfWidth + road.Shoulder;
+            float halfR = road.HalfWidthRight > 0f ? road.HalfWidthRight : road.HalfWidth;
+            float shoulderR = road.ShoulderRight >= 0f ? road.ShoulderRight : road.Shoulder;
+            // запас под шаг сетки террейна: плоская полка справа доходит до кромки скалы без «зализа» внутрь дороги
+            float shelfR = road.HalfWidthRight > 0f ? 0.45f : 0f;
+            float maxDist = Mathf.Max(road.HalfWidth + road.Shoulder, halfR + shelfR + shoulderR);
             float[] vertexHeights = new float[road.Points.Length];
             for (int i = 0; i < road.Points.Length; i++)
             {
@@ -879,6 +1480,9 @@ public static class TestIslandTerrainBuilder
 
                 Vector2 ab = b - a;
                 float lenSq = Mathf.Max(0.0001f, ab.sqrMagnitude);
+                // правая нормаль к сегменту (в сторону горы для серпантина)
+                float rnx = ab.y;
+                float rnz = -ab.x;
 
                 for (int iz = minZ; iz <= maxZ; iz++)
                 {
@@ -892,11 +1496,18 @@ public static class TestIslandTerrainBuilder
                         float dist = Dist(x, z, px, pz);
                         if (dist > maxDist) continue;
 
+                        float sideDot = (x - px) * rnx + (z - pz) * rnz;
+                        float half = sideDot >= 0f ? halfR + shelfR : road.HalfWidth;
+                        float shoulder = sideDot >= 0f ? shoulderR : road.Shoulder;
+                        if (dist > half + shoulder) continue;
+
                         float targetH = Mathf.Lerp(ha, hb, t);
-                        float weight = 1f - Smooth(road.HalfWidth, maxDist, dist);
+                        float weight = 1f - Smooth(half, half + shoulder, dist);
                         weight *= RoadFade(road, s, t);
+                        // У серпантина с уширением к горе плоская полоса дороги должна быть строго ровной до кромки скалы
+                        float blend = road.HalfWidthRight > 0f ? 1f : 0.96f;
                         int idx = iz * n + ix;
-                        heights[idx] = Mathf.Lerp(heights[idx], targetH, weight * 0.96f);
+                        heights[idx] = Mathf.Lerp(heights[idx], targetH, weight * blend);
                     }
                 }
             }
@@ -1053,7 +1664,10 @@ public static class TestIslandTerrainBuilder
                 float hD = SampleHeight(heights, x, z - 2f);
                 float hU = SampleHeight(heights, x, z + 2f);
                 float slope = Mathf.Sqrt((hR - hL) * (hR - hL) + (hU - hD) * (hU - hD)) / 4f;
-                float rockWeight = Smooth(0.46f, 1.02f, slope);
+                // Камень — на скальных уступах и осыпях, с растительными «проплешинами»,
+                // чтобы гряды не превращались в сплошные серые полосы.
+                float rockWeight = Smooth(0.62f, 1.15f, slope);
+                rockWeight *= 0.70f + 0.30f * Fbm(x * 0.045f + 31f, z * 0.045f + 17f, 2);
                 rockWeight = Mathf.Max(rockWeight, Smooth(68f, 82f, hCenter));
                 rockWeight = Mathf.Max(rockWeight, groveRidge * 0.45f);
                 float startDx = x - PStart.x;
@@ -1061,6 +1675,9 @@ public static class TestIslandTerrainBuilder
                 float startSide = startDx * 0.79f + startDz * (-0.62f);
                 if (startSide > 2f && dStart > 28f && dStart < 100f)
                     rockWeight = Mathf.Max(rockWeight, 0.35f * (1f - Smooth(70f, 100f, dStart)));
+                // Скалистый склон горы к востоку от деревни
+                float eastRampRock = EastMountainRampMask(x, z) * Smooth(646f, 676f, x) * 0.85f;
+                rockWeight = Mathf.Max(rockWeight, eastRampRock);
                 rockWeight = Mathf.Clamp01(rockWeight);
 
                 sandWeight = Mathf.Max(sandWeight, startWeight * 0.07f);
@@ -1320,7 +1937,7 @@ public static class TestIslandTerrainBuilder
         var mr = root.AddComponent<MeshRenderer>();
         mr.sharedMaterial = urpMat;
         mr.shadowCastingMode = ShadowCastingMode.Off;
-        mr.receiveShadows = true;
+        mr.receiveShadows = false;
 
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, OutputFolder + "/DetailGrass.prefab");
         UnityEngine.Object.DestroyImmediate(temp);
@@ -1652,15 +2269,12 @@ public static class TestIslandTerrainBuilder
         {
             list.Add(new TreeSpec { Path = SlavicFolder + "Nature/Tree/EA03_Nature_Tree_01b_PRE.prefab", MinScale = 0.9f, MaxScale = 1.25f, Weight = 2.8f, Deciduous = true });
             list.Add(new TreeSpec { Path = SlavicFolder + "Nature/Tree/EA03_Nature_Tree_02b_PRE.prefab", MinScale = 0.85f, MaxScale = 1.15f, Weight = 2.0f, Deciduous = true });
-            list.Add(new TreeSpec { Path = SlavicFolder + "Nature/Tree/EA03_Nature_Tree_02c_PRE.prefab", MinScale = 0.9f, MaxScale = 1.25f, Weight = 2.8f, Deciduous = true });
-            list.Add(new TreeSpec { Path = SlavicFolder + "Nature/Tree/EA03_Nature_Tree_05a_PRE.prefab", MinScale = 0.9f, MaxScale = 1.2f, Weight = 1.6f, Deciduous = true });
+            list.Add(new TreeSpec { Path = SlavicFolder + "Nature/Tree/EA03_Nature_Tree_05a_PRE.prefab", MinScale = 0.9f, MaxScale = 1.25f, Weight = 2.4f, Deciduous = true });
         }
         else if (kind == "dead")
         {
             list.Add(new TreeSpec { Path = PolytopeNature + "/Prefabs/Trees/PT_Pine_Tree_03_dead.prefab", MinScale = 1.15f, MaxScale = 1.75f, Weight = 3.0f, Dead = true });
-            list.Add(new TreeSpec { Path = PolytopeNature + "/Prefabs/Trees/PT_Pine_Tree_03_dead_cut.prefab", MinScale = 1.15f, MaxScale = 1.75f, Weight = 3.0f, Dead = true });
             list.Add(new TreeSpec { Path = PolytopeNature + "/Prefabs/Trees/PT_Fruit_Tree_01_dead.prefab", MinScale = 1.0f, MaxScale = 1.5f, Weight = 2.0f, Dead = true });
-            list.Add(new TreeSpec { Path = PolytopeNature + "/Prefabs/Trees/PT_Pine_Tree_03_green_cut.prefab", MinScale = 1.1f, MaxScale = 1.6f, Weight = 1.5f, Dead = true });
         }
         else if (kind == "fruit")
         {
@@ -1717,7 +2331,7 @@ public static class TestIslandTerrainBuilder
     {
         if (x < 14f || x > WorldSize - 14f || z < 14f || z > WorldSize - 14f) return false;
         if (RoadDistance(new Vector2(x, z)) < 4.6f) return false;
-        if (Dist(x, z, PStart.x, PStart.y) < 47f) return false;
+        if (Dist(x, z, PStart.x, PStart.y) < 74f) return false;
         if (Dist(x, z, PTomb.x, PTomb.y) < 13f) return false;
         if (Dist(x, z, PHealer.x, PHealer.y) < 35f) return false;
         if (Dist(x, z, PVillage.x, PVillage.y) < 44f) return false;
@@ -1771,7 +2385,7 @@ public static class TestIslandTerrainBuilder
         System.Random rng = new System.Random(1337);
 
         // 1. Дремучая чаща Глухого леса (запад и юго-запад)
-        int thicketTarget = 650;
+        int thicketTarget = 500;
         int placed = 0;
         int attempts = 0;
         while (placed < thicketTarget && attempts < 90000)
@@ -1802,7 +2416,7 @@ public static class TestIslandTerrainBuilder
         }
 
         // 2. Общий лес по опушкам
-        int forestTarget = 140;
+        int forestTarget = 110;
         placed = 0;
         attempts = 0;
         while (placed < forestTarget && attempts < 18000)
@@ -1827,7 +2441,7 @@ public static class TestIslandTerrainBuilder
         }
 
         // 2b. Тёмное лесное плато (красная область): густой лес, деревья в 1.5 раза выше
-        int darkTarget = 360;
+        int darkTarget = 280;
         placed = 0;
         attempts = 0;
         while (placed < darkTarget && attempts < 70000)
@@ -1851,7 +2465,7 @@ public static class TestIslandTerrainBuilder
         }
 
         // 3. Редкие деревья внутри Священной Рощи (по краям коридора)
-        int groveTarget = 40;
+        int groveTarget = 30;
         placed = 0;
         attempts = 0;
         while (placed < groveTarget && attempts < 4000)
@@ -1881,7 +2495,7 @@ public static class TestIslandTerrainBuilder
         }
 
         // 4. Редкие деревья на холмах
-        int hillTarget = 30;
+        int hillTarget = 22;
         placed = 0;
         attempts = 0;
         while (placed < hillTarget && attempts < 5000)
@@ -1905,7 +2519,7 @@ public static class TestIslandTerrainBuilder
         }
 
         // 5. Деревья у деревни, поля и фруктовые
-        int villageTarget = 28;
+        int villageTarget = 20;
         placed = 0;
         attempts = 0;
         while (placed < villageTarget && attempts < 6000)
@@ -1953,7 +2567,7 @@ public static class TestIslandTerrainBuilder
             }
             // ещё несколько сухих стволов на случайных кочках внутри болота
             int extra = 0, tries = 0;
-            while (extra < 12 && tries < 500)
+            while (extra < 8 && tries < 500)
             {
                 tries++;
                 float a = (float)rng.NextDouble() * Mathf.PI * 2f;
@@ -1970,6 +2584,75 @@ public static class TestIslandTerrainBuilder
                 extra++;
             }
         }
+
+        // 7. Плотная лесная завеса вокруг врат Священной Рощи: скрывает врата с любой дальней точки,
+        // оставляя открытым только проход по дороге, чтобы врата открывались при приближении.
+        var gateScreenPool = new List<TreeSpec>
+        {
+            new TreeSpec { Path = NatureFolder + "Trees/Fir/Prefabs/UNS_Spruce_01.prefab", MinScale = 1.2f, MaxScale = 1.45f, Weight = 4.0f, Tall = true },
+            new TreeSpec { Path = NatureFolder + "Trees/Fir/Prefabs/UNS_Spruce_02.prefab", MinScale = 1.8f, MaxScale = 2.25f, Weight = 3.0f, Tall = true },
+            new TreeSpec { Path = PolytopeNature + "/Prefabs/Trees/PT_Pine_Tree_03_green.prefab", MinScale = 1.55f, MaxScale = 1.95f, Weight = 2.0f, Tall = true },
+            new TreeSpec { Path = SlavicFolder + "Nature/Tree/EA03_Nature_Tree_02b_PRE.prefab", MinScale = 1.0f, MaxScale = 1.25f, Weight = 0.8f, Deciduous = true }
+        };
+        int gateScreenTarget = 94;
+        int gatePlaced = 0;
+        int gateAttempts = 0;
+        while (gatePlaced < gateScreenTarget && gateAttempts < 12000)
+        {
+            gateAttempts++;
+            float ang = (float)rng.NextDouble() * Mathf.PI * 2f;
+            float rr = 11.5f + (float)rng.NextDouble() * 21.5f; // design-радиус 11.5..33 (в мире ~9..26 м)
+            float x = PGates.x + Mathf.Cos(ang) * rr;
+            float z = PGates.y + Mathf.Sin(ang) * rr;
+            if (RoadDistance(new Vector2(x, z)) < 4.6f) continue; // проход по дороге к вратам свободен
+            if (Dist(x, z, PGates.x, PGates.y) < 11.5f) continue;
+            if (!TreeSpotFree(x, z, 2.3f)) continue;
+            float sx = (x - PSwamp.x) / SwampRx;
+            float sz = (z - PSwamp.y) / SwampRz;
+            // восточная дуга заходит на твёрдую кромку болота — это нужно, чтобы закрыть вид с востока
+            if (Mathf.Sqrt(sx * sx + sz * sz) < 0.82f) continue;
+            float groundH = SampleHeight(heights, x, z);
+            if (groundH < 9.3f || groundH > 54f) continue;
+            float hL = SampleHeight(heights, x - 3f, z);
+            float hR = SampleHeight(heights, x + 3f, z);
+            float hD = SampleHeight(heights, x, z - 3f);
+            float hU = SampleHeight(heights, x, z + 3f);
+            float slope = Mathf.Sqrt((hR - hL) * (hR - hL) + (hU - hD) * (hU - hD)) / 6f;
+            if (slope > 0.95f) continue;
+            TreeSpec spec = PickWeighted(gateScreenPool, rng);
+            PlaceTree(spec, x, z, rng, parent);
+            _treePositions.Add(new Vector2(x, z));
+            gatePlaced++;
+            _treeGateScreen++;
+        }
+    }
+
+    /// <summary>
+    /// В тёмном лесу (локальный Volume на плато) убираем тени: объекты региона не отбрасывают
+    /// и не получают тени, чтобы пол был мрачным и ровным, без световых пятен.
+    /// </summary>
+    private static int ApplyDarkPlateauShadowPolicy(Transform envRoot)
+    {
+        int changed = 0;
+        if (envRoot == null) return 0;
+        string[] groups = { "Trees", "Bushes", "Rocks", "ForestProps", "Reeds", "Flowers_Start" };
+        foreach (string groupName in groups)
+        {
+            Transform group = envRoot.Find(groupName);
+            if (group == null) continue;
+            foreach (Transform item in group)
+            {
+                if (DarkPlateauMask(item.position.x, item.position.z) <= 0.1f) continue;
+                foreach (var r in item.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null) continue;
+                    r.shadowCastingMode = ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                    changed++;
+                }
+            }
+        }
+        return changed;
     }
 
     private static void PlaceTree(TreeSpec spec, float x, float z, System.Random rng, Transform parent)
@@ -2003,7 +2686,7 @@ public static class TestIslandTerrainBuilder
         if (pool.Count == 0) return;
 
         System.Random rng = new System.Random(4242);
-        int target = 300;
+        int target = 220;
         int placed = 0;
         int attempts = 0;
         while (placed < target && attempts < 15000)
@@ -2058,6 +2741,33 @@ public static class TestIslandTerrainBuilder
             placed++;
             _bushCount++;
         }
+
+        // Кусты на холмистых краях стартового плато (вне чистой стартовой зоны и вне дороги)
+        int plateauBushes = 0, plateauAttempts = 0;
+        while (plateauBushes < 11 && plateauAttempts < 2000)
+        {
+            plateauAttempts++;
+            float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+            float radius = 14f + (float)rng.NextDouble() * 17f;
+            float x = PStart.x + Mathf.Cos(a) * radius;
+            float z = PStart.y + Mathf.Sin(a) * radius;
+            if (RoadDistance(new Vector2(x, z)) < 4.8f) continue;
+            float dPlatBush = StartPlateauDPlat(x, z);
+            if (dPlatBush > StartPlateauTopEdge - 2f) continue;
+            float h = SampleHeight(heights, x, z);
+            if (h < 41f || h > 54f) continue;
+            float hL = SampleHeight(heights, x - 2f, z);
+            float hR = SampleHeight(heights, x + 2f, z);
+            float hD = SampleHeight(heights, x, z - 2f);
+            float hU = SampleHeight(heights, x, z + 2f);
+            float slope = Mathf.Sqrt((hR - hL) * (hR - hL) + (hU - hD) * (hU - hD)) / 4f;
+            if (slope > 0.62f) continue;
+            GameObject pf = pool[rng.Next(0, pool.Count)];
+            float scale = 0.5f + (float)rng.NextDouble() * 0.45f;
+            PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.1f);
+            plateauBushes++;
+            _bushCount++;
+        }
     }
 
     // ---------- Rocks ----------
@@ -2101,7 +2811,7 @@ public static class TestIslandTerrainBuilder
 
         // 1. Скалы у обрыва стартового плато (только на обращённой к лесу стороне)
         int startCliffRocks = 0, startAttempts = 0;
-        while (startCliffRocks < 26 && startAttempts < 300)
+        while (startCliffRocks < 20 && startAttempts < 300)
         {
             startAttempts++;
             float a = (float)rng.NextDouble() * Mathf.PI * 2f;
@@ -2119,9 +2829,9 @@ public static class TestIslandTerrainBuilder
             _rockCount++;
             startCliffRocks++;
         }
-        for (int i = 0; i < 18; i++)
+        for (int i = 0; i < 14; i++)
         {
-            float a = (float)Mathf.PI * 2f * (i + (float)rng.NextDouble() * 0.6f) / 18f;
+            float a = (float)Mathf.PI * 2f * (i + (float)rng.NextDouble() * 0.6f) / 14f;
             float radius = 22f + (float)rng.NextDouble() * 9f;
             float x = PStart.x + Mathf.Sin(a) * radius;
             float z = PStart.y + Mathf.Cos(a) * radius;
@@ -2145,10 +2855,10 @@ public static class TestIslandTerrainBuilder
             for (int sideSign = -1; sideSign <= 1; sideSign += 2)
             {
                 if (rng.NextDouble() > 0.8) continue;
-                float offset = sideSign > 0 ? 2.35f + (float)rng.NextDouble() * 3.8f : 4.2f + (float)rng.NextDouble() * 4.5f;
+                float offset = sideSign > 0 ? 5.0f + (float)rng.NextDouble() * 3.4f : 5.3f + (float)rng.NextDouble() * 4.5f;
                 float x = p.x + perp.x * offset * sideSign;
                 float z = p.y + perp.y * offset * sideSign;
-                if (RoadDistance(new Vector2(x, z)) < (sideSign > 0 ? 2.0f : 3.4f)) continue;
+                if (RoadDistance(new Vector2(x, z)) < (sideSign > 0 ? 3.6f : 4.5f)) continue;
                 var pf = sideSign < 0 ? cliffPool[rng.Next(0, cliffPool.Count)] : standardPool[rng.Next(0, standardPool.Count)];
                 float scale = sideSign > 0 ? 0.65f + (float)rng.NextDouble() * 0.75f : 0.5f + (float)rng.NextDouble() * 0.6f;
                 PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.75f);
@@ -2158,7 +2868,7 @@ public static class TestIslandTerrainBuilder
 
         // 3. Скалы по краям гряд Рощи
         int groveRocks = 0, attempts = 0;
-        while (groveRocks < 54 && attempts < 900)
+        while (groveRocks < 40 && attempts < 900)
         {
             attempts++;
             float t = 0.03f + (float)rng.NextDouble() * 0.94f;
@@ -2192,7 +2902,7 @@ public static class TestIslandTerrainBuilder
         // 4. Валуны и скальные выходы на холмах
         int hillRocks = 0;
         attempts = 0;
-        while (hillRocks < 74 && attempts < 1800)
+        while (hillRocks < 52 && attempts < 1800)
         {
             attempts++;
             float x = 280f + (float)rng.NextDouble() * 390f;
@@ -2220,7 +2930,7 @@ public static class TestIslandTerrainBuilder
         for (int hi = 0; hi < hillPeaks.Length; hi++)
         {
             Vector2 peak = hillPeaks[hi];
-            int count = 5 + rng.Next(0, 3);
+            int count = 4 + rng.Next(0, 2);
             for (int i = 0; i < count; i++)
             {
                 float a = ((float)rng.NextDouble() - 0.5f) * Mathf.PI * 2f;
@@ -2240,7 +2950,7 @@ public static class TestIslandTerrainBuilder
         // Валуны на общем горном основании к западу от Рощи
         int baseRocks = 0;
         attempts = 0;
-        while (baseRocks < 32 && attempts < 400)
+        while (baseRocks < 24 && attempts < 400)
         {
             attempts++;
             float x = 25f + (float)rng.NextDouble() * 190f;
@@ -2257,7 +2967,7 @@ public static class TestIslandTerrainBuilder
         }
         int fieldRocks = 0;
         attempts = 0;
-        while (fieldRocks < 18 && attempts < 500)
+        while (fieldRocks < 12 && attempts < 500)
         {
             attempts++;
             float x = PField.x + ((float)rng.NextDouble() * 2f - 1f) * FieldRx * 0.9f;
@@ -2274,7 +2984,7 @@ public static class TestIslandTerrainBuilder
         // 5. Камни вдоль реки и болота
         int riverRocks = 0;
         attempts = 0;
-        while (riverRocks < 90 && attempts < 1200)
+        while (riverRocks < 58 && attempts < 1200)
         {
             attempts++;
             float z = 25f + (float)rng.NextDouble() * 650f;
@@ -2295,7 +3005,7 @@ public static class TestIslandTerrainBuilder
 
         int swampRocks = 0;
         attempts = 0;
-        while (swampRocks < 40 && attempts < 700)
+        while (swampRocks < 26 && attempts < 700)
         {
             attempts++;
             float a = (float)rng.NextDouble() * Mathf.PI * 2f;
@@ -2311,6 +3021,53 @@ public static class TestIslandTerrainBuilder
             PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.2f);
             _rockCount++;
             swampRocks++;
+        }
+
+        // 6. Валуны на холмистых краях стартового плато (вне чистой стартовой зоны)
+        int plateauBoulders = 0;
+        attempts = 0;
+        while (plateauBoulders < 12 && attempts < 500)
+        {
+            attempts++;
+            float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+            float radius = 16.5f + (float)rng.NextDouble() * 14.5f;
+            float x = PStart.x + Mathf.Cos(a) * radius;
+            float z = PStart.y + Mathf.Sin(a) * radius;
+            if (Dist(x, z, PStart.x, PStart.y) < 16f) continue;
+            if (RoadDistance(new Vector2(x, z)) < 5.2f) continue;
+            float h = SampleHeight(heights, x, z);
+            if (h < 44f || h > 51f) continue;
+            float hL = SampleHeight(heights, x - 2f, z);
+            float hR = SampleHeight(heights, x + 2f, z);
+            float hD = SampleHeight(heights, x, z - 2f);
+            float hU = SampleHeight(heights, x, z + 2f);
+            float slope = Mathf.Sqrt((hR - hL) * (hR - hL) + (hU - hD) * (hU - hD)) / 4f;
+            if (slope > 0.55f) continue;
+            var pf = standardPool[rng.Next(0, standardPool.Count)];
+            float scale = 0.55f + (float)rng.NextDouble() * 0.85f;
+            PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.3f);
+            _rockCount++;
+            plateauBoulders++;
+        }
+
+        // 7. Камни и валуны на скалистом склоне горы к востоку от деревни
+        int eastRocks = 0;
+        attempts = 0;
+        while (eastRocks < 30 && attempts < 1400)
+        {
+            attempts++;
+            float x = 648f + (float)rng.NextDouble() * 44f;
+            float z = 230f + (float)rng.NextDouble() * 210f;
+            if (EastMountainRampMask(x, z) < 0.6f) continue;
+            float h = SampleHeight(heights, x, z);
+            if (h < 16f || h > 60f) continue;
+            if (RoadDistance(new Vector2(x, z)) < 4.6f) continue;
+            if (Dist(x, z, PVillage.x, PVillage.y) < 42f) continue;
+            var pf = standardPool[rng.Next(0, standardPool.Count)];
+            float scale = 0.9f + (float)rng.NextDouble() * 1.35f;
+            PlacePrefab(pf, new Vector2(x, z), (float)rng.NextDouble() * 360f, scale, parent, true, false, 0.4f);
+            _rockCount++;
+            eastRocks++;
         }
     }
 
@@ -2353,34 +3110,34 @@ public static class TestIslandTerrainBuilder
 
         System.Random rng = new System.Random(5511);
 
-        ScatterPropGroup(stumpPool, 78, rng, parent, (x, z) => true, 0.75f, 1.45f, 0.05f);
-        ScatterPropGroup(logPool, 46, rng, parent, (x, z) => true, 0.85f, 1.5f, 0.12f);
-        ScatterPropGroup(branchPool, 62, rng, parent, (x, z) => true, 0.9f, 1.8f, 0.02f);
-        ScatterPropGroup(mushroomPool, 85, rng, parent, (x, z) => true, 0.9f, 1.8f, 0.02f);
+        ScatterPropGroup(stumpPool, 54, rng, parent, (x, z) => true, 0.75f, 1.45f, 0.05f);
+        ScatterPropGroup(logPool, 32, rng, parent, (x, z) => true, 0.85f, 1.5f, 0.12f);
+        ScatterPropGroup(branchPool, 42, rng, parent, (x, z) => true, 0.9f, 1.8f, 0.02f);
+        ScatterPropGroup(mushroomPool, 58, rng, parent, (x, z) => true, 0.9f, 1.8f, 0.02f);
 
         // Отдельно: немного пней/брёвен/веток на полях и холмах
-        ScatterPropGroup(stumpPool, 24, rng, parent, (x, z) =>
+        ScatterPropGroup(stumpPool, 18, rng, parent, (x, z) =>
         {
             return EllipseMask(x, z, PField.x, PField.y, FieldRx, FieldRz) > 0.35f || IsOnHill(x, z);
         }, 0.7f, 1.25f, 0.05f);
-        ScatterPropGroup(logPool, 12, rng, parent, (x, z) =>
+        ScatterPropGroup(logPool, 9, rng, parent, (x, z) =>
         {
             return EllipseMask(x, z, PField.x, PField.y, FieldRx, FieldRz) > 0.35f || IsOnHill(x, z);
         }, 0.8f, 1.3f, 0.12f);
-        ScatterPropGroup(branchPool, 20, rng, parent, (x, z) =>
+        ScatterPropGroup(branchPool, 14, rng, parent, (x, z) =>
         {
             return EllipseMask(x, z, PField.x, PField.y, FieldRx, FieldRz) > 0.35f || IsOnHill(x, z);
         }, 0.9f, 1.6f, 0.02f);
-        ScatterPropGroup(mushroomPool, 18, rng, parent, (x, z) =>
+        ScatterPropGroup(mushroomPool, 12, rng, parent, (x, z) =>
         {
             return EllipseMask(x, z, PField.x, PField.y, FieldRx, FieldRz) > 0.35f || IsOnHill(x, z);
         }, 0.9f, 1.6f, 0.02f);
 
         // Дополнительный валежник/грибы/пни в тёмном лесу на плато
-        ScatterPropGroup(stumpPool, 22, rng, parent, (x, z) => DarkPlateauMask(x, z) > 0.35f, 0.8f, 1.5f, 0.05f);
-        ScatterPropGroup(logPool, 18, rng, parent, (x, z) => DarkPlateauMask(x, z) > 0.35f, 0.9f, 1.6f, 0.12f);
-        ScatterPropGroup(branchPool, 26, rng, parent, (x, z) => DarkPlateauMask(x, z) > 0.35f, 0.9f, 1.8f, 0.02f);
-        ScatterPropGroup(mushroomPool, 24, rng, parent, (x, z) => DarkPlateauMask(x, z) > 0.35f, 0.9f, 1.8f, 0.02f);
+        ScatterPropGroup(stumpPool, 16, rng, parent, (x, z) => DarkPlateauMask(x, z) > 0.35f, 0.8f, 1.5f, 0.05f);
+        ScatterPropGroup(logPool, 13, rng, parent, (x, z) => DarkPlateauMask(x, z) > 0.35f, 0.9f, 1.6f, 0.12f);
+        ScatterPropGroup(branchPool, 18, rng, parent, (x, z) => DarkPlateauMask(x, z) > 0.35f, 0.9f, 1.8f, 0.02f);
+        ScatterPropGroup(mushroomPool, 17, rng, parent, (x, z) => DarkPlateauMask(x, z) > 0.35f, 0.9f, 1.8f, 0.02f);
     }
 
     private static bool IsOnHill(float x, float z)
@@ -2459,7 +3216,7 @@ public static class TestIslandTerrainBuilder
         int attempts = 0;
 
         // Камыш по берегам болота (полоса у внешнего берега)
-        while (placed < 200 && attempts < 8000)
+        while (placed < 135 && attempts < 8000)
         {
             attempts++;
             float a = (float)rng.NextDouble() * Mathf.PI * 2f;
@@ -2479,7 +3236,7 @@ public static class TestIslandTerrainBuilder
         for (int hi = 1; hi < SwampHummocks.Length; hi++)
         {
             var hm = SwampHummocks[hi];
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < 8; i++)
             {
                 float a = ((float)rng.NextDouble() - 0.5f) * Mathf.PI * 2f;
                 float rr = hm.Radius * (0.45f + (float)rng.NextDouble() * 0.85f);
@@ -2496,7 +3253,7 @@ public static class TestIslandTerrainBuilder
         // Камыш вдоль реки
         int riverPlaced = 0;
         attempts = 0;
-        while (riverPlaced < 80 && attempts < 2000)
+        while (riverPlaced < 55 && attempts < 2000)
         {
             attempts++;
             float z = 20f + (float)rng.NextDouble() * 660f;
@@ -2578,7 +3335,7 @@ public static class TestIslandTerrainBuilder
         var mr = go.AddComponent<MeshRenderer>();
         mr.sharedMaterial = mat;
         mr.shadowCastingMode = ShadowCastingMode.Off;
-        mr.receiveShadows = true;
+        mr.receiveShadows = false;
     }
 
     private static void BuildGrassChunks(float[] heights, Transform envParent, Scene scene)
@@ -2653,7 +3410,7 @@ public static class TestIslandTerrainBuilder
                         float darkMask = DarkPlateauMask(px, pz);
                         if (darkMask > 0.3f)
                         {
-                            if (r < 0.24f * (0.7f + 0.3f * darkMask))
+                            if (r < 0.15f * (0.7f + 0.3f * darkMask))
                             {
                                 float dw = 0.45f + (float)rng.NextDouble() * 0.4f;
                                 float dh = 0.35f + (float)rng.NextDouble() * 0.5f;
@@ -2667,10 +3424,10 @@ public static class TestIslandTerrainBuilder
                         float cropW = CropFieldMask(px, pz);
                         if (cropW > 0.34f && swampMask < 0.3f)
                         {
-                            if (r < 0.94f)
+                            if (r < 0.80f)
                             {
                                 float row = 0.82f + 0.2f * Mathf.Sin(px * 0.85f + pz * 0.32f);
-                                int count = rng.NextDouble() < 0.62 ? 2 : 1;
+                                int count = rng.NextDouble() < 0.32 ? 2 : 1;
                                 for (int k = 0; k < count; k++)
                                 {
                                     float jx = px + ((float)rng.NextDouble() - 0.5f) * 0.75f;
@@ -2723,6 +3480,7 @@ public static class TestIslandTerrainBuilder
                             else prob = 0.42f;
                         }
                         if (h > 40f) prob *= 0.5f;
+                        prob *= 0.68f;
                         if (r < prob)
                         {
                             float w = 0.55f + (float)rng.NextDouble() * 0.5f;
@@ -2814,7 +3572,7 @@ public static class TestIslandTerrainBuilder
         }
 
         // Цветочные пятна по стартовой поляне
-        int meadowClusters = 10;
+        int meadowClusters = 8;
         for (int c = 0; c < meadowClusters; c++)
         {
             float a = (float)rng.NextDouble() * Mathf.PI * 2f;
@@ -2861,20 +3619,20 @@ public static class TestIslandTerrainBuilder
         PlaceHouse(SlavicFolder + "Village/OutBuilding/EA03_Village_OutBuilding_PentHouse_01a_PRE.prefab", "House_Village_2", new Vector2(611f, 326f), 200f, 0.95f, housesRoot);
         PlaceHouse(SlavicFolder + "Village/OutBuilding/EA03_Village_OutBuilding_Shed_01a_PRE.prefab", "House_Village_3", new Vector2(584f, 301f), 110f, 0.9f, housesRoot);
         PlaceHouse(SlavicFolder + "Town/Building/EA03_Town_House_Comp_01a_PRE.prefab", "House_Village_4", new Vector2(610f, 300f), 185f, 0.85f, housesRoot);
-        PlaceHouse(SlavicFolder + "Village/OutBuilding/EA03_Village_OutBuilding_WoodRoof_01b_PRE.prefab", "House_Village_Shed", new Vector2(621f, 312f), 300f, 1.1f, housesRoot);
+        PlaceHouse(SlavicFolder + "Village/OutBuilding/EA03_Village_OutBuilding_WoodRoof_01b_PRE.prefab", "House_Village_Shed", new Vector2(627.5f, 282f), 300f, 1.1f, housesRoot);
 
-        // Декор у домов
-        PlaceHouseProp(SlavicFolder + "Prop/Container/EA03_Prop_Container_Barrel_01d_PRE.prefab", new Vector2(586f, 317f), 0f, 1.0f, structuresRoot);
-        PlaceHouseProp(SlavicFolder + "Prop/Container/EA03_Prop_Container_Crate_01a_PRE.prefab", new Vector2(590f, 314f), 25f, 1.0f, structuresRoot);
-        PlaceHouseProp(SlavicFolder + "Prop/Container/EA03_Prop_Container_Basket_01a_PRE.prefab", new Vector2(603f, 315f), 0f, 1.0f, structuresRoot);
-        PlaceHouseProp(SlavicFolder + "Prop/Furniture/EA03_Prop_Town_Bench_01a_PRE.prefab", new Vector2(596f, 316f), 35f, 1.0f, structuresRoot);
-        PlaceHouseProp(SlavicFolder + "Prop/Container/EA03_Prop_Container_Barrel_01d_PRE.prefab", new Vector2(248f, 297f), 0f, 1.0f, structuresRoot);
+        // Декор у домов (позиции разведены от увеличенных на 1.3 дома)
+        PlaceHouseProp(SlavicFolder + "Prop/Container/EA03_Prop_Container_Barrel_01d_PRE.prefab", new Vector2(628.1f, 311.6f), 0f, 1.0f, structuresRoot);
+        PlaceHouseProp(SlavicFolder + "Prop/Container/EA03_Prop_Container_Crate_01a_PRE.prefab", new Vector2(631.0f, 310.3f), 25f, 1.0f, structuresRoot);
+        PlaceHouseProp(SlavicFolder + "Prop/Container/EA03_Prop_Container_Basket_01a_PRE.prefab", new Vector2(637.0f, 306.7f), 0f, 1.0f, structuresRoot);
+        PlaceHouseProp(SlavicFolder + "Prop/Furniture/EA03_Prop_Town_Bench_01a_PRE.prefab", new Vector2(562.6f, 332.2f), 35f, 1.0f, structuresRoot);
+        PlaceHouseProp(SlavicFolder + "Prop/Container/EA03_Prop_Container_Barrel_01d_PRE.prefab", new Vector2(260.3f, 290.2f), 0f, 1.0f, structuresRoot);
 
         // Заборы у деревни и поля
         string fencePath = SlavicFolder + "Fence/Plank2/EA03_Village_Fence_01a_PRE.prefab";
-        PlaceHouseProp(fencePath, new Vector2(622f, 334f), 0f, 0.8f, structuresRoot);
-        PlaceHouseProp(fencePath, new Vector2(622f, 329f), 0f, 0.8f, structuresRoot);
-        PlaceHouseProp(fencePath, new Vector2(622f, 324f), 0f, 0.8f, structuresRoot);
+        PlaceHouseProp(fencePath, new Vector2(665f, 334f), 0f, 0.8f, structuresRoot);
+        PlaceHouseProp(fencePath, new Vector2(665f, 329f), 0f, 0.8f, structuresRoot);
+        PlaceHouseProp(fencePath, new Vector2(665f, 324f), 0f, 0.8f, structuresRoot);
         PlaceHouseProp(fencePath, new Vector2(584f, 427f), 90f, 0.8f, structuresRoot);
         PlaceHouseProp(fencePath, new Vector2(589f, 427f), 90f, 0.8f, structuresRoot);
         PlaceHouseProp(fencePath, new Vector2(601f, 427f), 90f, 0.8f, structuresRoot);
@@ -2902,6 +3660,114 @@ public static class TestIslandTerrainBuilder
 
         // Могила Паскуды под скалой
         BuildTomb(terrain, structuresRoot, woodMat, stoneMat, stoneDarkMat);
+
+        // Ограда вдоль обрывистого края серпантина
+        BuildSerpentineFence(structuresRoot, heights);
+    }
+
+    private static void BuildSerpentineFence(Transform parent, float[] heights)
+    {
+        // Используется существующая в проекте деревянная ограда (та же, что у деревни)
+        var prefab = LoadPrefab(SlavicFolder + "Fence/Plank2/EA03_Village_Fence_01a_PRE.prefab");
+        if (prefab == null) return;
+        Transform root = CreateChild(parent, "Serpentine_Fence").transform;
+        var road = _roads[0];
+        const float fenceScale = 0.62f;       // ширина/толщина и длина секции
+        const float fenceHeightScale = 1.25f; // выше по вертикали (~2,2 м), чтобы не утопать в траве
+        const float fenceLift = 0.03f;        // приподнята над землёй, не впечатана в склон
+        const float prefabLen = 5.19f; // длина секции забора в локальных метрах
+        float prefabLenDesign = prefabLen * fenceScale / WorldScale;
+        float maxPieceDesign = prefabLenDesign * 0.93f;
+        float offset = road.HalfWidth + 0.04f; // сразу за левой кромкой дороги, на обрыве
+        float arcStart = 30f;
+        float arcEnd = 198f;
+
+        // Смещённая влево ломаная с митрами на вершинах дороги (без разрывов на изломах)
+        int pc = road.Points.Length;
+        Vector2[] offPts = new Vector2[pc];
+        for (int i = 0; i < pc; i++)
+        {
+            Vector2 nPrev = Vector2.zero, nNext = Vector2.zero;
+            bool hasPrev = false, hasNext = false;
+            if (i > 0)
+            {
+                Vector2 dv = (road.Points[i] - road.Points[i - 1]).normalized;
+                nPrev = new Vector2(-dv.y, dv.x);
+                hasPrev = true;
+            }
+            if (i < pc - 1)
+            {
+                Vector2 dv = (road.Points[i + 1] - road.Points[i]).normalized;
+                nNext = new Vector2(-dv.y, dv.x);
+                hasNext = true;
+            }
+            if (hasPrev && hasNext)
+            {
+                Vector2 bis = nPrev + nNext;
+                if (bis.sqrMagnitude < 0.0001f)
+                {
+                    offPts[i] = road.Points[i] + nNext * offset;
+                }
+                else
+                {
+                    bis.Normalize();
+                    float cosHalf = Mathf.Max(0.35f, Vector2.Dot(bis, nPrev));
+                    offPts[i] = road.Points[i] + bis * (offset / cosHalf);
+                }
+            }
+            else
+            {
+                offPts[i] = road.Points[i] + (hasNext ? nNext : nPrev) * offset;
+            }
+        }
+
+        int segCounter = 0;
+        for (int i = 0; i < pc - 1; i++)
+        {
+            float sa = road.Cum[i];
+            float sb = road.Cum[i + 1];
+            float a0 = Mathf.Max(arcStart, sa);
+            float a1 = Mathf.Min(arcEnd, sb);
+            if (a1 - a0 < 0.2f) continue;
+            float segLen = Mathf.Max(0.0001f, sb - sa);
+            float u0 = (a0 - sa) / segLen;
+            float u1 = (a1 - sa) / segLen;
+            Vector2 A = Vector2.Lerp(offPts[i], offPts[i + 1], u0);
+            Vector2 B = Vector2.Lerp(offPts[i], offPts[i + 1], u1);
+            float len = (B - A).magnitude;
+            if (len < 0.05f) continue;
+            int pieces = Mathf.Max(1, Mathf.CeilToInt(len / maxPieceDesign));
+            Vector2 dir = (B - A) / len;
+            float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
+            for (int k = 0; k < pieces; k++)
+            {
+                Vector2 mid = Vector2.Lerp(A, B, (k + 0.5f) / pieces);
+                GameObject go = PrefabUtility.InstantiatePrefab(prefab) as GameObject;
+                if (go != null)
+                {
+                    SceneManager.MoveGameObjectToScene(go, _buildScene);
+                    go.transform.SetParent(root, false);
+                    go.transform.position = new Vector3(mid.x, 0f, mid.y);
+                    go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                    go.transform.localScale = new Vector3(fenceScale, fenceHeightScale, fenceScale);
+                    ConvertInstanceMaterials(go);
+                    // Ставим по нижней кромке меша на землю (без утопления), с небольшим подъёмом
+                    var renderers = go.GetComponentsInChildren<Renderer>(true);
+                    bool hasBounds = false;
+                    Bounds bounds = new Bounds();
+                    foreach (var r in renderers)
+                    {
+                        if (r == null) continue;
+                        if (!hasBounds) { bounds = r.bounds; hasBounds = true; }
+                        else bounds.Encapsulate(r.bounds);
+                    }
+                    float groundY = SampleHeight(_heightsMeters, mid.x, mid.y);
+                    go.transform.position = new Vector3(mid.x, hasBounds ? groundY - bounds.min.y + fenceLift : groundY + fenceLift, mid.y);
+                    go.name = "SerpentineFence_" + segCounter.ToString("00");
+                }
+                segCounter++;
+            }
+        }
     }
 
     private static GameObject PlaceHouse(string prefabPath, string name, Vector2 pos, float yaw, float scale, Transform parent)
@@ -2919,7 +3785,7 @@ public static class TestIslandTerrainBuilder
         go.transform.SetParent(parent, false);
         go.transform.position = new Vector3(pos.x, 0f, pos.y);
         go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-        go.transform.localScale = Vector3.one * scale;
+        go.transform.localScale = Vector3.one * (scale * 1.3f);
         ConvertInstanceMaterials(go);
 
         var rs = go.GetComponentsInChildren<Renderer>(true);
@@ -3391,10 +4257,11 @@ public static class TestIslandTerrainBuilder
                 if (caObj != null) AssetDatabase.AddObjectToAsset(caObj, profile);
                 var activeProp = colorAdjType.GetProperty("active");
                 if (activeProp != null && activeProp.CanWrite) activeProp.SetValue(ca, true, null);
-                SetVolumeParamReflect(ca, "postExposure", -1.15f);
-                SetVolumeParamReflect(ca, "colorFilter", new Color(0.54f, 0.66f, 0.84f, 1f));
-                SetVolumeParamReflect(ca, "saturation", -24f);
-                SetVolumeParamReflect(ca, "contrast", 10f);
+                // Чуть светлее прежнего «сумерек», но лес остаётся мрачным и тёмным
+                SetVolumeParamReflect(ca, "postExposure", -0.85f);
+                SetVolumeParamReflect(ca, "colorFilter", new Color(0.58f, 0.69f, 0.86f, 1f));
+                SetVolumeParamReflect(ca, "saturation", -22f);
+                SetVolumeParamReflect(ca, "contrast", 7f);
                 if (caObj != null) EditorUtility.SetDirty(caObj);
             }
         }
@@ -3531,19 +4398,28 @@ public static class TestIslandTerrainBuilder
         if (_roads == null) return min;
         foreach (var road in _roads)
         {
+            float extraR = road.HalfWidthRight > 0f ? road.HalfWidthRight - road.HalfWidth : 0f;
             for (int s = 0; s < road.Points.Length - 1; s++)
             {
                 Vector2 a = road.Points[s];
                 Vector2 b = road.Points[s + 1];
-                if (road.FadeOutEnd)
+                float abx = b.x - a.x;
+                float abz = b.y - a.y;
+                float lenSq = Mathf.Max(0.0001f, abx * abx + abz * abz);
+                float tLoc = Mathf.Clamp01(((p.x - a.x) * abx + (p.y - a.y) * abz) / lenSq);
+                if (road.FadeOutEnd && RoadProgress(road, s, tLoc) > 0.84f) continue;
+                float px = a.x + abx * tLoc;
+                float pz = a.y + abz * tLoc;
+                float dx = p.x - px;
+                float dz = p.y - pz;
+                float d = Mathf.Sqrt(dx * dx + dz * dz);
+                if (extraR > 0f)
                 {
-                    float abx = b.x - a.x;
-                    float abz = b.y - a.y;
-                    float lenSq = Mathf.Max(0.0001f, abx * abx + abz * abz);
-                    float tLoc = Mathf.Clamp01(((p.x - a.x) * abx + (p.y - a.y) * abz) / lenSq);
-                    if (RoadProgress(road, s, tLoc) > 0.84f) continue;
+                    // на правой (горной) стороне дорога шире — учитываем это как уменьшение зазора
+                    float sideDot = dx * abz - dz * abx;
+                    if (sideDot >= 0f) d -= extraR;
                 }
-                float d = DistToSegment(p.x, p.y, a.x, a.y, b.x, b.y);
+                if (d < 0f) d = 0f;
                 if (d < min) min = d;
             }
         }
@@ -3556,7 +4432,9 @@ public static class TestIslandTerrainBuilder
         if (_roads == null) return 0f;
         foreach (var road in _roads)
         {
-            float maxDist = road.HalfWidth + road.Shoulder;
+            float halfR = road.HalfWidthRight > 0f ? road.HalfWidthRight : road.HalfWidth;
+            float shoulderR = road.ShoulderRight >= 0f ? road.ShoulderRight : road.Shoulder;
+            float maxDist = Mathf.Max(Mathf.Max(road.HalfWidth, halfR) * 1.45f, Mathf.Max(road.HalfWidth + road.Shoulder, halfR + shoulderR));
             for (int s = 0; s < road.Points.Length - 1; s++)
             {
                 Vector2 a = road.Points[s];
@@ -3569,7 +4447,11 @@ public static class TestIslandTerrainBuilder
                 if (fade <= 0.001f) continue;
                 float d = DistToSegment(x, z, a.x, a.y, b.x, b.y);
                 if (d > maxDist) continue;
-                float w = (1f - Smooth(road.HalfWidth * 0.8f, road.HalfWidth * 1.45f, d)) * fade;
+                float px = a.x + abx * tLoc;
+                float pz = a.y + abz * tLoc;
+                float sideDot = (x - px) * abz - (z - pz) * abx;
+                float half = sideDot >= 0f ? halfR : road.HalfWidth;
+                float w = (1f - Smooth(half * 0.8f, half * 1.45f, d)) * fade;
                 if (w > best) best = w;
             }
         }
