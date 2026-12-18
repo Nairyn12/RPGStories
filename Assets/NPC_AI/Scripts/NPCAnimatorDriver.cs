@@ -71,13 +71,26 @@ namespace Game.RPG.NPC
             PlayState(_profile.StandUpState);
         }
 
-        public void SetSleeping(bool value)
+        public void SetSleeping(bool value, bool settledPose = false)
         {
             if (!value)
                 return;
 
             _locomotionEnabled = false;
-            PlayState(_profile.SleepState);
+            if (!settledPose)
+            {
+                PlayState(_profile.SleepState);
+                return;
+            }
+
+            // The imported clip raises the feet during its entrance; the bed is aligned to its hold pose.
+            int state = Animator.StringToHash(_profile.SleepState);
+            if (_animator != null && _animator.HasState(0, state))
+            {
+                _currentState = _profile.SleepState;
+                _animator.Play(state, 0, 0.95f);
+                _animator.Update(0f);
+            }
         }
 
         public void BeginTalk()

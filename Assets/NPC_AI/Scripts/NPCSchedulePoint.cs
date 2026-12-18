@@ -8,6 +8,9 @@ namespace Game.RPG.NPC
         [SerializeField, Min(0.05f)] private float arrivalRadius = 0.25f;
         [SerializeField] private bool alignRotationOnArrival = true;
 
+        [SerializeField] private Transform sleepPose;
+
+        public Transform SleepPose => sleepPose;
         public string PointId => pointId;
         public float ArrivalRadius => arrivalRadius;
         public bool AlignRotationOnArrival => alignRotationOnArrival;

@@ -63,6 +63,8 @@ namespace Game.RPG.NPC
         private bool _started;
         private float _nextRetryTime;
 
+        private bool _sleepingAtPose;
+
         public string NpcId => npcId;
         public NPCActionType CurrentAction => currentAction;
         public string CurrentTargetId => currentTargetId;
@@ -106,6 +108,7 @@ namespace Game.RPG.NPC
             UnsubscribeFromTime();
             ActiveNpcIds.Remove(npcId);
             StopAllCoroutines();
+            RestoreSleepApproach();
             if (_reservedSeat != null && _agent != null && !_agent.enabled)
                 RestoreAgentAtSeatApproach();
             ReleaseSeat();
@@ -178,6 +181,10 @@ namespace Game.RPG.NPC
 
         private void EvaluateSchedule(bool force)
         {
+            // Accelerated game time can tick several times before the chair has finished moving.
+            if (!force && currentState == RuntimeState.StandingUp)
+                return;
+
             if (schedule == null || timeService == null || pointRegistry == null)
             {
                 SetBlocked("Не назначены schedule, GameTimeService или NPCPointRegistry.");
@@ -247,20 +254,31 @@ namespace Game.RPG.NPC
         private IEnumerator StandThenStart(NPCScheduleEntry entry, bool travellingEarly)
         {
             currentState = RuntimeState.StandingUp;
-            animatorDriver?.SetSleeping(false);
-            animatorDriver?.BeginStand();
-
-            if (standTransitionDuration > 0f)
-                yield return new WaitForSeconds(standTransitionDuration);
+            NPCSeat seat = _reservedSeat;
+            if (seat.Slides)
+            {
+                // The imported stand clip puts the feet below the floor; blend to standing instead.
+                animatorDriver?.SetActivity(NPCActionType.Idle);
+                yield return seat.Slide(true, transform);
+            }
+            else
+            {
+                animatorDriver?.BeginStand();
+                if (standTransitionDuration > 0f)
+                    yield return new WaitForSeconds(standTransitionDuration);
+            }
 
             animatorDriver?.SetSitting(false);
             RestoreAgentAtSeatApproach();
+            if (seat != null && seat.Slides)
+                yield return seat.Slide(false);
             ReleaseSeat();
             StartEntry(entry, travellingEarly);
         }
 
         private void CleanupCurrentAction()
         {
+            RestoreSleepApproach();
             animatorDriver?.SetSitting(false);
             ReleaseSeat();
 
@@ -327,7 +345,8 @@ namespace Game.RPG.NPC
             alignRotation = true;
             targetId = string.Empty;
 
-            if (!EnsureAgentOnNavMesh())
+            bool lookAheadFromSeat = !reserveSeat && !_agent.enabled && _reservedSeat != null && _reservedSeat.ApproachPoint != null;
+            if (!lookAheadFromSeat && !EnsureAgentOnNavMesh())
                 return false;
 
             Vector3 rawDestination;
@@ -367,7 +386,18 @@ namespace Game.RPG.NPC
                 return false;
             }
 
-            if (!_agent.CalculatePath(hit.position, path) || path.status != NavMeshPathStatus.PathComplete)
+            bool hasPath;
+            if (lookAheadFromSeat)
+            {
+                // Re-enabling the agent to forecast a route snaps the seated NPC off its pose.
+                var filter = new NavMeshQueryFilter { agentTypeID = _agent.agentTypeID, areaMask = _agent.areaMask };
+                hasPath = NavMesh.SamplePosition(_reservedSeat.ApproachPoint.position, out NavMeshHit origin, 1.5f, filter)
+                    && NavMesh.CalculatePath(origin.position, hit.position, filter, path);
+            }
+            else
+                hasPath = _agent.CalculatePath(hit.position, path);
+
+            if (!hasPath || path.status != NavMeshPathStatus.PathComplete)
             {
                 if (reserveSeat)
                     ReleaseSeat();
@@ -443,7 +473,15 @@ namespace Game.RPG.NPC
             }
 
             if (currentAction == NPCActionType.Sleep)
-                animatorDriver?.SetSleeping(true);
+            {
+                if (pointRegistry.TryGetPoint(_activeEntry.PointId, out NPCSchedulePoint point) && point != null && point.SleepPose != null)
+                {
+                    _agent.updatePosition = false;
+                    _sleepingAtPose = true;
+                    transform.SetPositionAndRotation(point.SleepPose.position, point.SleepPose.rotation);
+                }
+                animatorDriver?.SetSleeping(true, _sleepingAtPose);
+            }
             else if (currentAction == NPCActionType.Talk)
                 animatorDriver?.BeginTalk();
             else
@@ -464,13 +502,22 @@ namespace Game.RPG.NPC
             if (_agent.enabled)
                 _agent.enabled = false;
 
-            yield return AlignToPose(_reservedSeat.SitPose);
+            NPCSeat seat = _reservedSeat;
+            yield return seat.Slide(true);
+            if (seat == null || seat.SitPose == null)
+            {
+                SetBlocked("Зарезервированный стул исчез до посадки.");
+                yield break;
+            }
+            yield return AlignToPose(seat.SitPose);
             animatorDriver?.BeginSit();
 
             if (sitTransitionDuration > 0f)
                 yield return new WaitForSeconds(sitTransitionDuration);
 
             animatorDriver?.SetSitting(true);
+            if (seat != null)
+                yield return seat.Slide(false, transform);
             currentState = RuntimeState.Sitting;
         }
 
@@ -508,6 +555,19 @@ namespace Game.RPG.NPC
             transform.rotation = targetRotation;
         }
 
+        private void RestoreSleepApproach()
+        {
+            if (!_sleepingAtPose)
+                return;
+
+            _sleepingAtPose = false;
+            if (_agent == null)
+                return;
+            if (_agent.enabled && _agent.isOnNavMesh)
+                transform.position = _agent.nextPosition;
+            _agent.updatePosition = true;
+        }
+
         private void RestoreAgentAtSeatApproach()
         {
             if (_reservedSeat == null || _reservedSeat.ApproachPoint == null)
@@ -527,6 +587,7 @@ namespace Game.RPG.NPC
         private void SetBlocked(string reason)
         {
             StopAllCoroutines();
+            RestoreSleepApproach();
             if (_reservedSeat != null && _agent != null && !_agent.enabled)
                 RestoreAgentAtSeatApproach();
             ReleaseSeat();
