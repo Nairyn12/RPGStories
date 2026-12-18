@@ -577,7 +577,7 @@ namespace Game.TestIsland.EditorTools
             // Чистим прежние корни TestIsland
             foreach (var rootGo in _scene.GetRootGameObjects())
             {
-                if (rootGo.name == "TestIsland_NPCs" || rootGo.name == "TestIsland_Atmosphere")
+                if (rootGo.name == "TestIsland_NPCs" || rootGo.name == "TestIsland_Atmosphere" || rootGo.name == "TestIsland_Sky")
                     UnityEngine.Object.DestroyImmediate(rootGo);
             }
 
@@ -691,6 +691,8 @@ namespace Game.TestIsland.EditorTools
 
             // --- Атмосфера вокруг Идола: туман, мрак, мошкара ---
             CreateSwampAtmosphere(_scene);
+            // --- Процедурное небо, погода/облака и день-ночь ---
+            CreateSkyAndWeather(_scene);
 
             EditorSceneManager.MarkSceneDirty(_scene);
             EditorSceneManager.SaveScene(_scene, ScenePath);
@@ -874,48 +876,48 @@ namespace Game.TestIsland.EditorTools
             fogRenderer.shadowCastingMode = ShadowCastingMode.Off;
             fogRenderer.receiveShadows = false;
 
-            // --- Плотное аномальное облако тумана в центре болота (непроглядный купол) ---
+            // --- Плотное аномальное облако тумана в центре болота (непроглядная стена/купол, зона x3) ---
             var anomalyFogGo = NewSceneObject("Swamp_AnomalyFogCloud", swamp.transform);
-            anomalyFogGo.transform.position = new Vector3(center.x, 11.5f, center.y);
+            anomalyFogGo.transform.position = new Vector3(center.x, 13f, center.y);
             var anomalyFog = anomalyFogGo.AddComponent<ParticleSystem>();
             var aMain = anomalyFog.main;
             aMain.loop = true;
             aMain.prewarm = true;
             aMain.playOnAwake = true;
             aMain.simulationSpace = ParticleSystemSimulationSpace.World;
-            aMain.startLifetime = new ParticleSystem.MinMaxCurve(10f, 17f);
-            aMain.startSpeed = new ParticleSystem.MinMaxCurve(0.04f, 0.22f);
-            aMain.startSize = new ParticleSystem.MinMaxCurve(9f, 15f);
+            aMain.startLifetime = new ParticleSystem.MinMaxCurve(12f, 18f);
+            aMain.startSpeed = new ParticleSystem.MinMaxCurve(0.04f, 0.20f);
+            aMain.startSize = new ParticleSystem.MinMaxCurve(22f, 34f);
             aMain.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             aMain.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(0.72f, 0.80f, 0.77f, 0.48f),
-                new Color(0.82f, 0.88f, 0.85f, 0.70f));
-            aMain.maxParticles = 78;
+                new Color(0.70f, 0.78f, 0.75f, 0.52f),
+                new Color(0.82f, 0.88f, 0.85f, 0.76f));
+            aMain.maxParticles = 60;
             var aEm = anomalyFog.emission;
             aEm.enabled = true;
-            aEm.rateOverTime = new ParticleSystem.MinMaxCurve(5.4f);
+            aEm.rateOverTime = new ParticleSystem.MinMaxCurve(4.0f);
             var aShape = anomalyFog.shape;
             aShape.enabled = true;
-            aShape.shapeType = ParticleSystemShapeType.Sphere;
-            aShape.radius = 15f;
+            aShape.shapeType = ParticleSystemShapeType.Box;
+            aShape.scale = new Vector3(86f, 10f, 86f);
             var aCol = anomalyFog.colorOverLifetime;
             aCol.enabled = true;
             aCol.color = new ParticleSystem.MinMaxGradient(MakeFadeGradient());
             var aSize = anomalyFog.sizeOverLifetime;
             aSize.enabled = true;
-            aSize.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.85f), new Keyframe(1f, 1.35f)));
+            aSize.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.88f), new Keyframe(1f, 1.28f)));
             var aNoise = anomalyFog.noise;
             aNoise.enabled = true;
-            aNoise.strength = 0.25f;
-            aNoise.frequency = 0.08f;
-            aNoise.scrollSpeed = 0.04f;
+            aNoise.strength = 0.16f;
+            aNoise.frequency = 0.06f;
+            aNoise.scrollSpeed = 0.03f;
             var aRot = anomalyFog.rotationOverLifetime;
             aRot.enabled = true;
-            aRot.z = new ParticleSystem.MinMaxCurve(-0.04f, 0.04f);
+            aRot.z = new ParticleSystem.MinMaxCurve(-0.03f, 0.03f);
             var aRenderer = anomalyFogGo.GetComponent<ParticleSystemRenderer>();
             aRenderer.sharedMaterial = fogMat;
             aRenderer.renderMode = ParticleSystemRenderMode.Billboard;
-            aRenderer.maxParticleSize = 32f;
+            aRenderer.maxParticleSize = 56f;
             aRenderer.shadowCastingMode = ShadowCastingMode.Off;
             aRenderer.receiveShadows = false;
 
@@ -924,8 +926,10 @@ namespace Game.TestIsland.EditorTools
             var anomalySo = new SerializedObject(anomaly);
             anomalySo.FindProperty("fogCenter").vector3Value = new Vector3(center.x, 0f, center.y);
             anomalySo.FindProperty("swampRadii").vector2Value = new Vector2(134f * S, 126f * S);
-            anomalySo.FindProperty("fogRadius").floatValue = 21f;
-            anomalySo.FindProperty("minGroundY").floatValue = 7.3f;
+            anomalySo.FindProperty("fogRadius").floatValue = 63f;
+            anomalySo.FindProperty("minGroundY").floatValue = 7.05f;
+            anomalySo.FindProperty("maxGroundY").floatValue = 10f;
+            anomalySo.FindProperty("maxGroundSlope").floatValue = 0.55f;
             anomalySo.ApplyModifiedPropertiesWithoutUndo();
 
             // --- Мошкара: зона вокруг Идола (плотность снижена для GPU) ---
@@ -934,6 +938,133 @@ namespace Game.TestIsland.EditorTools
             // --- Мошкара: плотнее у Идола/Знахаря ---
             CreateMidgeSystem(NewSceneObject("Swamp_MidgesIdol", swamp.transform), new Vector3(center.x, 9.8f, center.y),
                 new Vector3(26f * S, 2.4f, 26f * S), 36f, 2.8f, 5f, 0.06f, 0.105f, 160, midgeMat, 1.6f, 0.9f);
+        }
+
+        // ============================================================
+        // Procedural sky, clouds, weather and day/night
+        // ============================================================
+
+        private static void CreateSkyAndWeather(Scene scene)
+        {
+            Shader skyShader = Shader.Find("TestIsland/ProceduralSkyClouds");
+            if (skyShader == null)
+            {
+                Debug.LogError("[TestIsland] Не найден шейдер TestIsland/ProceduralSkyClouds — небо и погода не созданы.");
+                return;
+            }
+
+            // Бесшовная шумовая текстура для облаков: R — крупный, G — средний, B — детальный, A — дополнительный.
+            string noisePath = AtmosphereFolder + "/T_SkyCloudNoise.asset";
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>(noisePath) != null)
+                AssetDatabase.DeleteAsset(noisePath);
+            const int noiseSize = 256;
+            var noiseTex = new Texture2D(noiseSize, noiseSize, TextureFormat.RGBA32, true, true);
+            noiseTex.name = "T_SkyCloudNoise";
+            var noisePixels = new Color[noiseSize * noiseSize];
+            for (int y = 0; y < noiseSize; y++)
+            {
+                float fy = y / (float)noiseSize;
+                for (int x = 0; x < noiseSize; x++)
+                {
+                    float fx = x / (float)noiseSize;
+                    float r = CloudNoiseContrast(SeamlessFbm(fx, fy, 3f, 3));
+                    float g = CloudNoiseContrast(SeamlessFbm(fx, fy, 6f, 3));
+                    float b = CloudNoiseContrast(SeamlessFbm(fx, fy, 11f, 2));
+                    float a = CloudNoiseContrast(SeamlessFbm(fx, fy, 5f, 2));
+                    noisePixels[y * noiseSize + x] = new Color(r, g, b, a);
+                }
+            }
+            noiseTex.SetPixels(noisePixels);
+            noiseTex.wrapMode = TextureWrapMode.Repeat;
+            noiseTex.filterMode = FilterMode.Bilinear;
+            noiseTex.Apply(true, false);
+            AssetDatabase.CreateAsset(noiseTex, noisePath);
+
+            string matPath = AtmosphereFolder + "/M_TestIslandSky.mat";
+            if (AssetDatabase.LoadAssetAtPath<Material>(matPath) != null)
+                AssetDatabase.DeleteAsset(matPath);
+            var skyMat = new Material(skyShader) { name = "M_TestIslandSky" };
+            if (skyMat.HasProperty("_NoiseTex")) skyMat.SetTexture("_NoiseTex", noiseTex);
+            AssetDatabase.CreateAsset(skyMat, matPath);
+
+            var skyRoot = NewSceneObject("TestIsland_Sky");
+            skyRoot.transform.position = Vector3.zero;
+            var controller = skyRoot.AddComponent<TestIslandSkyWeather>();
+
+            Light sun = null;
+            foreach (var r in scene.GetRootGameObjects())
+            {
+                if (r.name == "Directional Light") { sun = r.GetComponent<Light>(); break; }
+            }
+            if (sun == null) sun = UnityEngine.Object.FindFirstObjectByType<Light>();
+
+            controller.skyboxMaterial = skyMat;
+            controller.sunLight = sun;
+            controller.timeOfDay = 12f;
+            controller.autoAdvanceTime = false;
+            controller.fullDayLengthSeconds = 600f;
+            controller.timeScale = 1f;
+            controller.maxSunElevation = 62f;
+            controller.sunAzimuthOffset = 0f;
+            controller.weather = TestIslandWeatherPreset.SunnyCumulus;
+            controller.weatherBlendSeconds = 4f;
+            controller.cloudCoverageOffset = 0f;
+            controller.cloudOpacityScale = 1f;
+            controller.cloudSpeed = 1f;
+            controller.windDirection = 25f;
+            controller.cloudScaleMultiplier = 1f;
+            controller.skyExposure = 1f;
+            controller.lightningEnabled = true;
+            controller.lightningPreview = 0f;
+            controller.updateEnvironmentReflections = true;
+            controller.reflectionRefreshInterval = 4f;
+
+            RenderSettings.skybox = skyMat;
+            RenderSettings.sun = sun;
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+            RenderSettings.reflectionIntensity = 1f;
+            RenderSettings.reflectionBounces = 1;
+            RenderSettings.ambientMode = AmbientMode.Flat;
+
+            var camGo = Array.Find(scene.GetRootGameObjects(), g => g.name == "Main Camera");
+            if (camGo != null)
+            {
+                var cam = camGo.GetComponent<Camera>();
+                if (cam != null) cam.clearFlags = CameraClearFlags.Skybox;
+            }
+
+            controller.ApplyNow(true);
+            EditorUtility.SetDirty(controller);
+            EditorUtility.SetDirty(skyMat);
+        }
+
+        private static float CloudNoiseContrast(float v)
+        {
+            return Mathf.Clamp01((v - 0.5f) * 1.55f + 0.5f);
+        }
+
+        private static float SeamlessPerlin(float fx, float fy, float freq)
+        {
+            float n00 = Mathf.PerlinNoise(fx * freq, fy * freq);
+            float n10 = Mathf.PerlinNoise((fx - 1f) * freq, fy * freq);
+            float n01 = Mathf.PerlinNoise(fx * freq, (fy - 1f) * freq);
+            float n11 = Mathf.PerlinNoise((fx - 1f) * freq, (fy - 1f) * freq);
+            float nx0 = Mathf.Lerp(n00, n10, fx);
+            float nx1 = Mathf.Lerp(n01, n11, fx);
+            return Mathf.Lerp(nx0, nx1, fy);
+        }
+
+        private static float SeamlessFbm(float fx, float fy, float freq, int octaves)
+        {
+            float sum = 0f, amp = 0.5f, norm = 0f, f = freq;
+            for (int i = 0; i < octaves; i++)
+            {
+                sum += SeamlessPerlin(fx, fy, f) * amp;
+                norm += amp;
+                f *= 2.03f;
+                amp *= 0.5f;
+            }
+            return Mathf.Clamp01(sum / Mathf.Max(0.0001f, norm));
         }
 
         private static Gradient MakeFadeGradient()

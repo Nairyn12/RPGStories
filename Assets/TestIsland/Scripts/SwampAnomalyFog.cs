@@ -26,6 +26,8 @@ namespace Game.TestIsland
         [SerializeField] private Vector2 swampRadii = new Vector2(105.3f, 99f);
         [SerializeField] private float fogRadius = 21f;
         [SerializeField] private float minGroundY = 7.3f;
+        [SerializeField] private float maxGroundY = 10f;
+        [SerializeField] private float maxGroundSlope = 0.55f;
 
         [Header("Тайминги")]
         [SerializeField] private float mistFadeIn = 0.35f;
@@ -247,46 +249,68 @@ namespace Game.TestIsland
             ResolveRefs();
             Vector2 center2 = new Vector2(fogCenter.x, fogCenter.z);
             float minDist = fogRadius + 7f;
-            float minDistSq = minDist * minDist;
 
-            for (int attempt = 0; attempt < 180; attempt++)
+            // Случайная точка в кольце болота снаружи зоны аномалии (равномерно по площади кольца).
+            for (int attempt = 0; attempt < 240; attempt++)
             {
                 float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                float rn = UnityEngine.Random.Range(0.22f, 0.95f);
-                Vector2 p = center2 + new Vector2(Mathf.Cos(ang) * swampRadii.x * rn, Mathf.Sin(ang) * swampRadii.y * rn);
-                if ((p - center2).sqrMagnitude < minDistSq) continue;
-                float ground = SampleGround(p.x, p.y);
-                if (ground < minGroundY) continue;
-                Vector3 pos = new Vector3(p.x, ground + 0.06f, p.y);
-                if (IsBlocked(pos)) continue;
-                return pos;
+                float maxRadius = EllipseRadiusAtAngle(swampRadii, ang) * 0.94f;
+                if (maxRadius <= minDist + 1f) continue;
+                float r = Mathf.Sqrt(UnityEngine.Random.Range(minDist * minDist, maxRadius * maxRadius));
+                Vector2 p = center2 + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * r;
+                if (TryMakeSwampSpot(p, out Vector3 pos))
+                    return pos;
             }
 
             // Детерминированный запасной обход по кольцам болота (снаружи от зоны тумана)
-            for (int ring = 0; ring < 5; ring++)
+            for (int ring = 0; ring < 6; ring++)
             {
-                float rn = 0.5f + ring * 0.1f;
-                for (int i = 0; i < 48; i++)
+                float frac = 0.72f + ring * 0.04f;
+                for (int i = 0; i < 64; i++)
                 {
-                    float ang = i * Mathf.PI * 2f / 48f + ring * 0.31f;
-                    Vector2 p = center2 + new Vector2(Mathf.Cos(ang) * swampRadii.x * rn, Mathf.Sin(ang) * swampRadii.y * rn);
-                    if ((p - center2).sqrMagnitude < minDistSq) continue;
-                    float ground = SampleGround(p.x, p.y);
-                    if (ground < minGroundY) continue;
-                    Vector3 pos = new Vector3(p.x, ground + 0.06f, p.y);
-                    if (IsBlocked(pos)) continue;
-                    return pos;
+                    float ang = i * Mathf.PI * 2f / 64f + ring * 0.27f;
+                    float r = EllipseRadiusAtAngle(swampRadii, ang) * frac;
+                    if (r < minDist) continue;
+                    Vector2 p = center2 + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * r;
+                    if (TryMakeSwampSpot(p, out Vector3 pos))
+                        return pos;
                 }
             }
 
-            Vector2 fallback = center2 + new Vector2(swampRadii.x * 0.8f, 0f);
+            float fallbackAng = 0f;
+            float fallbackR = Mathf.Min(swampRadii.x * 0.9f, Mathf.Max(minDist + 2f, swampRadii.x * 0.82f));
+            Vector2 fallback = center2 + new Vector2(Mathf.Cos(fallbackAng), Mathf.Sin(fallbackAng)) * fallbackR;
             return new Vector3(fallback.x, SampleGround(fallback.x, fallback.y) + 0.06f, fallback.y);
+        }
+
+        private static float EllipseRadiusAtAngle(Vector2 radii, float angle)
+        {
+            float c = Mathf.Cos(angle) / Mathf.Max(0.001f, radii.x);
+            float s = Mathf.Sin(angle) / Mathf.Max(0.001f, radii.y);
+            return 1f / Mathf.Max(0.0001f, Mathf.Sqrt(c * c + s * s));
         }
 
         private float SampleGround(float x, float z)
         {
             if (_terrain == null) return minGroundY;
             return _terrain.SampleHeight(new Vector3(x, 0f, z)) + _terrain.transform.position.y;
+        }
+
+        // Точка должна лежать на пологом дне/кочке болота (не на склоне берега или холме) и быть свободной.
+        private bool TryMakeSwampSpot(Vector2 p, out Vector3 pos)
+        {
+            pos = default;
+            float ground = SampleGround(p.x, p.y);
+            if (ground < minGroundY || ground > maxGroundY) return false;
+            if (_terrain != null)
+            {
+                const float d = 1.5f;
+                float gx = (SampleGround(p.x + d, p.y) - SampleGround(p.x - d, p.y)) / (2f * d);
+                float gz = (SampleGround(p.x, p.y + d) - SampleGround(p.x, p.y - d)) / (2f * d);
+                if (gx * gx + gz * gz > maxGroundSlope * maxGroundSlope) return false;
+            }
+            pos = new Vector3(p.x, ground + 0.06f, p.y);
+            return !IsBlocked(pos);
         }
 
         private bool IsBlocked(Vector3 pos)

@@ -383,6 +383,7 @@ public static class TestIslandTerrainBuilder
         CloneCameraRig(terrain, testCore, scene, playerGo);
         ApplyWorldCompression(scene, terrainData, terrain, playerGo);
         RefitSerpentineFence(scene, terrain);
+        EnsurePropLodDistances(scene, 140f);
 
         Vector3 playerPos = playerGo.transform.position;
         EditorSceneManager.MarkSceneDirty(scene);
@@ -538,6 +539,63 @@ public static class TestIslandTerrainBuilder
         }
     }
 
+    /// <summary>
+    /// У мелких префабов (бочки, скамейки, ящики, заборы, камни и т.п.) стандартный LODGroup
+    /// обрывает отрисовку уже в нескольких метрах от камеры. Понижаем порог отсечения последнего
+    /// LOD, чтобы объекты заранее рисовались самым лёгким LOD далеко впереди, не нагружая GPU.
+    /// </summary>
+    private static int EnsurePropLodDistances(Scene scene, float minCullDistance)
+    {
+        int changed = 0;
+        float halfFovTan = Mathf.Tan(0.5f * 60f * Mathf.Deg2Rad);
+        foreach (string rootName in new[] { "Environment", "Structures" })
+        {
+            var root = FindSceneRoot(scene, rootName);
+            if (root == null) continue;
+            foreach (var lg in root.GetComponentsInChildren<LODGroup>(true))
+            {
+                if (lg == null) continue;
+                var renderers = lg.GetComponentsInChildren<Renderer>(true);
+                if (renderers == null || renderers.Length == 0) continue;
+                Bounds bounds = new Bounds();
+                bool hasBounds = false;
+                foreach (var r in renderers)
+                {
+                    if (r == null) continue;
+                    if (!hasBounds) { bounds = r.bounds; hasBounds = true; }
+                    else bounds.Encapsulate(r.bounds);
+                }
+                if (!hasBounds) continue;
+                float objectSize = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
+                if (objectSize < 0.05f) continue;
+                var lods = lg.GetLODs();
+                if (lods == null || lods.Length == 0) continue;
+                float lastRel = lods[lods.Length - 1].screenRelativeTransitionHeight;
+                if (lastRel <= 0.0001f) continue;
+                float cullDistance = objectSize / (2f * halfFovTan * lastRel);
+                if (cullDistance >= minCullDistance) continue;
+                float desiredRel = Mathf.Clamp(objectSize / (2f * halfFovTan * minCullDistance), 0.0004f, lastRel);
+                // Если предыдущий LOD переключается ниже нового порога, опускаем и его границу.
+                if (lods.Length > 1)
+                {
+                    int prev = lods.Length - 2;
+                    if (lods[prev].screenRelativeTransitionHeight <= desiredRel)
+                    {
+                        float prevRel = lods[prev].screenRelativeTransitionHeight;
+                        lods[prev].screenRelativeTransitionHeight = Mathf.Max(desiredRel * 2.2f, prevRel);
+                        if (lods[prev].screenRelativeTransitionHeight > 0.85f)
+                            lods[prev].screenRelativeTransitionHeight = 0.85f;
+                    }
+                }
+                lods[lods.Length - 1].screenRelativeTransitionHeight = desiredRel;
+                lg.SetLODs(lods);
+                lg.RecalculateBounds();
+                changed++;
+            }
+        }
+        return changed;
+    }
+
     private static void RemapXZ(Transform t, float s)
     {
         Vector3 p = t.position;
@@ -669,8 +727,8 @@ public static class TestIslandTerrainBuilder
                     float swampH = SwampFloorHeight(x, z);
                     height = Mathf.Lerp(height, swampH, swampMask * 0.97f);
                     float dIdol = Dist(x, z, PIdol.x, PIdol.y);
-                    float idolMask = 1f - Smooth(3.5f, 13.5f, dIdol);
-                    height = Mathf.Lerp(height, 8.55f, idolMask);
+                    float idolMask = 1f - Smooth(4f, 16f, dIdol);
+                    height = Mathf.Lerp(height, 8.12f, idolMask);
                 }
 
                 // Горные гряды по краям карты (50–75 м)
@@ -746,22 +804,23 @@ public static class TestIslandTerrainBuilder
 
     private static float SwampFloorHeight(float x, float z)
     {
-        float n1 = Fbm(x * 0.065f + 13f, z * 0.065f + 5f, 3);
-        float rid = Ridged(x * 0.105f + 7f, z * 0.105f + 9f);
-        float field = 0.55f * n1 + 0.45f * rid;
-        // Перепады высот уменьшены в 1.5 раза относительно прежних (мягче кочки, без жёстких хребтов)
-        float raw = Mathf.Lerp(5.85f, 10.55f, Smooth(0.47f, 0.87f, field));
-        float h = SwampWaterY + (raw - SwampWaterY) / 1.5f;
+        // Плоское, легко проходимое болото: общий перепад дна ~0,6 м на больших плавных волнах.
+        float n1 = Fbm(x * 0.03f + 13f, z * 0.03f + 5f, 3);
+        float n2 = Fbm(x * 0.065f + 7f, z * 0.065f + 9f, 2);
+        float field = Mathf.Clamp01(n1 * 0.75f + n2 * 0.25f);
+        float h = Mathf.Lerp(6.72f, 7.34f, Smooth(0.24f, 0.76f, field));
         for (int i = 0; i < SwampHummocks.Length; i++)
         {
             var hm = SwampHummocks[i];
             float d = Dist(x, z, hm.Pos.x, hm.Pos.y);
-            if (d > hm.Radius * 1.7f) continue;
-            float w = 1f - Smooth(hm.Radius * 0.32f, hm.Radius, d);
+            float outer = hm.Radius * 1.9f;
+            if (d > outer) continue;
+            // Широкие пологие кочки-островки, а не крутые бугры
+            float w = 1f - Smooth(hm.Radius * 0.18f, outer, d);
             if (w > 0.001f)
             {
-                float top = SwampWaterY + (hm.Height - SwampWaterY) / 1.5f;
-                top += (Fbm(x * 0.11f + i * 3.1f, z * 0.11f + i * 1.7f, 2) - 0.5f) * 0.3f;
+                float top = SwampWaterY + (hm.Height - SwampWaterY) / 2.35f;
+                top += (Fbm(x * 0.11f + i * 3.1f, z * 0.11f + i * 1.7f, 2) - 0.5f) * 0.12f;
                 h = Mathf.Max(h, Mathf.Lerp(h, top, w));
             }
         }
@@ -4197,7 +4256,7 @@ public static class TestIslandTerrainBuilder
         var cam = camClone.GetComponent<Camera>();
         if (cam != null)
         {
-            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.clearFlags = CameraClearFlags.Skybox;
             cam.backgroundColor = new Color(0.55f, 0.72f, 0.86f);
             cam.nearClipPlane = 0.2f;
             cam.farClipPlane = 2500f;
