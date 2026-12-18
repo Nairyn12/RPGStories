@@ -29,31 +29,48 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _CirrusAmount: 0.16
-    - _CloudCoverage: 0.43
-    - _CloudDensity: 1
-    - _CloudDetail: 0.78
+    - _A_CirrusAmount: 0.16
+    - _A_CloudCoverage: 0.43
+    - _A_CloudDensity: 1
+    - _A_CloudDetail: 0.78
+    - _A_CloudOpacity: 0.95
+    - _A_CloudScale: 0.55
+    - _A_CloudSoftness: 0.16
+    - _A_MammatusAmount: 0
+    - _A_PuffAmount: 0
+    - _A_SilverLining: 0.85
+    - _B_CirrusAmount: 0.16
+    - _B_CloudCoverage: 0.43
+    - _B_CloudDensity: 1
+    - _B_CloudDetail: 0.78
+    - _B_CloudOpacity: 0.95
+    - _B_CloudScale: 0.55
+    - _B_CloudSoftness: 0.16
+    - _B_MammatusAmount: 0
+    - _B_PuffAmount: 0
+    - _B_SilverLining: 0.85
+    - _BankMix: 0
+    - _CloudEvolution: 1
     - _CloudLightning: 0
-    - _CloudOpacity: 0.95
-    - _CloudScale: 0.55
-    - _CloudSoftness: 0.16
     - _CloudSpeed: 1
     - _DayAmount: 1
     - _Exposure: 1
     - _HazeStrength: 0.28
+    - _MilkyWayIntensity: 0.24
     - _NightAmount: 0
-    - _SilverLining: 0.85
     - _StarsIntensity: 0
     - _SunIntensity: 1.1
     - _SunsetAmount: 5.9488953e-14
     - _WindDirection: 25
     m_Colors:
+    - _A_SlotCloudDark: {r: 0.48, g: 0.57, b: 0.68, a: 1}
+    - _A_SlotCloudLight: {r: 1, g: 0.99, b: 0.96, a: 1}
+    - _B_SlotCloudDark: {r: 0.48, g: 0.57, b: 0.68, a: 1}
+    - _B_SlotCloudLight: {r: 1, g: 0.99, b: 0.96, a: 1}
     - _GroundColor: {r: 0.49098, g: 0.6132, b: 0.71355, a: 0.879}
     - _HorizonColor: {r: 0.62, g: 0.8, b: 0.95, a: 1}
     - _MoonColor: {r: 0.72, g: 0.8, b: 0.96, a: 1}
     - _MoonDirection: {r: 0.00000004371139, g: -0.88294756, b: 0.4694716, a: 0}
-    - _SlotCloudDark: {r: 0.48, g: 0.57, b: 0.68, a: 1}
-    - _SlotCloudLight: {r: 1, g: 0.99, b: 0.96, a: 1}
     - _SunColor: {r: 1, g: 0.96, b: 0.88, a: 1}
     - _SunDirection: {r: -0.00000004371139, g: 0.88294756, b: -0.4694716, a: 0}
     - _SunsetColor: {r: 1, g: 0.42, b: 0.18, a: 1}
