@@ -42,6 +42,12 @@ namespace Game.RPG
         {
             if (cameraTransform == null) return;
 
+            if (WorldNoteOverlay.IsOpen)
+            {
+                ClearCurrentInteractable();
+                return;
+            }
+
             // Любое модальное окно (включая персонажа) блокирует наведение и взаимодействие.
             if (ModalManager.Instance != null && ModalManager.Instance.CurrentSnapshot.HasAny)
             {
@@ -63,7 +69,7 @@ namespace Game.RPG
 
             Ray ray = new Ray(cameraTransform.position, cameraTransform.forward);
             int hitCount = Physics.RaycastNonAlloc(
-                ray, _hitBuffer, interactDistance, interactLayer, QueryTriggerInteraction.Ignore);
+                ray, _hitBuffer, interactDistance, interactLayer, QueryTriggerInteraction.Collide);
 
             IInteractable nearest = null;
             float nearestDistance = float.MaxValue;
@@ -112,6 +118,9 @@ namespace Game.RPG
 
         private void OnInteractPressed(InputAction.CallbackContext ctx)
         {
+            if (WorldNoteOverlay.IsOpen)
+                return;
+
             if (ModalManager.Instance != null && ModalManager.Instance.CurrentSnapshot.HasAny)
                 return;
 

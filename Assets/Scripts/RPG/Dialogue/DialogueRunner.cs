@@ -455,7 +455,8 @@ namespace Game.RPG
             {
                 foreach (var choice in _inkStory.currentChoices)
                 {
-                    ui.SpawnChoiceButton(choice.text, choice.index, true, OnInkChoiceSelected);
+                    bool isAvailable = EvaluateInkChoiceAvailability(choice, out string displayText);
+                    ui.SpawnChoiceButton(displayText, choice.index, isAvailable, OnInkChoiceSelected);
                 }
                 SaveInkState();
                 return;
@@ -514,6 +515,48 @@ namespace Game.RPG
             }
 
             ContinueInk();
+        }
+
+        /// <summary>
+        /// Разбирает служебную метку в тексте выбора Ink вида "|req_stat:Charisma:3".
+        /// Позволяет показывать недоступные проверки серыми, а не скрывать их из списка.
+        /// </summary>
+        private bool EvaluateInkChoiceAvailability(Choice choice, out string displayText)
+        {
+            displayText = choice != null ? choice.text ?? string.Empty : string.Empty;
+            if (choice == null || string.IsNullOrEmpty(choice.text)) return true;
+
+            const string marker = "@req_";
+            int markerIndex = choice.text.LastIndexOf(marker, StringComparison.Ordinal);
+            if (markerIndex < 0) return true;
+
+            displayText = choice.text.Substring(0, markerIndex).TrimEnd();
+            string metadata = choice.text.Substring(markerIndex + 1);
+            string[] parts = metadata.Split(':');
+            if (parts.Length == 0) return true;
+
+            switch (parts[0])
+            {
+                case "req_stat":
+                    if (parts.Length >= 3 &&
+                        int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int statThreshold))
+                        return GetStatValue(parts[1]) >= statThreshold;
+                    return true;
+
+                case "req_flag":
+                    if (parts.Length >= 2)
+                        return HasFlag(parts[1]);
+                    return true;
+
+                case "req_any_stat_flag":
+                    if (parts.Length >= 4 &&
+                        int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int anyThreshold))
+                        return GetStatValue(parts[1]) >= anyThreshold || HasFlag(parts[3]);
+                    return true;
+
+                default:
+                    return true;
+            }
         }
 
         private void OnInkChoiceSelected(int choiceIndex)

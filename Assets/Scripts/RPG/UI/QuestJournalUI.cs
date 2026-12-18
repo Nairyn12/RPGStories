@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Game.RPG;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -324,14 +324,27 @@ namespace Game.RPG
             string description = quest.Description ?? string.Empty;
             if (activeQuest != null)
             {
+                var sb = new System.Text.StringBuilder();
                 string stageTitle = quest.GetStageTitle(activeQuest.CurrentStageIndex);
                 string stageDescription = quest.GetStageDescription(activeQuest.CurrentStageIndex);
                 if (!string.IsNullOrWhiteSpace(stageTitle))
-                    description = string.IsNullOrWhiteSpace(description)
-                        ? stageTitle
-                        : $"{stageTitle}\n{description}";
+                    sb.Append("<b>").Append(stageTitle).Append("</b>");
                 if (!string.IsNullOrWhiteSpace(stageDescription))
-                    description = $"{description}\n\n{stageDescription}";
+                {
+                    if (sb.Length > 0) sb.Append("\n\n");
+                    sb.Append(stageDescription);
+                }
+                string hint = TestIslandJournalHints.GetActiveHint(quest, activeQuest, QuestManager.Instance);
+                if (!string.IsNullOrWhiteSpace(hint))
+                {
+                    if (sb.Length > 0) sb.Append("\n\n");
+                    sb.Append("<color=#C9D6A3>").Append(hint).Append("</color>");
+                }
+                description = sb.ToString();
+            }
+            else if (string.IsNullOrWhiteSpace(description))
+            {
+                description = string.Empty;
             }
             if (descText != null) descText.text = description;
 
@@ -358,6 +371,16 @@ namespace Game.RPG
             {
                 string outcomeId = record != null ? record.OutcomeId : null;
                 string outcomeTitle = quest.ResolveOutcomeTitle(outcomeId);
+                string overrideTitle;
+                string overrideDescription;
+                if (TestIslandJournalHints.TryGetCompletedOverride(
+                        quest, record, QuestManager.Instance, out overrideTitle, out overrideDescription))
+                {
+                    objectivesText.text = $"<color=#A6E3A1>Итог: {overrideTitle}</color>";
+                    if (!string.IsNullOrWhiteSpace(overrideDescription))
+                        objectivesText.text += $"\n{overrideDescription}";
+                    return;
+                }
                 objectivesText.text = $"<color=#A6E3A1>Завершён: {outcomeTitle}</color>";
                 var outcome = quest.GetOutcome(outcomeId);
                 if (outcome != null && !string.IsNullOrWhiteSpace(outcome.Description))

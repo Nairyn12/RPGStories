@@ -54,6 +54,7 @@ namespace Game.TestIsland
         private bool _frozen;
         private bool _savedControllerEnabled;
         private bool _savedInputEnabled;
+        private bool _bypassToastShown;
 
         public bool IsAnomalyActive => _phase != Phase.Idle;
         public float MistOverlayAlpha => _mistAlpha;
@@ -106,7 +107,23 @@ namespace Game.TestIsland
                 float dx = _player.position.x - fogCenter.x;
                 float dz = _player.position.z - fogCenter.z;
                 if (dx * dx + dz * dz <= fogRadius * fogRadius)
-                    BeginAnomaly();
+                {
+                    if (!CanBypassBarrier())
+                    {
+                        BeginAnomaly();
+                    }
+                    else if (!_bypassToastShown)
+                    {
+                        _bypassToastShown = true;
+                        if (ModalManager.Instance != null)
+                        {
+                            if (QuestManager.Instance != null && QuestManager.Instance.GetFlag("gnida_dead_before_enlightenment"))
+                                ModalManager.Instance.ShowToast("Гнида мёртв — и барьер, кажется, ослаб. Туман расступается.", ToastKind.Info);
+                            else
+                                ModalManager.Instance.ShowToast("Балахон знахаря… Болото словно узнаёт его и пропускает меня.", ToastKind.Info);
+                        }
+                    }
+                }
                 return;
             }
 
@@ -169,12 +186,37 @@ namespace Game.TestIsland
             }
         }
 
+        private bool CanBypassBarrier()
+        {
+            if (_player == null) return false;
+
+            // Барьер болота пропускает в Балахоне Знахаря или после смерти Гниды до просветления.
+            if (QuestManager.Instance != null && QuestManager.Instance.GetFlag("gnida_dead_before_enlightenment"))
+                return true;
+
+            GameObject playerGo = _player.gameObject;
+            var inventory = playerGo.GetComponent<PlayerInventory>();
+            if (inventory == null) inventory = FindFirstObjectByType<PlayerInventory>();
+            if (inventory == null) return false;
+
+            foreach (var slot in inventory.Slots)
+            {
+                if (slot == null || slot.Item == null) continue;
+                if (slot.EquippedSlot == EquipmentType.None) continue;
+                if (string.Equals(slot.Item.ItemId, "healer_robe", System.StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
         private void BeginAnomaly()
         {
             _phase = Phase.MistIn;
             _phaseTime = 0f;
             _mistAlpha = 0f;
             _blackAlpha = 0f;
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.ShowToast("Воздух дрожит. Шаг вперёд — и меня словно отбрасывает обратно, в грязь и туман.", ToastKind.Info);
             FreezeControls();
         }
 

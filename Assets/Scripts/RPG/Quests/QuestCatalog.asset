@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: QuestCatalog
   m_EditorClassIdentifier: Assembly-CSharp::Game.RPG.QuestCatalogSO
   quests:
+  - {fileID: 11400000, guid: 2ef46192be0e2a64bafbeceb1751ff21, type: 2}
   - {fileID: 11400000, guid: c7ecfc706fe43334189a876b35803f80, type: 2}
   - {fileID: 11400000, guid: ab6fa271e56fe9b4e83965046088a7c3, type: 2}
   - {fileID: 11400000, guid: 4b9623cae202acc4eb7eea5818d2cf6b, type: 2}
