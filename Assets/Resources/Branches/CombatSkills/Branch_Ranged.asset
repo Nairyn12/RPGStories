@@ -20,6 +20,8 @@ MonoBehaviour:
   Icon: {fileID: 0}
   AttributeType: 101
   Skills:
-  - {fileID: 11400000, guid: a5b767fec4e5f4b45986124b8f9572a5, type: 2}
-  - {fileID: 11400000, guid: 292fb2e9b3860b74dbc9253f1e1d8edf, type: 2}
-  - {fileID: 11400000, guid: 923a77e322ab4c644ba0753af075c87d, type: 2}
+  - {fileID: 11400000, guid: a9682c3ec1e36f34dab020f04459a378, type: 2}
+  - {fileID: 11400000, guid: e54c8bb172e94bd4f818206e6adc759c, type: 2}
+  - {fileID: 11400000, guid: 91f231f990652b1418ca2d0763cca81f, type: 2}
+  - {fileID: 11400000, guid: 677ac65a92867994a9cbd969076fb2cf, type: 2}
+  - {fileID: 11400000, guid: bd300f372f74c724fa641c4c3a54d6aa, type: 2}

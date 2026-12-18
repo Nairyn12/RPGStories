@@ -17,13 +17,29 @@ namespace Game.RPG
 
         private PickpocketSlotState _state;
         private PickpocketManager _manager;
+        private Color _emptyMarkDefaultColor = Color.white;
 
         public PickpocketSlotState State => _state;
 
         public bool CanAcceptPlant => _state != null
             && _state.IsRevealed
             && _state.IsEmpty
-            && !_state.IsStolen;
+            && !_state.IsStolen
+            && (_state.RealSlot == null || _state.RealSlot.CanPlant);
+
+        private void Awake()
+        {
+            if (emptyMark != null)
+                _emptyMarkDefaultColor = emptyMark.color;
+        }
+
+        public void SetPlantTargetHighlight(bool active)
+        {
+            if (emptyMark == null) return;
+            emptyMark.color = active
+                ? new Color(0.4f, 1f, 0.5f, 0.95f)
+                : _emptyMarkDefaultColor;
+        }
 
         public void Setup(PickpocketSlotState state, PickpocketManager manager)
         {
@@ -69,9 +85,17 @@ namespace Game.RPG
                 iconImage.sprite = _state.RealSlot.Item.Icon;
                 iconImage.preserveAspect = true;
                 iconImage.raycastTarget = false;
+                iconImage.color = _state.RealSlot.WasPlanted
+                    ? new Color(0.82f, 0.62f, 1f, 1f)
+                    : Color.white;
             }
             if (amountText != null)
+            {
                 amountText.text = _state.RealSlot.Amount > 1 ? _state.RealSlot.Amount.ToString() : "";
+                amountText.color = _state.RealSlot.WasPlanted
+                    ? new Color(0.82f, 0.62f, 1f, 1f)
+                    : Color.white;
+            }
             if (equippedBadge != null)
                 equippedBadge.gameObject.SetActive(_state.IsEquipped);
         }
@@ -81,10 +105,25 @@ namespace Game.RPG
             if (TooltipManager.Instance != null) TooltipManager.Instance.HideTooltip();
             if (_state == null || _state.IsStolen) return;
 
-            // 🛠 Если у игрока выбран предмет для подкладывания и слот пустой — подкладываем
-            if (PickpocketUI.Instance != null && PickpocketUI.Instance.HasSelectedPlantItem && CanAcceptPlant)
+            // Если выбран предмет для подкладывания, работаем только с пустым
+            // раскрытым слотом. Иначе легко случайно украсть чужое.
+            if (PickpocketUI.Instance != null && PickpocketUI.Instance.HasSelectedPlantItem)
             {
-                PickpocketUI.Instance.TryPlantSelected(this);
+                if (CanAcceptPlant)
+                {
+                    PickpocketUI.Instance.TryPlantSelected(this);
+                }
+                else if (!_state.IsRevealed)
+                {
+                    // Обыскать слот в режиме подкладывания можно — это не кража.
+                    _manager.TryRevealSlot(_state);
+                    UpdateVisuals();
+                    PickpocketUI.Instance.RefreshPlantTargets();
+                }
+                else
+                {
+                    PickpocketUI.Instance.ShowPlantTargetInvalid();
+                }
                 return;
             }
 
@@ -92,6 +131,7 @@ namespace Game.RPG
             {
                 _manager.TryRevealSlot(_state);
                 UpdateVisuals();
+                if (PickpocketUI.Instance != null) PickpocketUI.Instance.RefreshPlantTargets();
             }
             else if (!_state.IsEmpty)
             {
@@ -102,13 +142,25 @@ namespace Game.RPG
 
         public void OnPointerEnter(PointerEventData eventData)
         {
+            if (PickpocketUI.Instance != null)
+                PickpocketUI.Instance.ShowSlotPreview(_state);
+
             if (_state == null || !_state.IsRevealed || _state.IsEmpty || _state.IsStolen) return;
-            if (TooltipManager.Instance != null)
-                TooltipManager.Instance.ShowTooltip(_state.RealSlot.Item, transform.position);
+            if (TooltipManager.Instance == null) return;
+
+            string status = null;
+            if (_state.RealSlot.WasPlanted) status = "Подложено вами";
+            else if (_state.RealSlot.IsEquipped) status = "Надето на NPC";
+            else if (_state.RealSlot.WasSoldByPlayer) status = "Продано вами";
+            else if (_state.RealSlot.CanTrade) status = "Товар торговца";
+
+            TooltipManager.Instance.ShowTooltip(_state.RealSlot.Item, transform.position, status);
         }
 
         public void OnPointerExit(PointerEventData eventData)
         {
+            if (PickpocketUI.Instance != null)
+                PickpocketUI.Instance.ClearSlotPreview();
             if (TooltipManager.Instance != null) TooltipManager.Instance.HideTooltip();
         }
     }

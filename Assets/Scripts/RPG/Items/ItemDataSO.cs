@@ -4,8 +4,8 @@ namespace Game.RPG
 {
     public enum ItemType { Weapon, Armor, Consumable, Quest, Misc }
 
-    // НОВЫЙ ENUM
-    public enum EquipmentType { None, Weapon, Armor, Helmet }
+    // РќРћР’Р«Р™ ENUM
+    public enum EquipmentType { None, Weapon, Armor, Helmet, Shield, Ring1, Ring2 }
 
     public abstract class ItemDataSO : ScriptableObject
     {
@@ -17,24 +17,24 @@ namespace Game.RPG
 
         [Header("Trade Settings")]
         public int BasePrice = 10;
-        public bool IsUnique = false; // Уникальные предметы (требуют Persuasion)
+        public bool IsUnique = false; // РЈРЅРёРєР°Р»СЊРЅС‹Рµ РїСЂРµРґРјРµС‚С‹ (С‚СЂРµР±СѓСЋС‚ Persuasion)
 
-        [Header("World Representation")] // <-- НОВОЕ
-        [Tooltip("Префаб, который спавнится, если выбросить предмет на землю")]
+        [Header("World Representation")] // <-- РќРћР’РћР•
+        [Tooltip("РџСЂРµС„Р°Р±, РєРѕС‚РѕСЂС‹Р№ СЃРїР°РІРЅРёС‚СЃСЏ, РµСЃР»Рё РІС‹Р±СЂРѕСЃРёС‚СЊ РїСЂРµРґРјРµС‚ РЅР° Р·РµРјР»СЋ")]
         public GameObject WorldPrefab;
 
         [Header("Inventory Rules")]
         public ItemType Type;
         public int MaxStack = 1;
 
-        [Tooltip("Можно ли положить этот предмет в панель быстрого доступа (хотбар)?")]
-        public bool CanBeInHotbar = true; // <-- НОВОЕ ПОЛЕ
+        [Tooltip("РњРѕР¶РЅРѕ Р»Рё РїРѕР»РѕР¶РёС‚СЊ СЌС‚РѕС‚ РїСЂРµРґРјРµС‚ РІ РїР°РЅРµР»СЊ Р±С‹СЃС‚СЂРѕРіРѕ РґРѕСЃС‚СѓРїР° (С…РѕС‚Р±Р°СЂ)?")]
+        public bool CanBeInHotbar = true; // <-- РќРћР’РћР• РџРћР›Р•
 
-        [Header("Equipment")] // <-- ДОБАВИТЬ
+        [Header("Equipment")] // <-- Р”РћР‘РђР’РРўР¬
         public EquipmentType EquipSlot = EquipmentType.None;
 
         [Header("Pickpocket Settings")]
-        [Tooltip("Сложность кражи: 1-5 (5 = надетый предмет)")]
+        [Tooltip("РЎР»РѕР¶РЅРѕСЃС‚СЊ РєСЂР°Р¶Рё: 1-5 (5 = РЅР°РґРµС‚С‹Р№ РїСЂРµРґРјРµС‚)")]
         [Range(1, 5)]
         public int PickpocketDifficulty = 1;
     }

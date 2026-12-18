@@ -9,13 +9,19 @@ namespace Game.RPG
         [Header("Settings")]
         [SerializeField] private float searchRadius = 2.5f;
         [SerializeField] private LayerMask npcLayer;
+        [SerializeField] private PlayerController playerController;
 
         public event Action<string> OnPickpocketPromptChanged;
 
         private PlayerControls _controls;
         private PickpocketInfo _currentTarget;
+        private readonly Collider[] _npcBuffer = new Collider[16];
 
-        private void Awake() => _controls = new PlayerControls();
+        private void Awake()
+        {
+            _controls = new PlayerControls();
+            playerController = FindFirstObjectByType<PlayerController>();
+        }
 
         private void OnEnable()
         {
@@ -30,6 +36,18 @@ namespace Game.RPG
 
         private void Update()
         {
+            if (playerController != null && !playerController.IsCrouching)
+            {
+                UpdatePrompt(null);
+                return;
+            }
+
+            if (ModalManager.Instance != null && ModalManager.Instance.CurrentSnapshot.HasAny)
+            {
+                UpdatePrompt(null);
+                return;
+            }
+
             if ((InventoryUI.Instance != null && InventoryUI.Instance.IsOpen) ||
                 (TradeUI.Instance != null && TradeUI.Instance.IsOpen) ||
                 (ContainerUI.Instance != null && ContainerUI.Instance.IsOpen) ||
@@ -41,14 +59,19 @@ namespace Game.RPG
                 return;
             }
 
-            var targets = Physics.OverlapSphere(transform.position, searchRadius, npcLayer);
+            int count = Physics.OverlapSphereNonAlloc(
+                transform.position, searchRadius, _npcBuffer, npcLayer, QueryTriggerInteraction.Ignore);
+
             PickpocketInfo nearest = null;
             float bestDist = float.MaxValue;
-            foreach (var col in targets)
+            for (int i = 0; i < count; i++)
             {
+                var col = _npcBuffer[i];
+                if (col == null) continue;
+
                 var info = col.GetComponentInParent<PickpocketInfo>();
                 if (info == null) continue;
-                // Нельзя обокрасть мёртвого через воровство (только лут)
+                // РќРµР»СЊР·СЏ РѕР±РѕРєСЂР°СЃС‚СЊ РјС‘СЂС‚РІРѕРіРѕ С‡РµСЂРµР· РІРѕСЂРѕРІСЃС‚РІРѕ (С‚РѕР»СЊРєРѕ Р»СѓС‚)
                 if (info.Container != null && info.Container.IsOwnerDead) continue;
                 float dist = Vector3.Distance(transform.position, info.transform.position);
                 if (dist < bestDist) { bestDist = dist; nearest = info; }
@@ -63,18 +86,24 @@ namespace Game.RPG
             _currentTarget = target;
 
             if (target != null)
-                OnPickpocketPromptChanged?.Invoke("[F] Обокрасть");
+                OnPickpocketPromptChanged?.Invoke("[F] Р’РѕСЂРѕРІР°С‚СЊ");
             else
                 OnPickpocketPromptChanged?.Invoke(null);
         }
 
         private void OnPickpocketPressed(InputAction.CallbackContext ctx)
         {
+            if (ModalManager.Instance != null && ModalManager.Instance.CurrentSnapshot.HasAny)
+                return;
+
+            if (playerController != null && !playerController.IsCrouching)
+                return;
+
             if (_currentTarget == null) return;
 
             if (PickpocketManager.Instance == null)
             {
-                Debug.LogError("[Pickpocket] PickpocketManager не найден!");
+                Debug.LogError("[Pickpocket] PickpocketManager РЅРµ РЅР°Р№РґРµРЅ!");
                 return;
             }
 
@@ -84,8 +113,8 @@ namespace Game.RPG
 
             PickpocketManager.Instance.StartPickpocket(_currentTarget, stats, inventory, (success) =>
             {
-                if (success) Debug.Log("[Pickpocket] Успех.");
-                else Debug.Log("[Pickpocket] Провал.");
+                if (success) Debug.Log("[Pickpocket] РЈСЃРїРµС….");
+                else Debug.Log("[Pickpocket] РџСЂРѕРІР°Р».");
             });
         }
     }

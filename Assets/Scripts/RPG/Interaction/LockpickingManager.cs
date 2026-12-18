@@ -22,7 +22,15 @@ namespace Game.RPG
         public float MaxAngle => maxAngle;
         public float AngleTolerance => _angleTolerance;
         public float DangerLevel { get; private set; } = 0f;
+        public float AngleDanger { get; private set; } = 0f;
+        public float PressureDanger { get; private set; } = 0f;
+        public float BlockedOffset => _blockedOffset;
+        public float GapProgress => _gapProgress;
+        public float VisualDepth => Mathf.Clamp(
+            _currentDepth + _blockedOffset + _gapProgress * gapVisualAdvance, 0f, maxDepth);
         public bool IsOverGap { get; private set; } = false;
+
+        public event Action<float> OnForwardBlocked;
 
         [Header("Core Settings")]
         [SerializeField] private float depthMultiplier = 1f;
@@ -62,6 +70,16 @@ namespace Game.RPG
         [Header("Failure Delay")]
         [SerializeField] private float failureMessageDelay = 2f;
 
+        [Header("Blocked Push Feedback")]
+        [SerializeField] private float blockedPushPerUnit = 0.5f;
+        [SerializeField] private float blockedMaxOffset = 8f;
+        [SerializeField] private float blockedOffsetThreshold = 4f;
+        [SerializeField] private float blockedRecoilSpeed = 24f;
+        [SerializeField] private float blockedEventCooldown = 0.3f;
+
+        [Header("Gap Slide Visual")]
+        [SerializeField] private float gapVisualAdvance = 18f;
+
         private int _totalPins;
         private int _currentPin;
 
@@ -72,6 +90,9 @@ namespace Game.RPG
         private float _angleTolerance = 6f;
 
         private float _pinPressure = 0f;
+        private float _blockedOffset = 0f;
+        private float _gapProgress = 0f;
+        private float _lastBlockedEventTime = -999f;
 
         private float _pushStartMouseY;
         private float _gapStartMouseY;
@@ -98,9 +119,17 @@ namespace Game.RPG
             _onComplete = onComplete;
             _isEnding = false;
             DangerLevel = 0f;
+            AngleDanger = 0f;
+            PressureDanger = 0f;
             IsOverGap = false;
+            _currentDepth = 0f;
+            _targetDepth = 0f;
+            _currentAngle = 0f;
+            _blockedOffset = 0f;
+            _gapProgress = 0f;
+            _lastBlockedEventTime = -999f;
 
-            _skillValue = stats != null ? stats.GetStat(StatType.Stealth) : 0f;
+            _skillValue = stats != null ? stats.GetStat(StatType.LockPicking) : 0f;
 
             if (requireSkill && _skillValue < _totalPins)
             {
@@ -129,6 +158,10 @@ namespace Game.RPG
             _currentAngle = 0f;
             _pinPressure = 0f;
             DangerLevel = 0f;
+            AngleDanger = 0f;
+            PressureDanger = 0f;
+            _blockedOffset = 0f;
+            _gapProgress = 0f;
             IsOverGap = false;
             _wasOverGapLastFrame = false;
 
@@ -173,6 +206,8 @@ namespace Game.RPG
             Vector2 delta = Mouse.current.delta.ReadValue();
             float currentMouseY = Mouse.current.position.ReadValue().y;
 
+            _blockedOffset = Mathf.MoveTowards(_blockedOffset, 0f, blockedRecoilSpeed * Time.unscaledDeltaTime);
+
             switch (CurrentState)
             {
                 case LockState.Pushing: HandlePushing(delta, currentMouseY); break;
@@ -216,19 +251,30 @@ namespace Game.RPG
             _currentAngle += delta.x * turnMultiplier;
             IsOverGap = Mathf.Abs(_currentAngle - _targetAngle) <= _angleTolerance;
 
+            // Перекрут в сторону — отдельная опасность
+            AngleDanger = 0f;
+            if (Mathf.Abs(_currentAngle) > safeZoneAngle)
+                AngleDanger = (Mathf.Abs(_currentAngle) - safeZoneAngle) / (maxAngle - safeZoneAngle);
+            AngleDanger = Mathf.Clamp01(AngleDanger);
+
             if (IsOverGap)
             {
                 DangerLevel = 0f;
+                PressureDanger = 0f;
 
                 if (!_wasOverGapLastFrame) _gapStartMouseY = currentMouseY;
                 if (currentMouseY < _gapStartMouseY) _gapStartMouseY = currentMouseY;
 
                 float gapPushAmount = currentMouseY - _gapStartMouseY;
+                _gapProgress = Mathf.Clamp01(gapPushAmount / gapPushDistance);
+                _blockedOffset = 0f;
+
                 OnStateChanged?.Invoke();
 
                 if (gapPushAmount >= gapPushDistance)
                 {
                     _currentPin++;
+                    _gapProgress = 0f;
 
                     if (_currentPin >= _totalPins)
                     {
@@ -249,23 +295,36 @@ namespace Game.RPG
 
             _wasOverGapLastFrame = false;
             _gapStartMouseY = currentMouseY;
+            _gapProgress = Mathf.MoveTowards(_gapProgress, 0f, 2f * Time.unscaledDeltaTime);
 
-            float angleDanger = 0f;
-            if (Mathf.Abs(_currentAngle) > safeZoneAngle)
-                angleDanger = (Mathf.Abs(_currentAngle) - safeZoneAngle) / (maxAngle - safeZoneAngle);
+            // Нажим вперёд без паза: отмычка упирается, пружинит и даёт отдельный сигнал
+            if (delta.y > 0.01f)
+            {
+                _blockedOffset = Mathf.Min(blockedMaxOffset,
+                    _blockedOffset + delta.y * blockedPushPerUnit);
 
-            float pressureDanger = 0f;
+                if (_blockedOffset >= blockedOffsetThreshold &&
+                    Time.unscaledTime - _lastBlockedEventTime >= blockedEventCooldown)
+                {
+                    _lastBlockedEventTime = Time.unscaledTime;
+                    OnForwardBlocked?.Invoke(Mathf.Clamp01(_blockedOffset / blockedMaxOffset));
+                }
+            }
+
             float safePressure = maxPressureDistance * safePressurePercent;
+            PressureDanger = 0f;
             if (_pinPressure > safePressure)
-                pressureDanger = (_pinPressure - safePressure) / (maxPressureDistance - safePressure);
+                PressureDanger = (_pinPressure - safePressure) / (maxPressureDistance - safePressure);
+            PressureDanger = Mathf.Clamp01(PressureDanger);
 
-            DangerLevel = Mathf.Clamp01(Mathf.Max(angleDanger, pressureDanger));
+            DangerLevel = Mathf.Max(AngleDanger, PressureDanger);
             OnStateChanged?.Invoke();
 
             if (DangerLevel >= 1f)
             {
-                BreakPick("Отмычка не выдержала нажима!");
-                return;
+                BreakPick(PressureDanger >= AngleDanger
+                    ? "Отмычка не выдержала нажима вперёд!"
+                    : "Отмычка не выдержала перекрута!");
             }
         }
 
@@ -293,8 +352,34 @@ namespace Game.RPG
             if (LockpickingUI.Instance != null && ModalManager.Instance != null)
                 ModalManager.Instance.CloseModal(LockpickingUI.Instance);
 
-            _onComplete?.Invoke(success);
+            var callback = _onComplete;
+            _onComplete = null;
+            callback?.Invoke(success);
+
             CurrentState = LockState.Idle;
+            _isEnding = false;
+        }
+
+        /// <summary>Отмена без поломки отмычки: Esc или крестик. Замок остаётся запертым.</summary>
+        public void CancelLockpick()
+        {
+            if (!IsActive || _isEnding) return;
+
+            _isEnding = true;
+            CurrentState = LockState.Idle;
+            DangerLevel = 0f;
+            AngleDanger = 0f;
+            PressureDanger = 0f;
+            _blockedOffset = 0f;
+            _gapProgress = 0f;
+
+            if (LockpickingUI.Instance != null && ModalManager.Instance != null)
+                ModalManager.Instance.CloseModal(LockpickingUI.Instance);
+
+            var callback = _onComplete;
+            _onComplete = null;
+            callback?.Invoke(false);
+
             _isEnding = false;
         }
     }

@@ -32,6 +32,9 @@ namespace Game.RPG
         private readonly Dictionary<string, int> _baseSkillValues = new();
         private readonly List<StatModifier> _modifiers = new();
 
+        // Кэш веток: Resources.LoadAll вызывается один раз, а не на каждый GetStat
+        private SkillBranchSO[] _branches;
+
         public event Action OnStatsChanged;
         public event Action<StatType, float> OnStatChanged;
 
@@ -41,6 +44,10 @@ namespace Game.RPG
         private void Awake()
         {
             skillPoints = 4; // 🛠 Стартовые 4 очка
+
+            // Один раз грузим каталог веток. Дальше GetStat работает без Resources.LoadAll.
+            _branches = Resources.LoadAll<SkillBranchSO>("Branches");
+
             SkillCheckService.Register(this);
         }
 
@@ -79,6 +86,75 @@ namespace Game.RPG
             return _baseSkillValues.TryGetValue(skillId, out var v) ? v : 0;
         }
 
+        public IReadOnlyList<SkillBranchSO> Branches => _branches;
+
+        /// <summary>Сумма уровней навыков в характеристике/ветке (то, что влияет на формулы).</summary>
+        public int GetInvestedPoints(StatType stat)
+        {
+            if (stat.IsAttribute())
+                return GetAttributeSum(stat);
+
+            if (stat.IsSkill())
+                return GetBranchSum(stat);
+
+            return 0;
+        }
+
+        /// <summary>Сколько ОП реально вложено в навыки характеристики/ветки с учётом стоимости уровней.</summary>
+        public int GetInvestedSkillPointCost(StatType stat)
+        {
+            var allBranches = _branches;
+            if (allBranches == null) return 0;
+
+            int total = 0;
+            foreach (var branch in allBranches)
+            {
+                bool matches = stat.IsAttribute()
+                    ? branch.AttributeType == stat
+                    : string.Equals(branch.name, stat.ToString(), StringComparison.OrdinalIgnoreCase)
+                      || string.Equals(branch.Id, stat.ToString(), StringComparison.OrdinalIgnoreCase);
+
+                if (!matches) continue;
+
+                foreach (var skill in branch.Skills)
+                {
+                    if (skill == null) continue;
+                    total += GetSkillPointCost(skill);
+                }
+            }
+            return total;
+        }
+
+        public int GetBranchInvested(SkillBranchSO branch)
+        {
+            if (branch == null) return 0;
+            int sum = 0;
+            foreach (var skill in branch.Skills)
+            {
+                if (skill != null)
+                    sum += GetBaseSkillValue(skill.SkillId);
+            }
+            return sum;
+        }
+
+        public int GetBranchMax(SkillBranchSO branch)
+        {
+            if (branch == null) return 0;
+            int sum = 0;
+            foreach (var skill in branch.Skills)
+            {
+                if (skill != null)
+                    sum += skill.MaxValue;
+            }
+            return sum;
+        }
+
+        private int GetSkillPointCost(SkillDefinitionSO skill)
+        {
+            // В меню персонажа каждый уровень навыка стоит ровно 1 ОП.
+            return GetBaseSkillValue(skill.SkillId);
+        }
+
         // 🛠 Суммирует все навыки в конкретной ветке (например, всю Акробатику)
         private int GetBranchSum(StatType branchType)
         {
@@ -86,11 +162,14 @@ namespace Game.RPG
             // Для этого в коде мы можем пробежаться по всем ассетам (или закешировать их при старте)
             // Для оптимизации лучше сделать кеш, но для MVP сгодится и так:
             int sum = 0;
-            var allBranches = Resources.LoadAll<SkillBranchSO>("Branches"); // Папка с ветками
+            var allBranches = _branches;
+            if (allBranches == null) return 0;
+
             foreach (var branch in allBranches)
             {
                 // Если это та самая ветка (например, Акробатика)
-                if (branch.name == branchType.ToString() || branch.Id == branchType.ToString().ToLower())
+                if (string.Equals(branch.name, branchType.ToString(), StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(branch.Id, branchType.ToString(), StringComparison.OrdinalIgnoreCase))
                 {
                     foreach (var skill in branch.Skills)
                     {
@@ -105,7 +184,9 @@ namespace Game.RPG
         private int GetAttributeSum(StatType attributeType)
         {
             int sum = 0;
-            var allBranches = Resources.LoadAll<SkillBranchSO>("Branches");
+            var allBranches = _branches;
+            if (allBranches == null) return 0;
+
             foreach (var branch in allBranches)
             {
                 if (branch.AttributeType == attributeType)
@@ -152,6 +233,8 @@ namespace Game.RPG
         public bool TrySpendSkillPoint(SkillDefinitionSO skillDef)
         {
             if (skillDef == null) return false;
+            if (skillDef.RequiresTeacher) return false;
+
             int current = GetBaseSkillValue(skillDef.SkillId);
 
             int cost = skillDef.GetCostForNextPoint(current);
@@ -164,6 +247,20 @@ namespace Game.RPG
             // Уведомляем UI и другие системы
             NotifyStatChanged(StatType.None);
 
+            return true;
+        }
+
+        /// <summary>Изучение навыка из меню персонажа: ровно 1 ОП за уровень.</summary>
+        public bool TrySpendOneSkillPoint(SkillDefinitionSO skillDef)
+        {
+            if (skillDef == null || skillDef.RequiresTeacher) return false;
+
+            int current = GetBaseSkillValue(skillDef.SkillId);
+            if (current >= skillDef.MaxValue || skillPoints < 1) return false;
+
+            skillPoints -= 1;
+            _baseSkillValues[skillDef.SkillId] = current + 1;
+            NotifyStatChanged(StatType.None);
             return true;
         }
 

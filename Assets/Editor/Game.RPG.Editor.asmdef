@@ -1,0 +1,19 @@
+{
+    "name": "Game.RPG.Editor",
+    "rootNamespace": "",
+    "references": [
+        "Game.RPG",
+        "Ink"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

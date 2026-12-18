@@ -22,6 +22,7 @@ namespace Game.RPG
         public bool IsEquipped = false;
 
         public bool WasPlanted = false;
+        public bool WasSoldByPlayer = false;
 
         public bool IsEmpty => Item == null || Amount <= 0;
 
@@ -43,7 +44,9 @@ namespace Game.RPG
                 CanTrade = CanTrade,
                 CanLoot = CanLoot,
                 CanPlant = CanPlant,
-                IsEquipped = IsEquipped
+                IsEquipped = IsEquipped,
+                WasPlanted = WasPlanted,
+                WasSoldByPlayer = WasSoldByPlayer
             };
         }
     }

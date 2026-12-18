@@ -1,46 +1,168 @@
-using System.Collections.Generic;
+п»їusing System.Collections.Generic;
 using UnityEngine;
 
 namespace Game.RPG
 {
-    // Типы целей квеста
-    public enum ObjectiveType
+    public enum QuestType
     {
-        KillEnemy,      // Убить врага (например, по EnemyId)
-        CollectItem,    // Собрать предмет (по ItemId)
-        TalkToNPC,      // Поговорить с NPC
-        Custom          // Кастомное событие (для скриптов)
+        Main,
+        Side
     }
 
-    // Описание одной цели в квесте
+    public enum ObjectiveType
+    {
+        KillEnemy,
+        CollectItem,
+        TalkToNPC,
+        ReachLocation,
+        Interact,
+        Custom
+    }
+
+    public enum QuestRewardType
+    {
+        Xp,
+        Item,
+        Reputation,
+        PermanentStat
+    }
+
     [System.Serializable]
     public class QuestObjective
     {
         public ObjectiveType Type;
 
-        [Tooltip("ID цели: ID врага (например, wolf), ID предмета (heal_potion) или ID NPC")]
+        [Tooltip("ID С†РµР»Рё: ID РІСЂР°РіР°, РїСЂРµРґРјРµС‚Р°, NPC, Р»РѕРєР°С†РёРё, РѕР±СЉРµРєС‚Р° РёР»Рё СЃРѕР±С‹С‚РёСЏ")]
         public string TargetId;
 
-        [Tooltip("Сколько раз нужно выполнить (убить 5 волков, собрать 3 травы)")]
+        [Tooltip("РўРµРјР°/СЂРµРїР»РёРєР° РґР»СЏ TalkToNPC РёР»Рё Interact. Р”Р»СЏ РѕСЃС‚Р°Р»СЊРЅС‹С… С‚РёРїРѕРІ РјРѕР¶РЅРѕ РѕСЃС‚Р°РІРёС‚СЊ РїСѓСЃС‚С‹Рј")]
+        public string TopicId;
+
+        [Tooltip("РўРµРєСЃС‚ С†РµР»Рё РґР»СЏ Р¶СѓСЂРЅР°Р»Р°")]
+        public string DisplayText;
+
+        [Tooltip("РЎРєРѕР»СЊРєРѕ СЂР°Р· РЅСѓР¶РЅРѕ РІС‹РїРѕР»РЅРёС‚СЊ С†РµР»СЊ")]
         public int RequiredAmount = 1;
+    }
+
+    [System.Serializable]
+    public class QuestStage
+    {
+        public string StageId;
+        public string Title;
+        [TextArea(2, 4)]
+        public string Description;
+        public List<QuestObjective> Objectives = new();
+    }
+
+    [System.Serializable]
+    public class QuestReward
+    {
+        public QuestRewardType Type;
+        public ItemDataSO Item;
+        [Tooltip("ID С„СЂР°РєС†РёРё РґР»СЏ Reputation РёР»Рё РёРјСЏ StatType РґР»СЏ PermanentStat")]
+        public string TargetId;
+        public int Amount = 1;
+
+        [Tooltip("РќР°РіСЂР°РґР° РІС‹РґР°С‘С‚СЃСЏ С‚РѕР»СЊРєРѕ РµСЃР»Рё СЌС‚РѕС‚ С„Р»Р°Рі СѓСЃС‚Р°РЅРѕРІР»РµРЅ")]
+        public string RequiredFlag;
+
+        [Tooltip("РќР°РіСЂР°РґР° РЅРµ РІС‹РґР°С‘С‚СЃСЏ, РµСЃР»Рё СЌС‚РѕС‚ С„Р»Р°Рі СѓСЃС‚Р°РЅРѕРІР»РµРЅ")]
+        public string ForbiddenFlag;
+    }
+
+    [System.Serializable]
+    public class QuestOutcomeDefinition
+    {
+        public string OutcomeId;
+        public string Title;
+        [TextArea(2, 4)]
+        public string Description;
     }
 
     [CreateAssetMenu(fileName = "Quest_", menuName = "RPG/Quest")]
     public class QuestDataSO : ScriptableObject
     {
         [Header("Identity")]
-        [Tooltip("Уникальный ID для сохранений (например, quest_find_healer)")]
+        [Tooltip("РЎС‚Р°Р±РёР»СЊРЅС‹Р№ ID РґР»СЏ СЃРѕС…СЂР°РЅРµРЅРёР№ (РЅР°РїСЂРёРјРµСЂ, find_healer)")]
         public string QuestId;
         public string Title;
         [TextArea(3, 5)]
         public string Description;
+        public QuestType Type = QuestType.Side;
+        public string QuestGiver;
 
-        [Header("Objectives")]
+        [Header("Structure")]
+        public List<QuestStage> Stages = new();
+        public List<QuestDataSO> Prerequisites = new();
+        [Tooltip("РСЃС…РѕРґ РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ, РµСЃР»Рё РєРІРµСЃС‚ Р·Р°РІРµСЂС€Р°РµС‚СЃСЏ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё РёР»Рё С‡РµСЂРµР· turn_in_quest")]
+        public string DefaultOutcomeId = "completed";
+        [Tooltip("Р•СЃР»Рё true вЂ” РїРѕСЃР»Рµ РІС‹РїРѕР»РЅРµРЅРёСЏ РїРѕСЃР»РµРґРЅРµРіРѕ СЌС‚Р°РїР° РєРІРµСЃС‚ СЃСЂР°Р·Сѓ Р·Р°РІРµСЂС€Р°РµС‚СЃСЏ, Р±РµР· СЃРґР°С‡Рё NPC")]
+        public bool AutoCompleteOnFinalStage;
+
+        [Header("Legacy single-stage objectives")]
         public List<QuestObjective> Objectives = new();
 
         [Header("Rewards")]
+        public List<QuestReward> Rewards = new();
+        public List<QuestOutcomeDefinition> Outcomes = new();
+
+        [Header("Legacy rewards")]
         public int RewardXp;
         public ItemDataSO RewardItem;
         public int RewardItemAmount = 1;
+
+        public bool HasStages => Stages != null && Stages.Count > 0;
+        public int StageCount => HasStages ? Stages.Count : 1;
+
+        public List<QuestObjective> GetObjectives(int stageIndex)
+        {
+            if (HasStages)
+            {
+                if (stageIndex < 0 || stageIndex >= Stages.Count) return new List<QuestObjective>();
+                var stage = Stages[stageIndex];
+                return stage != null && stage.Objectives != null ? stage.Objectives : new List<QuestObjective>();
+            }
+            return stageIndex == 0 && Objectives != null ? Objectives : new List<QuestObjective>();
+        }
+
+        public string GetStageTitle(int stageIndex)
+        {
+            if (HasStages && stageIndex >= 0 && stageIndex < Stages.Count)
+            {
+                var stage = Stages[stageIndex];
+                return stage != null ? stage.Title : string.Empty;
+            }
+            return string.Empty;
+        }
+
+        public string GetStageDescription(int stageIndex)
+        {
+            if (HasStages && stageIndex >= 0 && stageIndex < Stages.Count)
+            {
+                var stage = Stages[stageIndex];
+                return stage != null ? stage.Description : string.Empty;
+            }
+            return string.Empty;
+        }
+
+        public QuestOutcomeDefinition GetOutcome(string outcomeId)
+        {
+            if (Outcomes == null || string.IsNullOrWhiteSpace(outcomeId)) return null;
+            for (int i = 0; i < Outcomes.Count; i++)
+            {
+                var outcome = Outcomes[i];
+                if (outcome != null && string.Equals(outcome.OutcomeId, outcomeId, System.StringComparison.OrdinalIgnoreCase))
+                    return outcome;
+            }
+            return null;
+        }
+
+        public string ResolveOutcomeTitle(string outcomeId)
+        {
+            var outcome = GetOutcome(outcomeId);
+            if (outcome != null && !string.IsNullOrWhiteSpace(outcome.Title)) return outcome.Title;
+            return string.IsNullOrWhiteSpace(outcomeId) ? "Р—Р°РІРµСЂС€С‘РЅ" : outcomeId;
+        }
     }
 }

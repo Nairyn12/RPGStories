@@ -66,8 +66,9 @@ namespace Game.RPG
             {
                 if (slot.IsEmpty) continue;
 
-                // Ищем уже добавленный слот с таким же предметом, куда можно донасыпать
-                var existing = consolidated.FirstOrDefault(s => s.Item == slot.Item && s.Amount < s.Item.MaxStack);
+                // Ищем уже добавленный слот с таким же предметом и тем же происхождением,
+                // чтобы не смешивать обычный лут, товар торговца, проданные и подложенные вещи.
+                var existing = consolidated.FirstOrDefault(s => CanMergeStacks(s, slot) && s.Amount < s.Item.MaxStack);
 
                 if (existing != null && slot.Item.MaxStack > 1)
                 {
@@ -91,6 +92,18 @@ namespace Game.RPG
             _slots.Clear();
             _slots.AddRange(consolidated);
             OnChanged?.Invoke();
+        }
+
+        private static bool CanMergeStacks(ContainerSlot a, ContainerSlot b)
+        {
+            return a.Item == b.Item
+                && a.CanSteal == b.CanSteal
+                && a.CanTrade == b.CanTrade
+                && a.CanLoot == b.CanLoot
+                && a.CanPlant == b.CanPlant
+                && a.IsEquipped == b.IsEquipped
+                && a.WasPlanted == b.WasPlanted
+                && a.WasSoldByPlayer == b.WasSoldByPlayer;
         }
 
         public virtual bool RemoveItem(ContainerSlot slot, int amount = 1)
@@ -158,6 +171,8 @@ namespace Game.RPG
             public List<bool> CanLoot = new();
             public List<bool> CanPlant = new();
             public List<bool> IsEquipped = new();
+            public List<bool> WasPlanted = new();
+            public List<bool> WasSoldByPlayer = new();
             public bool IsOwnerDead;
         }
 
@@ -174,6 +189,8 @@ namespace Game.RPG
                 data.CanLoot.Add(slot.CanLoot);
                 data.CanPlant.Add(slot.CanPlant);
                 data.IsEquipped.Add(slot.IsEquipped);
+                data.WasPlanted.Add(slot.WasPlanted);
+                data.WasSoldByPlayer.Add(slot.WasSoldByPlayer);
             }
             return JsonUtility.ToJson(data);
         }
@@ -200,7 +217,9 @@ namespace Game.RPG
                     CanTrade = data.CanTrade[i],
                     CanLoot = data.CanLoot[i],
                     CanPlant = data.CanPlant[i],
-                    IsEquipped = data.IsEquipped[i]
+                    IsEquipped = data.IsEquipped[i],
+                    WasPlanted = data.WasPlanted != null && i < data.WasPlanted.Count && data.WasPlanted[i],
+                    WasSoldByPlayer = data.WasSoldByPlayer != null && i < data.WasSoldByPlayer.Count && data.WasSoldByPlayer[i]
                 });
             }
             OnChanged?.Invoke();

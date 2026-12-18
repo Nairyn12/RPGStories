@@ -11,6 +11,14 @@ namespace Game.RPG
         [SerializeField] private Outline borderImage;
 
         private PlayerInventory _inventory;
+        private Image _background;
+        private Color _baseColor = Color.white;
+
+        private void Awake()
+        {
+            _background = GetComponent<Image>();
+            if (_background != null) _baseColor = _background.color;
+        }
 
         private void OnEnable()
         {
@@ -29,6 +37,19 @@ namespace Game.RPG
         public void UpdateUI()
         {
             if (_inventory == null || iconImage == null) return;
+
+            bool blocked = _inventory.IsSlotBlocked(slotType);
+            if (_background != null)
+                _background.color = blocked
+                    ? new Color(0.45f, 0.45f, 0.45f, 1f)
+                    : _baseColor;
+
+            if (blocked)
+            {
+                iconImage.gameObject.SetActive(false);
+                if (borderImage != null) borderImage.enabled = false;
+                return;
+            }
 
             var equippedSlot = _inventory.GetEquippedSlot(slotType);
 
@@ -52,21 +73,32 @@ namespace Game.RPG
 
         public void OnPointerClick(PointerEventData eventData)
         {
-            if (_inventory != null && _inventory.GetEquippedSlot(slotType) != null)
+            if (_inventory == null) return;
+
+            if (_inventory.IsSlotBlocked(slotType))
             {
-                _inventory.UnequipItem(slotType);
+                _inventory.NotifyEquipBlocked("Снимите двуручное или стрелковое оружие, чтобы взять щит");
+                return;
             }
+
+            if (_inventory.GetEquippedSlot(slotType) != null)
+                _inventory.UnequipItem(slotType);
         }
 
         public void OnDrop(PointerEventData eventData)
         {
             if (_inventory == null) return;
+
+            if (_inventory.IsSlotBlocked(slotType))
+            {
+                _inventory.NotifyEquipBlocked("Снимите двуручное или стрелковое оружие, чтобы взять щит");
+                return;
+            }
+
             if (eventData.pointerDrag != null && eventData.pointerDrag.TryGetComponent(out InventorySlotUI invSlotUI))
             {
-                if (invSlotUI.Slot != null && invSlotUI.Slot.Item != null && invSlotUI.Slot.Item.EquipSlot == slotType)
-                {
-                    _inventory.EquipItem(invSlotUI.Slot);
-                }
+                if (invSlotUI.Slot != null && invSlotUI.Slot.Item != null)
+                    _inventory.TryEquipItem(invSlotUI.Slot, slotType);
             }
         }
 
@@ -74,7 +106,7 @@ namespace Game.RPG
         {
             var slot = _inventory?.GetEquippedSlot(slotType);
             if (slot != null && slot.Item != null && TooltipManager.Instance != null)
-                TooltipManager.Instance.ShowTooltip(slot.Item, transform.position);
+                TooltipManager.Instance.ShowTooltip(slot.Item, eventData.position);
         }
 
         public void OnPointerExit(PointerEventData eventData)

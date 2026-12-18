@@ -12,11 +12,20 @@ namespace Game.RPG
         [SerializeField] private LayerMask interactLayer;
 
         public event Action<string> OnInteractPromptChanged;
+        public IInteractable CurrentInteractable => _currentInteractable;
 
         private PlayerControls _controls;
         private IInteractable _currentInteractable;
+        private readonly RaycastHit[] _hitBuffer = new RaycastHit[16];
 
-        private void Awake() => _controls = new PlayerControls();
+        private void Awake()
+        {
+            _controls = new PlayerControls();
+
+            // Для прицеливания используем итоговую рендер-камеру, а не виртуальную.
+            if (Camera.main != null)
+                cameraTransform = Camera.main.transform;
+        }
 
         private void OnEnable()
         {
@@ -33,6 +42,13 @@ namespace Game.RPG
         {
             if (cameraTransform == null) return;
 
+            // Любое модальное окно (включая персонажа) блокирует наведение и взаимодействие.
+            if (ModalManager.Instance != null && ModalManager.Instance.CurrentSnapshot.HasAny)
+            {
+                ClearCurrentInteractable();
+                return;
+            }
+
             // 🛠 Заменено ContainerUI → ContainerUI
             if ((TradeUI.Instance != null && TradeUI.Instance.IsOpen) ||
                 (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen) ||
@@ -46,20 +62,34 @@ namespace Game.RPG
             }
 
             Ray ray = new Ray(cameraTransform.position, cameraTransform.forward);
-            bool hitSomething = Physics.Raycast(ray, out RaycastHit hit, interactDistance, interactLayer);
+            int hitCount = Physics.RaycastNonAlloc(
+                ray, _hitBuffer, interactDistance, interactLayer, QueryTriggerInteraction.Ignore);
 
-            if (hitSomething)
+            IInteractable nearest = null;
+            float nearestDistance = float.MaxValue;
+
+            for (int i = 0; i < hitCount; i++)
             {
+                var hit = _hitBuffer[i];
+                if (hit.collider == null) continue;
+
+                IInteractable candidate = null;
                 if (hit.collider.TryGetComponent(out LockedObject lockedObj))
+                    candidate = lockedObj;
+                else
+                    candidate = hit.collider.GetComponentInParent<IInteractable>();
+
+                if (candidate != null && hit.distance < nearestDistance)
                 {
-                    HandleInteractable(lockedObj);
-                    return;
+                    nearestDistance = hit.distance;
+                    nearest = candidate;
                 }
-                else if (hit.collider.TryGetComponent(out IInteractable interactable))
-                {
-                    HandleInteractable(interactable);
-                    return;
-                }
+            }
+
+            if (nearest != null)
+            {
+                HandleInteractable(nearest);
+                return;
             }
 
             ClearCurrentInteractable();
@@ -82,6 +112,9 @@ namespace Game.RPG
 
         private void OnInteractPressed(InputAction.CallbackContext ctx)
         {
+            if (ModalManager.Instance != null && ModalManager.Instance.CurrentSnapshot.HasAny)
+                return;
+
             if ((TradeUI.Instance != null && TradeUI.Instance.IsOpen) ||
                 (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen) ||
                 (ContainerUI.Instance != null && ContainerUI.Instance.IsOpen) ||

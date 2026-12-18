@@ -7,24 +7,43 @@ namespace Game.RPG
     {
         [SerializeField] private PlayerInteractor interactor;
         [SerializeField] private PlayerPickpocketer pickpocketer; // 🛠 НОВОЕ
+        [SerializeField] private PlayerController playerController;
         [SerializeField] private GameObject panel;
         [SerializeField] private TextMeshProUGUI promptText;
 
         private string _interactPrompt;
         private string _pickpocketPrompt;
+        private CanvasGroup _canvasGroup;
 
         private void Start()
         {
             if (interactor == null) interactor = FindFirstObjectByType<PlayerInteractor>();
             if (pickpocketer == null) pickpocketer = FindFirstObjectByType<PlayerPickpocketer>();
+            if (playerController == null) playerController = FindFirstObjectByType<PlayerController>();
 
-            panel.SetActive(false);
+            if (panel != null)
+            {
+                _canvasGroup = panel.GetComponent<CanvasGroup>();
+                if (_canvasGroup == null) _canvasGroup = panel.AddComponent<CanvasGroup>();
+                panel.SetActive(true);
+                _canvasGroup.alpha = 0f;
+                _canvasGroup.blocksRaycasts = false;
+                _canvasGroup.interactable = false;
+            }
+
+            if (promptText != null)
+                promptText.text = string.Empty;
 
             if (interactor != null)
                 interactor.OnInteractPromptChanged += OnInteractPrompt;
 
             if (pickpocketer != null)
                 pickpocketer.OnPickpocketPromptChanged += OnPickpocketPrompt;
+
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.OnStateChanged += OnModalStateChanged;
+
+            UpdatePanel();
         }
 
         private void OnDestroy()
@@ -34,6 +53,14 @@ namespace Game.RPG
 
             if (pickpocketer != null)
                 pickpocketer.OnPickpocketPromptChanged -= OnPickpocketPrompt;
+
+            if (ModalManager.Instance != null)
+                ModalManager.Instance.OnStateChanged -= OnModalStateChanged;
+        }
+
+        private void OnModalStateChanged(ModalSnapshot snapshot)
+        {
+            UpdatePanel();
         }
 
         private void OnInteractPrompt(string text)
@@ -50,20 +77,48 @@ namespace Game.RPG
 
         private void UpdatePanel()
         {
-            // Приоритет: сначала проверяем взаимодействие (E), потом воровство (F)
-            if (!string.IsNullOrEmpty(_interactPrompt))
+            if (panel == null) return;
+
+            bool show = false;
+            string textToShow = null;
+
+            bool modalOpen = ModalManager.Instance != null &&
+                             ModalManager.Instance.CurrentSnapshot.HasAny;
+            bool crouching = playerController != null && playerController.IsCrouching;
+            bool npcTarget = interactor != null && interactor.CurrentInteractable is NPCInteractable;
+
+            // В приседе на NPC показываем кражу, в остальное время — обычное действие.
+            if (!modalOpen && crouching && npcTarget && !string.IsNullOrEmpty(_pickpocketPrompt))
             {
-                panel.SetActive(true);
-                promptText.text = _interactPrompt;
+                show = true;
+                textToShow = _pickpocketPrompt;
             }
-            else if (!string.IsNullOrEmpty(_pickpocketPrompt))
+            else if (!modalOpen && !string.IsNullOrEmpty(_interactPrompt))
             {
-                panel.SetActive(true);
-                promptText.text = _pickpocketPrompt;
+                show = true;
+                textToShow = _interactPrompt;
+                if (!textToShow.StartsWith("[")) textToShow = "[E] " + textToShow;
             }
-            else
+
+            if (show && !panel.activeSelf)
+                panel.SetActive(true);
+
+            if (promptText != null)
             {
-                panel.SetActive(false);
+                string desired = show ? textToShow : string.Empty;
+                if (promptText.text != desired)
+                    promptText.text = desired;
+            }
+
+            if (_canvasGroup == null)
+                _canvasGroup = panel.GetComponent<CanvasGroup>();
+
+            if (_canvasGroup != null)
+            {
+                _canvasGroup.alpha = show ? 1f : 0f;
+                // Подсказка не должна перехватывать клики/рейкасты.
+                _canvasGroup.blocksRaycasts = false;
+                _canvasGroup.interactable = false;
             }
         }
     }

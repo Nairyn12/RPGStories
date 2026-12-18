@@ -1,20 +1,33 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 
 namespace Game.RPG
 {
     public class NPCInteractable : MonoBehaviour, IInteractable
     {
         [SerializeField] private DialogueSO dialogue;
-        [SerializeField] private FactionDataSO faction; // <-- ÍÎÂÎÅ
+        [SerializeField] private InkDialogueSO inkDialogue;
+        [SerializeField] private FactionDataSO faction; // <-- ÐÐžÐ’ÐžÐ•
 
         public string GetInteractionText()
         {
-            return $"Ïîãîâîðèòü ñ {dialogue.NpcName}";
+            if (inkDialogue != null)
+                return $"Ð“Ð¾Ð²Ð¾Ñ€Ð¸Ñ‚ÑŒ Â· {inkDialogue.NpcName}";
+
+            string npcName = dialogue != null ? dialogue.NpcName : gameObject.name;
+            return $"Ð“Ð¾Ð²Ð¾Ñ€Ð¸Ñ‚ÑŒ Â· {npcName}";
         }
 
         public void Interact(GameObject interactor)
         {
-            // Ïåðåäàåì ôðàêöèþ â Runner
+            if (inkDialogue != null)
+            {
+                DialogueRunner.Instance.StartInkDialogue(inkDialogue, interactor, faction);
+                return;
+            }
+
+            if (dialogue == null) return;
+
+            // ÐŸÐµÑ€ÐµÐ´Ð°ÐµÐ¼ Ñ„Ñ€Ð°ÐºÑ†Ð¸ÑŽ Ð² Runner
             DialogueRunner.Instance.StartDialogue(dialogue, interactor, faction);
         }
     }

@@ -39,14 +39,19 @@ namespace Game.RPG
         private void ResetToDefault()
         {
             Curve = new AnimationCurve();
-            for (int i = 1; i <= 20; i++)
-                Curve.AddKey(i, Mathf.Pow(i, 1.5f) * 100f);   // 10 = 100 / 10^1.5 * multiplier
+            // Генерируем плоскую кривую до 60 уровня
+            for (int i = 1; i <= 60; i++)
+            {
+                // Формула: 100 * level^1.3 (более плоская, чем ^1.5)
+                float xp = 100f * Mathf.Pow(i, 1.3f);
+                Curve.AddKey(i, xp);
+            }
 
             for (int i = 0; i < Curve.length; i++)
                 Curve.SmoothTangents(i, 0f);
 
             Multiplier = 1f;
-            MaxLevel = 20;
+            MaxLevel = 60;
         }
 
         private void Reset()
