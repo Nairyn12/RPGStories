@@ -878,7 +878,7 @@ namespace Game.TestIsland.EditorTools
 
             // --- Плотное аномальное облако тумана в центре болота (непроглядная стена/купол, зона x3) ---
             var anomalyFogGo = NewSceneObject("Swamp_AnomalyFogCloud", swamp.transform);
-            anomalyFogGo.transform.position = new Vector3(center.x, 13f, center.y);
+            anomalyFogGo.transform.position = new Vector3(center.x, 12f, center.y);
             var anomalyFog = anomalyFogGo.AddComponent<ParticleSystem>();
             var aMain = anomalyFog.main;
             aMain.loop = true;
@@ -887,7 +887,7 @@ namespace Game.TestIsland.EditorTools
             aMain.simulationSpace = ParticleSystemSimulationSpace.World;
             aMain.startLifetime = new ParticleSystem.MinMaxCurve(12f, 18f);
             aMain.startSpeed = new ParticleSystem.MinMaxCurve(0.04f, 0.20f);
-            aMain.startSize = new ParticleSystem.MinMaxCurve(22f, 34f);
+            aMain.startSize = new ParticleSystem.MinMaxCurve(16f, 24f);
             aMain.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             aMain.startColor = new ParticleSystem.MinMaxGradient(
                 new Color(0.70f, 0.78f, 0.75f, 0.52f),
@@ -899,7 +899,7 @@ namespace Game.TestIsland.EditorTools
             var aShape = anomalyFog.shape;
             aShape.enabled = true;
             aShape.shapeType = ParticleSystemShapeType.Box;
-            aShape.scale = new Vector3(86f, 10f, 86f);
+            aShape.scale = new Vector3(60f, 8f, 60f);
             var aCol = anomalyFog.colorOverLifetime;
             aCol.enabled = true;
             aCol.color = new ParticleSystem.MinMaxGradient(MakeFadeGradient());
@@ -917,7 +917,7 @@ namespace Game.TestIsland.EditorTools
             var aRenderer = anomalyFogGo.GetComponent<ParticleSystemRenderer>();
             aRenderer.sharedMaterial = fogMat;
             aRenderer.renderMode = ParticleSystemRenderMode.Billboard;
-            aRenderer.maxParticleSize = 56f;
+            aRenderer.maxParticleSize = 40f;
             aRenderer.shadowCastingMode = ShadowCastingMode.Off;
             aRenderer.receiveShadows = false;
 
@@ -926,7 +926,7 @@ namespace Game.TestIsland.EditorTools
             var anomalySo = new SerializedObject(anomaly);
             anomalySo.FindProperty("fogCenter").vector3Value = new Vector3(center.x, 0f, center.y);
             anomalySo.FindProperty("swampRadii").vector2Value = new Vector2(134f * S, 126f * S);
-            anomalySo.FindProperty("fogRadius").floatValue = 63f;
+            anomalySo.FindProperty("fogRadius").floatValue = 44.1f;
             anomalySo.FindProperty("minGroundY").floatValue = 7.05f;
             anomalySo.FindProperty("maxGroundY").floatValue = 10f;
             anomalySo.FindProperty("maxGroundSlope").floatValue = 0.55f;
@@ -1001,21 +1001,28 @@ namespace Game.TestIsland.EditorTools
             controller.skyboxMaterial = skyMat;
             controller.sunLight = sun;
             controller.timeOfDay = 12f;
-            controller.autoAdvanceTime = false;
-            controller.fullDayLengthSeconds = 600f;
+            controller.autoAdvanceTime = true;
+            controller.fullDayLengthSeconds = 1800f;
             controller.timeScale = 1f;
             controller.maxSunElevation = 62f;
             controller.sunAzimuthOffset = 0f;
             controller.weather = TestIslandWeatherPreset.SunnyCumulus;
-            controller.weatherBlendSeconds = 4f;
+            controller.weatherBlendSeconds = 24f;
             controller.cloudCoverageOffset = 0f;
             controller.cloudOpacityScale = 1f;
+            controller.cloudDensityScale = 1f;
             controller.cloudSpeed = 1f;
+            controller.cloudEvolution = 1f;
             controller.windDirection = 25f;
             controller.cloudScaleMultiplier = 1f;
             controller.skyExposure = 1f;
+            controller.milkyWayIntensity = 0.24f;
             controller.lightningEnabled = true;
             controller.lightningPreview = 0f;
+            controller.thunderstormAutoPlay = true;
+            controller.thunderstormProgress = 0f;
+            controller.thunderstormDuration = 160f;
+            controller.thunderstormLoop = true;
             controller.updateEnvironmentReflections = true;
             controller.reflectionRefreshInterval = 4f;
 
@@ -1036,6 +1043,173 @@ namespace Game.TestIsland.EditorTools
             controller.ApplyNow(true);
             EditorUtility.SetDirty(controller);
             EditorUtility.SetDirty(skyMat);
+
+            CreateWeatherRainAndManager(skyRoot, controller);
+        }
+
+        private static void CreateWeatherRainAndManager(GameObject skyRoot, TestIslandSkyWeather controller)
+        {
+            // Текстура тонкой вертикальной дождевой черты для одного оптимизированного ParticleSystem.
+            string rainTexPath = AtmosphereFolder + "/T_RainStreak.asset";
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>(rainTexPath) != null)
+                AssetDatabase.DeleteAsset(rainTexPath);
+            const int rw = 32, rh = 128;
+            var rainTex = new Texture2D(rw, rh, TextureFormat.RGBA32, false, true);
+            rainTex.name = "T_RainStreak";
+            var rainPixels = new Color[rw * rh];
+            for (int y = 0; y < rh; y++)
+            {
+                float fy = (y + 0.5f) / rh;
+                float fade = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(fy / 0.22f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - fy) / 0.30f));
+                for (int x = 0; x < rw; x++)
+                {
+                    float fx = ((x + 0.5f) / rw) * 2f - 1f;
+                    float a = Mathf.Exp(-fx * fx * 22f) * fade;
+                    rainPixels[y * rw + x] = new Color(0.78f, 0.79f, 0.81f, Mathf.Clamp01(a));
+                }
+            }
+            rainTex.SetPixels(rainPixels);
+            rainTex.Apply();
+            rainTex.wrapMode = TextureWrapMode.Clamp;
+            rainTex.filterMode = FilterMode.Bilinear;
+            AssetDatabase.CreateAsset(rainTex, rainTexPath);
+
+            Material rainMat = CreateParticleMaterial(AtmosphereFolder + "/M_RainStreak.mat", rainTex);
+            if (rainMat.HasProperty("_BaseColor")) rainMat.SetColor("_BaseColor", new Color(0.82f, 0.83f, 0.85f, 1f));
+            EditorUtility.SetDirty(rainMat);
+
+            // --- Один ParticleSystem дождя, следующий за камерой (см. TestIslandWeatherManager) ---
+            var rainGo = NewSceneObject("Rain_System", skyRoot.transform);
+            rainGo.transform.localPosition = Vector3.zero;
+            var ps = rainGo.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.prewarm = false;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 0.9f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.15f, 0.28f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.76f, 0.78f, 0.80f, 0.22f),
+                new Color(0.84f, 0.86f, 0.88f, 0.40f));
+            main.maxParticles = 1100;
+            main.gravityModifier = 0f;
+
+            var emission = ps.emission;
+            emission.enabled = true;
+            emission.rateOverTime = new ParticleSystem.MinMaxCurve(0f);
+
+            var shape = ps.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(34f, 0.2f, 34f);
+
+            var velocity = ps.velocityOverLifetime;
+            velocity.enabled = true;
+            velocity.space = ParticleSystemSimulationSpace.World;
+            velocity.x = new ParticleSystem.MinMaxCurve(0f);
+            velocity.y = new ParticleSystem.MinMaxCurve(-22f);
+            velocity.z = new ParticleSystem.MinMaxCurve(0f);
+
+            var rainRenderer = rainGo.GetComponent<ParticleSystemRenderer>();
+            rainRenderer.sharedMaterial = rainMat;
+            rainRenderer.renderMode = ParticleSystemRenderMode.Billboard;
+            rainRenderer.alignment = ParticleSystemRenderSpace.View;
+            rainRenderer.maxParticleSize = 2f;
+            rainRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            rainRenderer.receiveShadows = false;
+            rainRenderer.enabled = false;
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            // --- Мягкая точка для маленьких брызг из-под ног ---
+            string splashTexPath = AtmosphereFolder + "/T_SplashDot.asset";
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>(splashTexPath) != null)
+                AssetDatabase.DeleteAsset(splashTexPath);
+            const int sd = 16;
+            var splashTex = new Texture2D(sd, sd, TextureFormat.RGBA32, false, true);
+            splashTex.name = "T_SplashDot";
+            var splashPixels = new Color[sd * sd];
+            for (int y = 0; y < sd; y++)
+            {
+                for (int x = 0; x < sd; x++)
+                {
+                    float dx = ((x + 0.5f) / sd) * 2f - 1f;
+                    float dy = ((y + 0.5f) / sd) * 2f - 1f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(1f - r));
+                    splashPixels[y * sd + x] = new Color(0.84f, 0.86f, 0.88f, a * a);
+                }
+            }
+            splashTex.SetPixels(splashPixels);
+            splashTex.Apply();
+            splashTex.wrapMode = TextureWrapMode.Clamp;
+            splashTex.filterMode = FilterMode.Bilinear;
+            AssetDatabase.CreateAsset(splashTex, splashTexPath);
+
+            Material splashMat = CreateParticleMaterial(AtmosphereFolder + "/M_FootstepSplash.mat", splashTex);
+            if (splashMat.HasProperty("_BaseColor")) splashMat.SetColor("_BaseColor", new Color(0.84f, 0.86f, 0.88f, 1f));
+            EditorUtility.SetDirty(splashMat);
+
+            var splashGo = NewSceneObject("Footstep_Splash_System", skyRoot.transform);
+            splashGo.transform.localPosition = Vector3.zero;
+            var splashPs = splashGo.AddComponent<ParticleSystem>();
+            var splashMain = splashPs.main;
+            splashMain.loop = true;
+            splashMain.prewarm = false;
+            splashMain.playOnAwake = false;
+            splashMain.simulationSpace = ParticleSystemSimulationSpace.World;
+            splashMain.startLifetime = new ParticleSystem.MinMaxCurve(0.16f, 0.27f);
+            splashMain.startSpeed = new ParticleSystem.MinMaxCurve(0f);
+            splashMain.startSize = new ParticleSystem.MinMaxCurve(0.032f, 0.062f);
+            splashMain.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.78f, 0.80f, 0.83f, 0.32f),
+                new Color(0.86f, 0.88f, 0.90f, 0.48f));
+            splashMain.maxParticles = 48;
+            splashMain.gravityModifier = 0.9f;
+            var splashEmission = splashPs.emission;
+            splashEmission.enabled = false;
+            var splashShape = splashPs.shape;
+            splashShape.enabled = false;
+            var splashSize = splashPs.sizeOverLifetime;
+            splashSize.enabled = true;
+            splashSize.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 1.6f)));
+            var splashCol = splashPs.colorOverLifetime;
+            splashCol.enabled = true;
+            splashCol.color = new ParticleSystem.MinMaxGradient(MakeFadeGradient());
+            var splashRenderer = splashGo.GetComponent<ParticleSystemRenderer>();
+            splashRenderer.sharedMaterial = splashMat;
+            splashRenderer.renderMode = ParticleSystemRenderMode.Billboard;
+            splashRenderer.maxParticleSize = 1f;
+            splashRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            splashRenderer.receiveShadows = false;
+            splashRenderer.enabled = false;
+            splashPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            // --- Менеджер погоды: автосмена пресетов, дождь/ливень, намокание поверхностей, брызги от шагов ---
+            var manager = skyRoot.AddComponent<TestIslandWeatherManager>();
+            manager.skyWeather = controller;
+            manager.rainSystem = ps;
+            manager.footstepSplashSystem = splashPs;
+            manager.autoCycleWeather = true;
+            manager.maxChangesDay = 3;
+            manager.maxChangesNight = 3;
+            manager.minWeatherSegmentSeconds = 60f;
+            manager.thunderstormMinSeconds = 180f;
+            manager.thunderstormMaxSeconds = 300f;
+            manager.rainMinSeconds = 300f;
+            manager.rainMaxSeconds = 540f;
+            manager.randomSeed = 0;
+            manager.weatherWeights = new[]
+            {
+                new TestIslandWeatherManager.WeatherWeightEntry { preset = TestIslandWeatherPreset.ClearWispy, weight = 34f },
+                new TestIslandWeatherManager.WeatherWeightEntry { preset = TestIslandWeatherPreset.SunnyCumulus, weight = 40f },
+                new TestIslandWeatherManager.WeatherWeightEntry { preset = TestIslandWeatherPreset.Overcast, weight = 9f },
+                new TestIslandWeatherManager.WeatherWeightEntry { preset = TestIslandWeatherPreset.MushroomCloud, weight = 5f },
+                new TestIslandWeatherManager.WeatherWeightEntry { preset = TestIslandWeatherPreset.RainClouds, weight = 8f },
+                new TestIslandWeatherManager.WeatherWeightEntry { preset = TestIslandWeatherPreset.Thunderstorm, weight = 4f }
+            };
+            EditorUtility.SetDirty(manager);
         }
 
         private static float CloudNoiseContrast(float v)
