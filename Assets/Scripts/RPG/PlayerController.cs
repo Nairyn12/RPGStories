@@ -33,7 +33,8 @@ namespace Game.RPG
         [SerializeField] private float staminaCostPerSecondSprint = 10f;
         [SerializeField] private float staminaCostDodge = 20f;
         [SerializeField] private float jumpAnticipationTime = 0.6f; // <-- ДОБАВИТЬ
-        private bool _isJumpingAnticipation = false; // <-- ДОБАВИТЬ
+        private bool _isJumpingAnticipation;
+        private Coroutine _jumpAnticipation;
 
         [Tooltip("Множитель прыжка/уклонения за 1 единицу Акробатики (0.01 = 1%)")]
         [SerializeField] private float acrobaticsBonusPerPoint = 0.01f;
@@ -140,11 +141,8 @@ namespace Game.RPG
             // Включаем управление хотбаром
             _controls.Hotbar.Enable();
 
-            _controls.Player.Sprint.started += ctx => _isSprintHeld = true;
-            _controls.Player.Sprint.canceled += ctx => _isSprintHeld = false;
-
-            _controls.Player.Crouch.performed += ctx => ToggleCrouch();
-            _controls.Player.JumpOrDodge.performed += ctx => HandleJumpOrDodge();
+            _controls.Player.Crouch.performed += OnCrouch;
+            _controls.Player.JumpOrDodge.performed += OnJumpOrDodge;
 
             // Подписываемся на слоты хотбара (1-8)
             _controls.Hotbar.Slot1.performed += HandleSlot1;
@@ -157,8 +155,13 @@ namespace Game.RPG
             _controls.Hotbar.Slot8.performed += HandleSlot8;
         }
 
+        private void OnCrouch(InputAction.CallbackContext _) => ToggleCrouch();
+        private void OnJumpOrDodge(InputAction.CallbackContext _) => HandleJumpOrDodge();
+
         private void OnDisable()
         {
+            _controls.Player.Crouch.performed -= OnCrouch;
+            _controls.Player.JumpOrDodge.performed -= OnJumpOrDodge;
             _controls.Player.Disable();
             _controls.Hotbar.Disable(); // Выключаем карту
 
@@ -171,6 +174,17 @@ namespace Game.RPG
             _controls.Hotbar.Slot6.performed -= HandleSlot6;
             _controls.Hotbar.Slot7.performed -= HandleSlot7;
             _controls.Hotbar.Slot8.performed -= HandleSlot8;
+
+            _moveInput = Vector2.zero;
+            _isSprintHeld = false;
+            if (_jumpAnticipation != null)
+            {
+                StopCoroutine(_jumpAnticipation);
+                _jumpAnticipation = null;
+                _isJumpingAnticipation = false;
+            }
+            if (_rb != null && !_rb.isKinematic)
+                _rb.linearVelocity = new Vector3(0f, _rb.linearVelocity.y, 0f);
         }
 
         private void Start()
@@ -198,6 +212,7 @@ namespace Game.RPG
         private void Update()
         {
             _moveInput = _controls.Player.Move.ReadValue<Vector2>();
+            _isSprintHeld = _controls.Player.Sprint.IsPressed();
             CheckGround();
             HandleFallTracking();
         }
@@ -332,7 +347,7 @@ namespace Game.RPG
             else
             {
                 // Обычный прыжок с задержкой
-                StartCoroutine(JumpAnticipationRoutine(acroMult));
+                _jumpAnticipation = StartCoroutine(JumpAnticipationRoutine(acroMult));
             }
         }
 
@@ -354,6 +369,7 @@ namespace Game.RPG
             }
 
             _isJumpingAnticipation = false;
+            _jumpAnticipation = null;
         }
 
         private Vector3 GetInputDirection()

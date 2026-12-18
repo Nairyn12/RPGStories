@@ -2,6 +2,11 @@
 
 namespace Game.RPG
 {
+    public interface IDialogueParticipant
+    {
+        void SetDialogueTarget(Transform target);
+    }
+
     public class NPCInteractable : MonoBehaviour, IInteractable
     {
         [SerializeField] private DialogueSO dialogue;
@@ -19,16 +24,19 @@ namespace Game.RPG
 
         public void Interact(GameObject interactor)
         {
-            if (inkDialogue != null)
-            {
-                DialogueRunner.Instance.StartInkDialogue(inkDialogue, interactor, faction);
+            var runner = DialogueRunner.Instance;
+            if (runner == null || DialogueRunner.IsDialogueActive)
                 return;
-            }
 
-            if (dialogue == null) return;
+            if (inkDialogue != null)
+                runner.StartInkDialogue(inkDialogue, interactor, faction);
+            else if (dialogue != null)
+                runner.StartDialogue(dialogue, interactor, faction);
+            else
+                return;
 
-            // Передаем фракцию в Runner
-            DialogueRunner.Instance.StartDialogue(dialogue, interactor, faction);
+            if (interactor != null)
+                runner.SetParticipant(GetComponent<IDialogueParticipant>(), interactor.transform);
         }
     }
 }

@@ -6,7 +6,7 @@ using UnityEngine.AI;
 namespace Game.RPG.NPC
 {
     [RequireComponent(typeof(NavMeshAgent))]
-    public sealed class NPCBrain : MonoBehaviour
+    public sealed class NPCBrain : MonoBehaviour, IDialogueParticipant
     {
         private enum RuntimeState
         {
@@ -17,7 +17,8 @@ namespace Game.RPG.NPC
             SittingDown,
             Sitting,
             StandingUp,
-            Blocked
+            Blocked,
+            Dialogue
         }
 
         [Header("Identity and Schedule")]
@@ -64,6 +65,8 @@ namespace Game.RPG.NPC
         private float _nextRetryTime;
 
         private bool _sleepingAtPose;
+        private Transform _dialogueTarget;
+        private bool _preparingDialogue;
 
         public string NpcId => npcId;
         public NPCActionType CurrentAction => currentAction;
@@ -108,6 +111,8 @@ namespace Game.RPG.NPC
             UnsubscribeFromTime();
             ActiveNpcIds.Remove(npcId);
             StopAllCoroutines();
+            _dialogueTarget = null;
+            _preparingDialogue = false;
             RestoreSleepApproach();
             if (_reservedSeat != null && _agent != null && !_agent.enabled)
                 RestoreAgentAtSeatApproach();
@@ -126,8 +131,94 @@ namespace Game.RPG.NPC
             }
         }
 
+        public void SetDialogueTarget(Transform target)
+        {
+            if (!_started || !isActiveAndEnabled)
+                return;
+
+            _dialogueTarget = target;
+            if (_preparingDialogue)
+                return;
+            if (target == null)
+            {
+                if (currentState == RuntimeState.Dialogue)
+                    ResumeScheduleAfterDialogue();
+                return;
+            }
+
+            if (currentState != RuntimeState.Dialogue)
+            {
+                StopAllCoroutines();
+                StartCoroutine(PrepareDialogue());
+            }
+        }
+
+        private IEnumerator PrepareDialogue()
+        {
+            _preparingDialogue = true;
+            StopAgentForDialogue();
+            if (_reservedSeat != null && (!_agent.enabled || currentState == RuntimeState.StandingUp))
+                yield return LeaveSeat();
+            else
+                ReleaseSeat();
+            RestoreSleepApproach();
+            _preparingDialogue = false;
+
+            if (_dialogueTarget == null)
+            {
+                ResumeScheduleAfterDialogue();
+                yield break;
+            }
+
+            StopAgentForDialogue();
+            animatorDriver?.SetActivity(NPCActionType.Idle);
+            currentAction = NPCActionType.Idle;
+            currentState = RuntimeState.Dialogue;
+        }
+
+        private void StopAgentForDialogue()
+        {
+            if (!_agent.enabled || !_agent.isOnNavMesh)
+                return;
+
+            _agent.isStopped = true;
+            _agent.ResetPath();
+            _agent.velocity = Vector3.zero;
+        }
+
+        private void ResumeScheduleAfterDialogue()
+        {
+            currentState = RuntimeState.Idle;
+            if (schedule == null || timeService == null || pointRegistry == null)
+            {
+                EvaluateSchedule(true);
+                return;
+            }
+
+            int minute = timeService.MinuteOfDay;
+            NPCScheduleEntry current = schedule.GetCurrentEntry(minute);
+            bool resumeEarly = _travellingEarly && _activeEntry != null && _activeEntry != current && schedule.GetNextEntry(minute) == _activeEntry;
+            RequestEntry(resumeEarly ? _activeEntry : current, resumeEarly);
+        }
+
         private void Update()
         {
+            if (_preparingDialogue)
+                return;
+            if (currentState == RuntimeState.Dialogue)
+            {
+                if (_dialogueTarget == null)
+                    ResumeScheduleAfterDialogue();
+                else
+                {
+                    Vector3 direction = _dialogueTarget.position - transform.position;
+                    direction.y = 0f;
+                    if (direction.sqrMagnitude > 0.001f)
+                        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), rotationSpeed * Time.deltaTime);
+                }
+                return;
+            }
+
             UpdateAnimationSpeed();
 
             if (currentState == RuntimeState.Travelling)
@@ -181,6 +272,9 @@ namespace Game.RPG.NPC
 
         private void EvaluateSchedule(bool force)
         {
+            if (_preparingDialogue || currentState == RuntimeState.Dialogue)
+                return;
+
             // Accelerated game time can tick several times before the chair has finished moving.
             if (!force && currentState == RuntimeState.StandingUp)
                 return;
@@ -253,6 +347,12 @@ namespace Game.RPG.NPC
 
         private IEnumerator StandThenStart(NPCScheduleEntry entry, bool travellingEarly)
         {
+            yield return LeaveSeat();
+            StartEntry(entry, travellingEarly);
+        }
+
+        private IEnumerator LeaveSeat()
+        {
             currentState = RuntimeState.StandingUp;
             NPCSeat seat = _reservedSeat;
             if (seat.Slides)
@@ -273,7 +373,6 @@ namespace Game.RPG.NPC
             if (seat != null && seat.Slides)
                 yield return seat.Slide(false);
             ReleaseSeat();
-            StartEntry(entry, travellingEarly);
         }
 
         private void CleanupCurrentAction()
@@ -561,6 +660,7 @@ namespace Game.RPG.NPC
                 return;
 
             _sleepingAtPose = false;
+            animatorDriver?.SetSleeping(false);
             if (_agent == null)
                 return;
             if (_agent.enabled && _agent.isOnNavMesh)

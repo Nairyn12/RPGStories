@@ -71,10 +71,17 @@ namespace Game.RPG.NPC
             PlayState(_profile.StandUpState);
         }
 
+        private float? _speedBeforeSleep;
+
         public void SetSleeping(bool value, bool settledPose = false)
         {
             if (!value)
+            {
+                if (_speedBeforeSleep.HasValue && _animator != null)
+                    _animator.speed = _speedBeforeSleep.Value;
+                _speedBeforeSleep = null;
                 return;
+            }
 
             _locomotionEnabled = false;
             if (!settledPose)
@@ -88,8 +95,10 @@ namespace Game.RPG.NPC
             if (_animator != null && _animator.HasState(0, state))
             {
                 _currentState = _profile.SleepState;
+                _speedBeforeSleep ??= _animator.speed;
                 _animator.Play(state, 0, 0.95f);
                 _animator.Update(0f);
+                _animator.speed = 0f;
             }
         }
 

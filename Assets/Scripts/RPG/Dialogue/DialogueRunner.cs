@@ -665,6 +665,35 @@ namespace Game.RPG
             }
         }
 
+        private IDialogueParticipant _participant;
+
+        internal void SetParticipant(IDialogueParticipant participant, Transform target)
+        {
+            if (participant == null || !IsDialogueActive || DialogueUI.Instance == null || !DialogueUI.Instance.IsOpen)
+                return;
+
+            _participant = participant;
+            participant.SetDialogueTarget(target);
+        }
+
+        private void ResumeParticipant()
+        {
+            var participant = _participant;
+            _participant = null;
+            if (participant is UnityEngine.Object owner && owner == null)
+                return;
+            participant?.SetDialogueTarget(null);
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance != this)
+                return;
+            IsDialogueActive = false;
+            Instance = null;
+            ResumeParticipant();
+        }
+
         public void EndDialogue()
         {
             if (ModalManager.Instance != null && DialogueUI.Instance != null)
@@ -682,6 +711,7 @@ namespace Game.RPG
             _currentDialogueId = null;
             _inkRecoveryAttempted = false;
             _currentNpcFaction = null;
+            ResumeParticipant();
         }
     }
 }

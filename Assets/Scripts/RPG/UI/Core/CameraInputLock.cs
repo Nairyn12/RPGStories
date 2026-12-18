@@ -10,6 +10,8 @@ namespace Game.RPG
     [RequireComponent(typeof(CinemachineInputAxisController))]
     public class CameraInputLock : MonoBehaviour
     {
+        [SerializeField] private bool recoverMouseInEditor;
+
         private CinemachineInputAxisController _input;
         private bool _subscribed;
 
@@ -32,6 +34,22 @@ namespace Game.RPG
             if (_subscribed && ModalManager.Instance != null)
                 ModalManager.Instance.OnStateChanged -= HandleModalState;
         }
+
+#if UNITY_EDITOR
+        private void LateUpdate()
+        {
+            if (!recoverMouseInEditor || !Application.isFocused)
+                return;
+
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse == null || mouse.enabled)
+                return;
+
+            // Play Mode can leave the pointer disabled after the Game view regains focus.
+            if (UnityEditor.EditorWindow.focusedWindow?.GetType().FullName == "UnityEditor.GameView")
+                UnityEngine.InputSystem.InputSystem.EnableDevice(mouse);
+        }
+#endif
 
         private void HandleModalState(ModalSnapshot snapshot)
         {
