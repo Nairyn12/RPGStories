@@ -418,6 +418,9 @@ namespace Game.RPG
         {
             if (!IsActive) return;
 
+            var finishedTarget = _currentTarget;
+            var finishedContainer = _container;
+
             // 🛠 1. СНАЧАЛА начисляем штраф (пока _currentTarget еще существует)
             if (_currentTarget != null)
             {
@@ -471,6 +474,28 @@ namespace Game.RPG
             _revealCount = 0;
             _stealCount = 0;
             _transactions.Clear();
+
+            if (finishedTarget != null && finishedContainer != null &&
+                string.Equals(finishedTarget.name, "NPC_Hunter2", System.StringComparison.OrdinalIgnoreCase))
+            {
+                bool plantedSheepLegs = false;
+                foreach (var slot in finishedContainer.Slots)
+                {
+                    if (slot == null || slot.IsEmpty || !slot.WasPlanted) continue;
+                    if (slot.Item != null && string.Equals(slot.Item.ItemId, "sheep_legs", System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        plantedSheepLegs = true;
+                        break;
+                    }
+                }
+                if (QuestManager.Instance != null)
+                {
+                    if (success && plantedSheepLegs)
+                        QuestManager.Instance.SetFlag("sheep_legs_planted_on_hunter2");
+                    else if (!success && !plantedSheepLegs)
+                        QuestManager.Instance.ClearFlag("sheep_legs_planted_on_hunter2");
+                }
+            }
 
             _onComplete?.Invoke(success);
             _isEnding = false;

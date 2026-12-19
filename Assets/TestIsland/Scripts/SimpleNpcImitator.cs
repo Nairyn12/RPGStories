@@ -1,4 +1,5 @@
 using System;
+using Game.RPG;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -24,7 +25,7 @@ namespace Game.TestIsland
     /// стоит, ходит по точкам через локальный NavMesh, садится/встаёт со стула,
     /// либо один раз идёт по маршруту после приближения игрока.
     /// </summary>
-    public sealed class SimpleNpcImitator : MonoBehaviour
+    public sealed class SimpleNpcImitator : MonoBehaviour, IDialogueParticipant
     {
         private enum State
         {
@@ -58,6 +59,7 @@ namespace Game.TestIsland
         [Header("Triggered One-Way Route")]
         [SerializeField] private Transform[] routeWaypoints;
         [SerializeField] private float triggerDistance = 2f;
+        [SerializeField] private bool autoTriggerOnProximity = true;
 
         [Header("Movement and Animation")]
         [SerializeField] private float walkSpeed = 1.35f;
@@ -76,11 +78,66 @@ namespace Game.TestIsland
         private float _retryTimer;
         private Transform _player;
         private bool _hasDestination;
+        private bool _inDialogue;
+        private Transform _dialogueTarget;
 
         public string NpcId => npcId;
         public string DisplayName => displayName;
         public bool IsSittingNow => _state == State.LoopSitting || _state == State.LoopSitDown;
         public bool IsWalkingNow => _state == State.MovingLoopStop || _state == State.MovingRoute;
+        public bool IsFinished => _state == State.Finished;
+        public bool IsWaitingTrigger => _state == State.WaitingTrigger;
+        public bool AutoTriggerOnProximity { get => autoTriggerOnProximity; set => autoTriggerOnProximity = value; }
+
+        public void SetDialogueTarget(Transform target)
+        {
+            if (target != null)
+            {
+                if (!_inDialogue)
+                {
+                    if (agent != null && agent.enabled && agent.isOnNavMesh)
+                    {
+                        agent.isStopped = true;
+                        agent.ResetPath();
+                    }
+                    _hasDestination = false;
+                    SetAnimSpeed(0f);
+                }
+                _inDialogue = true;
+                _dialogueTarget = target;
+            }
+            else
+            {
+                if (!_inDialogue) return;
+                _inDialogue = false;
+                _dialogueTarget = null;
+                _hasDestination = false;
+            }
+        }
+
+        public void ForceStartTriggeredRoute()
+        {
+            if (_state == State.WaitingTrigger && !_inDialogue)
+                StartTriggeredRoute();
+        }
+
+        public void SetDialoguePaused(bool paused)
+        {
+            if (paused)
+            {
+                if (agent != null && agent.enabled && agent.isOnNavMesh)
+                {
+                    agent.isStopped = true;
+                    agent.ResetPath();
+                }
+                _hasDestination = false;
+                SetAnimSpeed(0f);
+            }
+            else
+            {
+                _hasDestination = false;
+            }
+        }
 
         private void Awake()
         {
@@ -142,6 +199,13 @@ namespace Game.TestIsland
 
         private void Update()
         {
+            if (_inDialogue)
+            {
+                SetAnimSpeed(0f);
+                FaceDialogueTarget();
+                return;
+            }
+
             if (animator != null)
             {
                 float speed = 0f;
@@ -194,6 +258,7 @@ namespace Game.TestIsland
 
         private void UpdateWaitingTrigger()
         {
+            if (!autoTriggerOnProximity) return;
             if (_player == null)
                 _player = FindPlayerTransform();
             if (_player == null) return;
@@ -437,6 +502,27 @@ namespace Game.TestIsland
         {
             if (animator != null)
                 animator.SetFloat(SpeedHash, speed);
+        }
+
+        private void FaceDialogueTarget()
+        {
+            if (_dialogueTarget == null || IsSittingNow || _state == State.LoopSitDown || _state == State.LoopStandUp)
+                return;
+
+            Vector3 direction = _dialogueTarget.position - transform.position;
+            direction.y = 0f;
+            if (direction.sqrMagnitude <= 0.001f) return;
+
+            transform.rotation = Quaternion.RotateTowards(
+                transform.rotation,
+                Quaternion.LookRotation(direction.normalized, Vector3.up),
+                Mathf.Max(30f, rotationSpeed) * Time.deltaTime);
+        }
+
+        private void OnDisable()
+        {
+            _inDialogue = false;
+            _dialogueTarget = null;
         }
 
         private Transform FindPlayerTransform()

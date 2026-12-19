@@ -48,7 +48,8 @@ namespace Game.RPG
                 return;
             }
 
-            if ((InventoryUI.Instance != null && InventoryUI.Instance.IsOpen) ||
+            if (WorldNoteOverlay.IsOpen ||
+                (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen) ||
                 (TradeUI.Instance != null && TradeUI.Instance.IsOpen) ||
                 (ContainerUI.Instance != null && ContainerUI.Instance.IsOpen) ||
                 (PickpocketManager.Instance != null && PickpocketManager.Instance.IsActive) ||
@@ -60,7 +61,7 @@ namespace Game.RPG
             }
 
             int count = Physics.OverlapSphereNonAlloc(
-                transform.position, searchRadius, _npcBuffer, npcLayer, QueryTriggerInteraction.Ignore);
+                transform.position, searchRadius, _npcBuffer, npcLayer, QueryTriggerInteraction.Collide);
 
             PickpocketInfo nearest = null;
             float bestDist = float.MaxValue;

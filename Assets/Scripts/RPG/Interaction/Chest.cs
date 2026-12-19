@@ -8,6 +8,7 @@ namespace Game.RPG
         [Header("Chest Default Loot")]
         [SerializeField] private List<ItemDataSO> _startLoot = new();
         [SerializeField] private List<int> _startAmounts = new();
+        [SerializeField] private string interactionText = "Открыть сундук";
 
         private bool _initialized = false;
 
@@ -42,7 +43,7 @@ namespace Game.RPG
         // 🛠 ВОЗВРАЩАЕМ IInteractable
         public string GetInteractionText()
         {
-            return "Открыть сундук";
+            return string.IsNullOrWhiteSpace(interactionText) ? "Открыть сундук" : interactionText;
         }
 
         public void Interact(GameObject interactor)

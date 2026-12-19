@@ -66,8 +66,12 @@ namespace Game.RPG
         public bool IsCrouching => _isCrouching;
 
         private CapsuleCollider _capsule;
-        private float _maxFallHeight;
+        private float _lastGroundedY;
+        private float _fallStartY;
+        private bool _fallInProgress;
         private bool _wasGroundedLastFrame;
+        private Vector3 _lastTeleportCheckPosition;
+        private const float TeleportResetDistance = 4f;
 
         // Кэш статов: не дергаем PlayerStats.GetStat каждый FixedUpdate
         private float _speedStatMultiplier = 1f;
@@ -213,7 +217,12 @@ namespace Game.RPG
             if (cameraTransform == null && Camera.main != null)
                 cameraTransform = Camera.main.transform;
 
-            _maxFallHeight = transform.position.y;
+            CheckGround();
+            _lastGroundedY = transform.position.y;
+            _fallStartY = _lastGroundedY;
+            _fallInProgress = false;
+            _wasGroundedLastFrame = _isGrounded;
+            _lastTeleportCheckPosition = transform.position;
 
             if (health != null) health.OnDamaged += HandleDamageStun;
             if (stats != null)
@@ -414,40 +423,78 @@ namespace Game.RPG
 
         private void HandleFallTracking()
         {
-            // Отслеживаем максимальную высоту
-            if (!_isGrounded)
+            Vector3 currentPosition = transform.position;
+            float currentY = currentPosition.y;
+
+            // Телепорт/перенос (аномалия болота, уступ, тайный проход и т.п.) не является падением:
+            // сбрасываем точку отсчёта, иначе резкая смена координат даст ложный урон.
+            float dx = currentPosition.x - _lastTeleportCheckPosition.x;
+            float dz = currentPosition.z - _lastTeleportCheckPosition.z;
+            bool horizontalTeleport = dx * dx + dz * dz > TeleportResetDistance * TeleportResetDistance;
+            bool verticalTeleport = Mathf.Abs(currentY - _lastTeleportCheckPosition.y) > 8f;
+            if (horizontalTeleport || verticalTeleport)
             {
-                if (transform.position.y > _maxFallHeight)
-                    _maxFallHeight = transform.position.y;
+                _lastTeleportCheckPosition = currentPosition;
+                _lastGroundedY = currentY;
+                _fallStartY = currentY;
+                _fallInProgress = false;
+                _wasGroundedLastFrame = _isGrounded;
+                return;
             }
-            else
+            _lastTeleportCheckPosition = currentPosition;
+
+            if (_isGrounded)
             {
-                // Мы только что приземлились
+                // Мы только что приземлились.
                 if (!_wasGroundedLastFrame)
                 {
-                    // Запускаем блокировку движения
                     StartCoroutine(LandingRoutine());
 
-                    float fallDistance = _maxFallHeight - transform.position.y;
-
-                    // Считаем безопасную высоту с учетом Акробатики
-                    float currentSafeHeight = baseSafeFallHeight + (_acrobaticsValue * acrobaticsFallResistance);
-
-                    if (fallDistance > currentSafeHeight)
+                    if (_fallInProgress)
                     {
-                        float excess = fallDistance - currentSafeHeight;
-                        float damage = excess * damagePerMeter;
-
-                        if (health != null)
-                        {
-                            health.TakeDamage(damage);
-                            Debug.Log($"[Fall] Упал с {fallDistance:F1}м. Безопасно: {currentSafeHeight:F1}м. Урон: {damage:F1}");
-                        }
+                        float fallDistance = _fallStartY - currentY;
+                        EvaluateFallDamage(fallDistance);
                     }
-                    _maxFallHeight = transform.position.y; // Сброс
+                    _fallInProgress = false;
                 }
+
+                // Пока игрок на земле, запоминаем высоту каждый кадр.
+                // Именно от высоты последнего момента на земле считаем падение или прыжок.
+                _lastGroundedY = currentY;
+                _fallStartY = currentY;
+                _wasGroundedLastFrame = true;
+                return;
             }
-            _wasGroundedLastFrame = _isGrounded;
+
+            // Игрок в воздухе.
+            if (_wasGroundedLastFrame)
+            {
+                // Только что оторвались от земли: фиксируем высоту последнего кадра на земле.
+                _fallStartY = _lastGroundedY;
+                _fallInProgress = true;
+            }
+            else if (!_fallInProgress)
+            {
+                // Старт сцены в воздухе без предшествующего кадра на земле.
+                _fallStartY = _lastGroundedY;
+                _fallInProgress = true;
+            }
+            _wasGroundedLastFrame = false;
+        }
+
+        private void EvaluateFallDamage(float fallDistance)
+        {
+            if (fallDistance <= 0f) return;
+
+            float currentSafeHeight = baseSafeFallHeight + (_acrobaticsValue * acrobaticsFallResistance);
+            if (fallDistance <= currentSafeHeight) return;
+
+            float excess = fallDistance - currentSafeHeight;
+            float damage = excess * damagePerMeter;
+            if (health == null) return;
+
+            health.TakeDamage(damage);
+            Debug.Log($"[Fall] Падение с {fallDistance:F1}м (безопасно {currentSafeHeight:F1}м). Урон: {damage:F1}");
         }
 
         // НОВАЯ КОРУТИНА (добавь в конец класса)
