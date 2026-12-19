@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Game.RPG
@@ -37,6 +39,7 @@ namespace Game.RPG
         };
 
         private readonly List<Button> _spawnedButtons = new();
+        private bool _refreshFocus;
 
         private void Awake()
         {
@@ -83,14 +86,14 @@ namespace Game.RPG
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
 
-            if (keyboard.escapeKey.wasPressedThisFrame)
+            if (ModalManager.Instance == null && keyboard.escapeKey.wasPressedThisFrame)
             {
                 CloseDialogue();
                 return;
             }
 
             if (_spawnedButtons.Count == 1 &&
-                (keyboard.enterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame))
+                (ManualSubmit(keyboard.enterKey) || ManualSubmit(keyboard.spaceKey)))
             {
                 ClickChoice(0);
                 return;
@@ -106,6 +109,38 @@ namespace Game.RPG
                     return;
                 }
             }
+        }
+
+        private bool ManualSubmit(UnityEngine.InputSystem.Controls.KeyControl key)
+        {
+            if (!key.wasPressedThisFrame) return false;
+            var events = EventSystem.current;
+            if (events != null && events.currentSelectedGameObject == _spawnedButtons[0].gameObject &&
+                events.currentInputModule is InputSystemUIInputModule module && module.submit?.action is { enabled: true } submit)
+                foreach (var control in submit.controls)
+                    if (control == key) return false;
+            return true;
+        }
+
+        private void LateUpdate()
+        {
+            if (!_refreshFocus || !IsOpen) return;
+            _refreshFocus = false;
+            Button first = null, previous = null;
+            foreach (var button in _spawnedButtons)
+            {
+                if (button == null || !button.interactable) continue;
+                first ??= button;
+                button.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = previous };
+                if (previous != null)
+                {
+                    var neighbors = previous.navigation;
+                    neighbors.selectOnDown = button;
+                    previous.navigation = neighbors;
+                }
+                previous = button;
+            }
+            EventSystem.current?.SetSelectedGameObject(first != null ? first.gameObject : null);
         }
 
         private void ClickChoice(int index)
@@ -139,9 +174,14 @@ namespace Game.RPG
         {
             foreach (var btn in _spawnedButtons)
             {
-                if (btn != null) Destroy(btn.gameObject);
+                if (btn == null) continue;
+                if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == btn.gameObject)
+                    EventSystem.current.SetSelectedGameObject(null);
+                btn.gameObject.SetActive(false);
+                Destroy(btn.gameObject);
             }
             _spawnedButtons.Clear();
+            _refreshFocus = true;
         }
 
         public void SpawnChoiceButton(string text, int targetIndex, bool isAvailable, System.Action<int> onChoiceSelected)
@@ -164,6 +204,7 @@ namespace Game.RPG
             });
 
             _spawnedButtons.Add(btn);
+            _refreshFocus = true;
         }
     }
 }

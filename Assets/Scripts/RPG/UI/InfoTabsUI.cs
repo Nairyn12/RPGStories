@@ -13,6 +13,7 @@ namespace Game.RPG
         [SerializeField] private TMP_FontAsset font;
 
         private GameObject _bar;
+        internal GameObject FocusRoot => _bar;
         private GameObject _dim;
         private CanvasGroup _group;
 

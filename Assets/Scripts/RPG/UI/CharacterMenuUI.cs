@@ -36,6 +36,7 @@ namespace Game.RPG
         public ModalType Type => ModalType.Stats;
         public ModalCategory Category => ModalCategory.Info;
         public bool IsOpen { get; private set; }
+        public GameObject FocusRoot => panel;
 
         private PlayerControls _controls;
         private SkillBranchSO _selectedBranch;

@@ -49,6 +49,7 @@ namespace Game.RPG
         public ModalType Type => ModalType.Pickpocket;
         public ModalCategory Category => ModalCategory.Interactive;
         public bool IsOpen { get; private set; }
+        public GameObject FocusRoot => panel;
 
         public bool HasSelectedPlantItem => _selectedPlayerSlot != null;
         private PlayerInventory.InventorySlot _selectedPlayerSlot;

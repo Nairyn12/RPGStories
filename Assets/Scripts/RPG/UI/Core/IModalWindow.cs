@@ -5,6 +5,7 @@ namespace Game.RPG
         ModalType Type { get; }
         ModalCategory Category { get; }
         bool IsOpen { get; }
+        UnityEngine.GameObject FocusRoot => null;
 
         void OnModalShow();
         void OnModalHide();

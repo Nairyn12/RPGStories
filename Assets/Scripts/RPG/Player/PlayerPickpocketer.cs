@@ -86,14 +86,14 @@ namespace Game.RPG
             _currentTarget = target;
 
             if (target != null)
-                OnPickpocketPromptChanged?.Invoke("[F] Воровать");
+                OnPickpocketPromptChanged?.Invoke("Воровать");
             else
                 OnPickpocketPromptChanged?.Invoke(null);
         }
 
         private void OnPickpocketPressed(InputAction.CallbackContext ctx)
         {
-            if (ModalManager.Instance != null && ModalManager.Instance.CurrentSnapshot.HasAny)
+            if (ModalManager.Instance != null && ModalManager.Instance.BlocksGameplayInput)
                 return;
 
             if (playerController != null && !playerController.IsCrouching)

@@ -50,10 +50,11 @@ namespace Game.RPG
 
         private void OnAttackPerformed(InputAction.CallbackContext ctx)
         {
-            TryAttack();
+            if (ModalManager.Instance != null && ModalManager.Instance.BlocksGameplayInput) return;
+            TryAttack(ctx.control.device is Mouse);
         }
 
-        private void TryAttack()
+        private void TryAttack(bool fromMouse)
         {
             // Если идет диалог - блокируем атаку
             if (DialogueRunner.IsDialogueActive) return;
@@ -62,7 +63,7 @@ namespace Game.RPG
             if (Time.timeScale == 0f) return;
 
             // 2. Если курсор мыши над UI (инвентарем, кнопками) - не атакуем
-            if (UnityEngine.EventSystems.EventSystem.current != null &&
+            if (fromMouse && UnityEngine.EventSystems.EventSystem.current != null &&
                 UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject()) return;
 
             // 1. Проверяем, не в воздухе ли мы (блокировка атаки в прыжке)

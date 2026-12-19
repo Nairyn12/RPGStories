@@ -42,6 +42,7 @@ namespace Game.RPG
         public ModalType Type => ModalType.Inventory;
         public ModalCategory Category => ModalCategory.Info;
         public bool IsOpen { get; private set; }
+        public GameObject FocusRoot => inventoryPanel;
 
         // ==== Runtime ====
         private List<InventorySlotUI> _spawnedSlots = new();

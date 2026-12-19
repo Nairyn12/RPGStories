@@ -198,7 +198,7 @@
                     "id": "7ab9a745-332a-4a84-bc91-3c710e3067bd",
                     "path": "<Gamepad>/rightStick",
                     "interactions": "",
-                    "processors": "",
+                    "processors": "scaleVector2(x=15,y=5)",
                     "groups": "",
                     "action": "Look",
                     "isComposite": false,
@@ -306,7 +306,7 @@
                 {
                     "name": "",
                     "id": "f0239f35-e557-46a6-aa15-d5854b40c21a",
-                    "path": "<Gamepad>/buttonWest",
+                    "path": "<Gamepad>/rightTrigger",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
@@ -373,6 +373,50 @@
                     "name": "",
                     "id": "2ea2ce71-9c87-473a-83f8-6f2aa4697777",
                     "path": "<Keyboard>/c",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "ToggleStats",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "9044dc87-4657-4704-a95c-cbefeaab1374",
+                    "path": "<Gamepad>/buttonNorth",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Pickpocket",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "63c3873d-d051-4ff4-9596-42d7c25d48b9",
+                    "path": "<Gamepad>/buttonEast",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Cancel",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "86190744-f4a1-400f-b11b-8e7c97f1648c",
+                    "path": "<Gamepad>/select",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "ToggleJournal",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "1f2a2a82-ed02-47a1-b749-f59f8f099926",
+                    "path": "<Gamepad>/rightShoulder",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
@@ -457,6 +501,15 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "GamepadDirection",
+                    "type": "Value",
+                    "id": "0463f6a2-72b0-498c-8d74-f1f2563a6790",
+                    "expectedControlType": "Vector2",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": true
                 }
             ],
             "bindings": [
@@ -545,6 +598,45 @@
                     "processors": "",
                     "groups": "",
                     "action": "Slot8",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "b3244ed6-0661-43e5-830d-6f9b29a446ce",
+                    "path": "<Gamepad>/dpad",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "GamepadDirection",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        },
+        {
+            "name": "Lockpick",
+            "id": "ac90b6ea-9d0a-4446-8651-60b6f93cd10d",
+            "actions": [
+                {
+                    "name": "Adjust",
+                    "type": "Value",
+                    "id": "b9fb64a2-067b-40be-a6b9-f5ee81b6f2b9",
+                    "expectedControlType": "Vector2",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": true
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "d410e501-2005-4e38-8668-a12773f9c2b2",
+                    "path": "<Gamepad>/rightStick",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Adjust",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

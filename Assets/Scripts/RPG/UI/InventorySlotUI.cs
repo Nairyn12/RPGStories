@@ -54,7 +54,8 @@ namespace Game.RPG
             if (TooltipManager.Instance != null) TooltipManager.Instance.HideTooltip();
             if (Slot == null || Slot.Item == null) return;
 
-            if (eventData.clickCount == 1 && IsShiftPressed())
+            if (eventData.clickCount == 1 && (IsShiftPressed() ||
+                eventData is GamepadModalPointer.PointerData && eventData.button == PointerEventData.InputButton.Right))
             {
                 var split = _inventory.SplitStack(Slot, Mathf.Max(1, Slot.Amount / 2));
                 if (split != null && ModalManager.Instance != null)
@@ -114,7 +115,7 @@ namespace Game.RPG
             if (iconImage != null) iconImage.color = Color.white;
             if (TooltipManager.Instance != null) TooltipManager.Instance.HideTooltip();
 
-            if (Slot == null || Slot.Item == null) return;
+            if (eventData is GamepadModalPointer.PointerData { Cancelled: true } || Slot == null || Slot.Item == null) return;
 
             // 1. Бросили на слот экипировки
             if (eventData.pointerEnter != null &&
@@ -152,7 +153,7 @@ namespace Game.RPG
             }
 
             // 5. Бросили в пустоту вне UI (выброс на землю)
-            if (!EventSystem.current.IsPointerOverGameObject())
+            if (eventData is GamepadModalPointer.PointerData ? eventData.pointerEnter == null : !EventSystem.current.IsPointerOverGameObject())
             {
                 int amount = IsShiftPressed() ? Slot.Amount : 1;
                 _inventory.DropItem(Slot, amount);

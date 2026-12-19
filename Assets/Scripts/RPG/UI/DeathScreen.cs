@@ -9,6 +9,9 @@ namespace Game.RPG
         public bool IsOpen { get; private set; }
 
         [SerializeField] private PlayerHealth playerHealth;
+        [SerializeField] private GameObject panel;
+        public GameObject FocusRoot => panel;
+        private SaveManager _loadSource;
 
         private void Start()
         {
@@ -23,6 +26,7 @@ namespace Game.RPG
 
         private void OnDestroy()
         {
+            UnsubscribeLoad();
             if (playerHealth != null)
                 playerHealth.OnDeath -= OnPlayerDeath;
 
@@ -40,12 +44,36 @@ namespace Game.RPG
         public void OnModalShow()
         {
             IsOpen = true;
+            if (panel != null) panel.SetActive(true);
             // Пока никакого UI — просто блокируем управление.
         }
 
         public void OnModalHide()
         {
             IsOpen = false;
+            if (panel != null) panel.SetActive(false);
+        }
+        public void OnLoadButtonClicked()
+        {
+            var saves = SaveManager.Instance;
+            if (!IsOpen || saves == null || saves.IsLoading) return;
+            UnsubscribeLoad();
+            _loadSource = saves;
+            _loadSource.OnGameLoaded += OnGameLoaded;
+            _loadSource.LoadGame();
+            if (!_loadSource.IsLoading) UnsubscribeLoad();
+        }
+
+        private void OnGameLoaded()
+        {
+            UnsubscribeLoad();
+            if (playerHealth != null && !playerHealth.IsDead) ModalManager.Instance?.CloseModal(this);
+        }
+
+        private void UnsubscribeLoad()
+        {
+            if (_loadSource != null) _loadSource.OnGameLoaded -= OnGameLoaded;
+            _loadSource = null;
         }
     }
 }

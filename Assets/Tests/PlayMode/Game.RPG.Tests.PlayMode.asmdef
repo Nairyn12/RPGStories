@@ -3,6 +3,8 @@
     "rootNamespace": "Game.RPG.Tests",
     "references": [
         "Game.RPG",
+        "Game.Input",
+        "Unity.InputSystem",
         "Unity.TextMeshPro",
         "UnityEngine.TestRunner",
         "UnityEngine.UI",

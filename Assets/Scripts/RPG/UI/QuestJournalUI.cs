@@ -37,6 +37,7 @@ namespace Game.RPG
         public ModalType Type => ModalType.QuestJournal;
         public ModalCategory Category => ModalCategory.Info;
         public bool IsOpen { get; private set; }
+        public GameObject FocusRoot => journalPanel;
 
         public JournalTab CurrentTab { get; private set; } = JournalTab.Active;
         public string SelectedQuestId => _selectedQuestId;

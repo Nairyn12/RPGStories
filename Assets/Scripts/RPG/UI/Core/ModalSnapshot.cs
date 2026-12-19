@@ -13,6 +13,8 @@ namespace Game.RPG
         public bool HasInfo => CurrentInfo != ModalType.None;
         public bool HasInteractive => CurrentInteractive != ModalType.None;
         public bool HasAny => HasSystem || HasInfo || HasInteractive;
+        public ModalType FrontWindow => HasSystem ? CurrentSystem : HasInteractive ? CurrentInteractive : CurrentInfo;
+        public bool UsesGamepadPointer => FrontWindow != ModalType.None && FrontWindow != ModalType.Dialogue && FrontWindow != ModalType.Lockpick;
 
         /// <summary>»гра на паузе? System (Death) и Info Ч да, Interactive Ч нет.</summary>
         public bool IsPaused => HasSystem || HasInfo;

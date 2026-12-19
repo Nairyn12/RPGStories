@@ -104,6 +104,8 @@ namespace Game.RPG
         private void Update()
         {
             if (LockpickingManager.Instance == null || !LockpickingManager.Instance.IsActive) return;
+            if (LockpickingManager.Instance.CurrentState is LockpickingManager.LockState.Pushing or LockpickingManager.LockState.Searching)
+                UpdateUI();
             UpdateMazeVisuals();
             UpdateDangerWarning();
         }
@@ -211,8 +213,10 @@ namespace Game.RPG
             {
                 case LockpickingManager.LockState.Pushing:
                 case LockpickingManager.LockState.Searching:
-                    if (promptText.gameObject.activeSelf)
-                        promptText.gameObject.SetActive(false);
+                    promptText.gameObject.SetActive(true);
+                    promptText.color = Color.white;
+                    string hint = man.UsingStick ? "Правый стик — отмычка · B — отмена" : "Мышь — отмычка · Esc — отмена";
+                    if (promptText.text != hint) promptText.text = hint;
                     break;
                 case LockpickingManager.LockState.Unlocked:
                     promptText.gameObject.SetActive(true);

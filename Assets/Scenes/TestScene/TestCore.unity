@@ -25010,6 +25010,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.RPG.DeathScreen
   playerHealth: {fileID: 1576089501}
+  panel: {fileID: 1278483152}
 --- !u!114 &1840286147
 MonoBehaviour:
   m_ObjectHideFlags: 0

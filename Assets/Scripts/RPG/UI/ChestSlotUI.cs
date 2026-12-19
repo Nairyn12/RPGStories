@@ -94,7 +94,7 @@ namespace Game.RPG
             if (iconImage != null) iconImage.color = Color.white;
             if (TooltipManager.Instance != null) TooltipManager.Instance.HideTooltip();
 
-            if (Slot == null || Slot.Item == null) return;
+            if (eventData is GamepadModalPointer.PointerData { Cancelled: true } || Slot == null || Slot.Item == null) return;
 
             // Перетащили в инвентарь — забрали предмет
             if (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen)

@@ -26,6 +26,7 @@ namespace Game.RPG
         public ModalType Type => ModalType.Chest;
         public ModalCategory Category => ModalCategory.Interactive;
         public bool IsOpen { get; private set; }
+        public GameObject FocusRoot => containerPanel;
 
         public ContainerBase CurrentContainer => _currentContainer;
 

@@ -32,6 +32,10 @@ namespace Game.RPG
 
         public event Action<ModalSnapshot> OnStateChanged;
         public ModalSnapshot CurrentSnapshot => BuildSnapshot();
+        private int _closedFrame = -1;
+        public bool BlocksGameplayInput => CurrentSnapshot.HasAny || _closedFrame == Time.frameCount;
+
+        public IModalWindow GetWindow(ModalType type) => _windows.TryGetValue(type, out var window) ? window : null;
 
         public void ShowToast(string message, ToastKind kind = ToastKind.Info)
         {
@@ -58,6 +62,8 @@ namespace Game.RPG
             // Применяем начальное состояние (всё закрыто, время идёт)
             ApplyGlobalEffects();
             OnStateChanged?.Invoke(BuildSnapshot());
+            if (GetComponent<GamepadModalPointer>() == null)
+                gameObject.AddComponent<GamepadModalPointer>();
         }
 
         private void OnEnable()
@@ -71,6 +77,8 @@ namespace Game.RPG
             if (_controls != null) _controls.Player.Disable();
             if (_controls != null) _controls.Player.Cancel.performed -= OnEscPressed;
         }
+
+        private void OnDestroy() => _controls?.Dispose();
 
         // ==== ПУБЛИЧНЫЙ API ====
 
@@ -139,6 +147,8 @@ namespace Game.RPG
             if (window == null || !window.IsOpen) return;
 
             var category = window.Category;
+            _closedFrame = Time.frameCount;
+            GetComponent<GamepadModalPointer>()?.CancelPointer();
 
             if (category == ModalCategory.System && _currentSystem == window.Type)
             {
@@ -177,6 +187,8 @@ namespace Game.RPG
 
         private void OnEscPressed(InputAction.CallbackContext ctx)
         {
+            if (_currentSystem != ModalType.None) return;
+
             if (_currentInteractive != ModalType.None)
             {
                 // Воровство — выход со штрафом
@@ -232,7 +244,7 @@ namespace Game.RPG
                 Time.timeScale = snap.IsPaused ? 0f : 1f;
 
             Cursor.lockState = snap.HasAny ? CursorLockMode.None : CursorLockMode.Locked;
-            Cursor.visible = snap.HasAny;
+            RefreshCursorVisibility();
 
             if (_playerController != null)
                 _playerController.enabled = !snap.HasAny;
@@ -244,6 +256,8 @@ namespace Game.RPG
                 Debug.Log($"[ModalManager] System={_currentSystem}, Info={_currentInfo}, Interactive={_currentInteractive}, Paused={snap.IsPaused}");
         }
 
+
+        internal void RefreshCursorVisibility() => Cursor.visible = CurrentSnapshot.HasAny && !GamepadModalPointer.UsingGamepad;
 
         // ==== ВСПОМОГАТЕЛЬНОЕ ====
 

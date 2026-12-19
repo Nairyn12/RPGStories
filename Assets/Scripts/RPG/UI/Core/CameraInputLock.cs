@@ -51,10 +51,17 @@ namespace Game.RPG
         }
 #endif
 
+        private void Update()
+        {
+            if (_subscribed && _input != null && !_input.enabled && ModalManager.Instance != null &&
+                !ModalManager.Instance.BlocksGameplayInput)
+                _input.enabled = true;
+        }
+
         private void HandleModalState(ModalSnapshot snapshot)
         {
             if (_input != null)
-                _input.enabled = !snapshot.HasAny;
+                _input.enabled = !snapshot.HasAny && !ModalManager.Instance.BlocksGameplayInput;
         }
     }
 }

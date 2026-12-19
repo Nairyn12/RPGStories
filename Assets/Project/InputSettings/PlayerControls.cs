@@ -284,7 +284,7 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                     ""id"": ""7ab9a745-332a-4a84-bc91-3c710e3067bd"",
                     ""path"": ""<Gamepad>/rightStick"",
                     ""interactions"": """",
-                    ""processors"": """",
+                    ""processors"": ""scaleVector2(x=15,y=5)"",
                     ""groups"": """",
                     ""action"": ""Look"",
                     ""isComposite"": false,
@@ -392,7 +392,7 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                 {
                     ""name"": """",
                     ""id"": ""f0239f35-e557-46a6-aa15-d5854b40c21a"",
-                    ""path"": ""<Gamepad>/buttonWest"",
+                    ""path"": ""<Gamepad>/rightTrigger"",
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": """",
@@ -459,6 +459,50 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                     ""name"": """",
                     ""id"": ""2ea2ce71-9c87-473a-83f8-6f2aa4697777"",
                     ""path"": ""<Keyboard>/c"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""ToggleStats"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""9044dc87-4657-4704-a95c-cbefeaab1374"",
+                    ""path"": ""<Gamepad>/buttonNorth"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Pickpocket"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""63c3873d-d051-4ff4-9596-42d7c25d48b9"",
+                    ""path"": ""<Gamepad>/buttonEast"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Cancel"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""86190744-f4a1-400f-b11b-8e7c97f1648c"",
+                    ""path"": ""<Gamepad>/select"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""ToggleJournal"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""1f2a2a82-ed02-47a1-b749-f59f8f099926"",
+                    ""path"": ""<Gamepad>/rightShoulder"",
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": """",
@@ -543,6 +587,15 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                     ""processors"": """",
                     ""interactions"": """",
                     ""initialStateCheck"": false
+                },
+                {
+                    ""name"": ""GamepadDirection"",
+                    ""type"": ""Value"",
+                    ""id"": ""0463f6a2-72b0-498c-8d74-f1f2563a6790"",
+                    ""expectedControlType"": ""Vector2"",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": true
                 }
             ],
             ""bindings"": [
@@ -633,6 +686,45 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                     ""action"": ""Slot8"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""b3244ed6-0661-43e5-830d-6f9b29a446ce"",
+                    ""path"": ""<Gamepad>/dpad"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""GamepadDirection"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                }
+            ]
+        },
+        {
+            ""name"": ""Lockpick"",
+            ""id"": ""ac90b6ea-9d0a-4446-8651-60b6f93cd10d"",
+            ""actions"": [
+                {
+                    ""name"": ""Adjust"",
+                    ""type"": ""Value"",
+                    ""id"": ""b9fb64a2-067b-40be-a6b9-f5ee81b6f2b9"",
+                    ""expectedControlType"": ""Vector2"",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": true
+                }
+            ],
+            ""bindings"": [
+                {
+                    ""name"": """",
+                    ""id"": ""d410e501-2005-4e38-8668-a12773f9c2b2"",
+                    ""path"": ""<Gamepad>/rightStick"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Adjust"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
                 }
             ]
         }
@@ -663,12 +755,17 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         m_Hotbar_Slot6 = m_Hotbar.FindAction("Slot6", throwIfNotFound: true);
         m_Hotbar_Slot7 = m_Hotbar.FindAction("Slot7", throwIfNotFound: true);
         m_Hotbar_Slot8 = m_Hotbar.FindAction("Slot8", throwIfNotFound: true);
+        m_Hotbar_GamepadDirection = m_Hotbar.FindAction("GamepadDirection", throwIfNotFound: true);
+        // Lockpick
+        m_Lockpick = asset.FindActionMap("Lockpick", throwIfNotFound: true);
+        m_Lockpick_Adjust = m_Lockpick.FindAction("Adjust", throwIfNotFound: true);
     }
 
     ~@PlayerControls()
     {
         UnityEngine.Debug.Assert(!m_Player.enabled, "This will cause a leak and performance issues, PlayerControls.Player.Disable() has not been called.");
         UnityEngine.Debug.Assert(!m_Hotbar.enabled, "This will cause a leak and performance issues, PlayerControls.Hotbar.Disable() has not been called.");
+        UnityEngine.Debug.Assert(!m_Lockpick.enabled, "This will cause a leak and performance issues, PlayerControls.Lockpick.Disable() has not been called.");
     }
 
     /// <summary>
@@ -969,6 +1066,7 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
     private readonly InputAction m_Hotbar_Slot6;
     private readonly InputAction m_Hotbar_Slot7;
     private readonly InputAction m_Hotbar_Slot8;
+    private readonly InputAction m_Hotbar_GamepadDirection;
     /// <summary>
     /// Provides access to input actions defined in input action map "Hotbar".
     /// </summary>
@@ -1012,6 +1110,10 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         /// Provides access to the underlying input action "Hotbar/Slot8".
         /// </summary>
         public InputAction @Slot8 => m_Wrapper.m_Hotbar_Slot8;
+        /// <summary>
+        /// Provides access to the underlying input action "Hotbar/GamepadDirection".
+        /// </summary>
+        public InputAction @GamepadDirection => m_Wrapper.m_Hotbar_GamepadDirection;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -1062,6 +1164,9 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
             @Slot8.started += instance.OnSlot8;
             @Slot8.performed += instance.OnSlot8;
             @Slot8.canceled += instance.OnSlot8;
+            @GamepadDirection.started += instance.OnGamepadDirection;
+            @GamepadDirection.performed += instance.OnGamepadDirection;
+            @GamepadDirection.canceled += instance.OnGamepadDirection;
         }
 
         /// <summary>
@@ -1097,6 +1202,9 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
             @Slot8.started -= instance.OnSlot8;
             @Slot8.performed -= instance.OnSlot8;
             @Slot8.canceled -= instance.OnSlot8;
+            @GamepadDirection.started -= instance.OnGamepadDirection;
+            @GamepadDirection.performed -= instance.OnGamepadDirection;
+            @GamepadDirection.canceled -= instance.OnGamepadDirection;
         }
 
         /// <summary>
@@ -1130,6 +1238,102 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
     /// Provides a new <see cref="HotbarActions" /> instance referencing this action map.
     /// </summary>
     public HotbarActions @Hotbar => new HotbarActions(this);
+
+    // Lockpick
+    private readonly InputActionMap m_Lockpick;
+    private List<ILockpickActions> m_LockpickActionsCallbackInterfaces = new List<ILockpickActions>();
+    private readonly InputAction m_Lockpick_Adjust;
+    /// <summary>
+    /// Provides access to input actions defined in input action map "Lockpick".
+    /// </summary>
+    public struct LockpickActions
+    {
+        private @PlayerControls m_Wrapper;
+
+        /// <summary>
+        /// Construct a new instance of the input action map wrapper class.
+        /// </summary>
+        public LockpickActions(@PlayerControls wrapper) { m_Wrapper = wrapper; }
+        /// <summary>
+        /// Provides access to the underlying input action "Lockpick/Adjust".
+        /// </summary>
+        public InputAction @Adjust => m_Wrapper.m_Lockpick_Adjust;
+        /// <summary>
+        /// Provides access to the underlying input action map instance.
+        /// </summary>
+        public InputActionMap Get() { return m_Wrapper.m_Lockpick; }
+        /// <inheritdoc cref="UnityEngine.InputSystem.InputActionMap.Enable()" />
+        public void Enable() { Get().Enable(); }
+        /// <inheritdoc cref="UnityEngine.InputSystem.InputActionMap.Disable()" />
+        public void Disable() { Get().Disable(); }
+        /// <inheritdoc cref="UnityEngine.InputSystem.InputActionMap.enabled" />
+        public bool enabled => Get().enabled;
+        /// <summary>
+        /// Implicitly converts an <see ref="LockpickActions" /> to an <see ref="InputActionMap" /> instance.
+        /// </summary>
+        public static implicit operator InputActionMap(LockpickActions set) { return set.Get(); }
+        /// <summary>
+        /// Adds <see cref="InputAction.started"/>, <see cref="InputAction.performed"/> and <see cref="InputAction.canceled"/> callbacks provided via <param cref="instance" /> on all input actions contained in this map.
+        /// </summary>
+        /// <param name="instance">Callback instance.</param>
+        /// <remarks>
+        /// If <paramref name="instance" /> is <c>null</c> or <paramref name="instance"/> have already been added this method does nothing.
+        /// </remarks>
+        /// <seealso cref="LockpickActions" />
+        public void AddCallbacks(ILockpickActions instance)
+        {
+            if (instance == null || m_Wrapper.m_LockpickActionsCallbackInterfaces.Contains(instance)) return;
+            m_Wrapper.m_LockpickActionsCallbackInterfaces.Add(instance);
+            @Adjust.started += instance.OnAdjust;
+            @Adjust.performed += instance.OnAdjust;
+            @Adjust.canceled += instance.OnAdjust;
+        }
+
+        /// <summary>
+        /// Removes <see cref="InputAction.started"/>, <see cref="InputAction.performed"/> and <see cref="InputAction.canceled"/> callbacks provided via <param cref="instance" /> on all input actions contained in this map.
+        /// </summary>
+        /// <remarks>
+        /// Calling this method when <paramref name="instance" /> have not previously been registered has no side-effects.
+        /// </remarks>
+        /// <seealso cref="LockpickActions" />
+        private void UnregisterCallbacks(ILockpickActions instance)
+        {
+            @Adjust.started -= instance.OnAdjust;
+            @Adjust.performed -= instance.OnAdjust;
+            @Adjust.canceled -= instance.OnAdjust;
+        }
+
+        /// <summary>
+        /// Unregisters <param cref="instance" /> and unregisters all input action callbacks via <see cref="LockpickActions.UnregisterCallbacks(ILockpickActions)" />.
+        /// </summary>
+        /// <seealso cref="LockpickActions.UnregisterCallbacks(ILockpickActions)" />
+        public void RemoveCallbacks(ILockpickActions instance)
+        {
+            if (m_Wrapper.m_LockpickActionsCallbackInterfaces.Remove(instance))
+                UnregisterCallbacks(instance);
+        }
+
+        /// <summary>
+        /// Replaces all existing callback instances and previously registered input action callbacks associated with them with callbacks provided via <param cref="instance" />.
+        /// </summary>
+        /// <remarks>
+        /// If <paramref name="instance" /> is <c>null</c>, calling this method will only unregister all existing callbacks but not register any new callbacks.
+        /// </remarks>
+        /// <seealso cref="LockpickActions.AddCallbacks(ILockpickActions)" />
+        /// <seealso cref="LockpickActions.RemoveCallbacks(ILockpickActions)" />
+        /// <seealso cref="LockpickActions.UnregisterCallbacks(ILockpickActions)" />
+        public void SetCallbacks(ILockpickActions instance)
+        {
+            foreach (var item in m_Wrapper.m_LockpickActionsCallbackInterfaces)
+                UnregisterCallbacks(item);
+            m_Wrapper.m_LockpickActionsCallbackInterfaces.Clear();
+            AddCallbacks(instance);
+        }
+    }
+    /// <summary>
+    /// Provides a new <see cref="LockpickActions" /> instance referencing this action map.
+    /// </summary>
+    public LockpickActions @Lockpick => new LockpickActions(this);
     /// <summary>
     /// Interface to implement callback methods for all input action callbacks associated with input actions defined by "Player" which allows adding and removing callbacks.
     /// </summary>
@@ -1285,5 +1489,29 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnSlot8(InputAction.CallbackContext context);
+
+        /// <summary>
+        /// Method invoked when associated input action "GamepadDirection" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnGamepadDirection(InputAction.CallbackContext context);
+    }
+
+    /// <summary>
+    /// Interface to implement callback methods for all input action callbacks associated with input actions defined by "Lockpick" which allows adding and removing callbacks.
+    /// </summary>
+    /// <seealso cref="LockpickActions.AddCallbacks(ILockpickActions)" />
+    /// <seealso cref="LockpickActions.RemoveCallbacks(ILockpickActions)" />
+    public interface ILockpickActions
+    {
+        /// <summary>
+        /// Method invoked when associated input action "Adjust" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnAdjust(InputAction.CallbackContext context);
     }
 }

@@ -52,6 +52,7 @@ namespace Game.RPG
         public ModalType Type => ModalType.Trade;
         public ModalCategory Category => ModalCategory.Interactive;
         public bool IsOpen { get; private set; }
+        public GameObject FocusRoot => tradePanel;
 
         private MerchantInfo _merchant;
         private PlayerInventory _playerInventory;

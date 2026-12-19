@@ -105,8 +105,24 @@ namespace Game.RPG
         private void HandleSlot7(InputAction.CallbackContext ctx) => UseHotbar(6);
         private void HandleSlot8(InputAction.CallbackContext ctx) => UseHotbar(7);
 
+        private bool _directionHeld;
+        private bool GameplayBlocked => ModalManager.Instance != null && ModalManager.Instance.BlocksGameplayInput;
+
+        private void OnGamepadDirection(InputAction.CallbackContext context)
+        {
+            if (_directionHeld) return;
+            _directionHeld = true;
+            if (context.control.device is not Gamepad pad) return;
+            Vector2 value = context.ReadValue<Vector2>();
+            int direction = Mathf.Abs(value.x) > Mathf.Abs(value.y) ? (value.x > 0 ? 1 : 3) : (value.y > 0 ? 0 : 2);
+            UseHotbar(direction + (pad.leftShoulder.isPressed ? 4 : 0));
+        }
+
+        private void OnGamepadDirectionReleased(InputAction.CallbackContext _) => _directionHeld = false;
+
         private void UseHotbar(int index)
         {
+            if (GameplayBlocked || inventory == null) return;
             // 1. Если инвентарь ОТКРЫТ - мы назначаем предмет в хотбар
             if (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen)
             {
@@ -138,7 +154,10 @@ namespace Game.RPG
             // Включаем основное управление
             _controls.Player.Enable();
 
-            // Включаем управление хотбаром
+            // Не использовать предмет, если крестовина была зажата ещё в окне.
+            _directionHeld = Gamepad.current != null && Gamepad.current.dpad.IsActuated();
+            _controls.Hotbar.GamepadDirection.performed += OnGamepadDirection;
+            _controls.Hotbar.GamepadDirection.canceled += OnGamepadDirectionReleased;
             _controls.Hotbar.Enable();
 
             _controls.Player.Crouch.performed += OnCrouch;
@@ -155,14 +174,16 @@ namespace Game.RPG
             _controls.Hotbar.Slot8.performed += HandleSlot8;
         }
 
-        private void OnCrouch(InputAction.CallbackContext _) => ToggleCrouch();
-        private void OnJumpOrDodge(InputAction.CallbackContext _) => HandleJumpOrDodge();
+        private void OnCrouch(InputAction.CallbackContext _) { if (!GameplayBlocked) ToggleCrouch(); }
+        private void OnJumpOrDodge(InputAction.CallbackContext _) { if (!GameplayBlocked) HandleJumpOrDodge(); }
 
         private void OnDisable()
         {
             _controls.Player.Crouch.performed -= OnCrouch;
             _controls.Player.JumpOrDodge.performed -= OnJumpOrDodge;
             _controls.Player.Disable();
+            _controls.Hotbar.GamepadDirection.performed -= OnGamepadDirection;
+            _controls.Hotbar.GamepadDirection.canceled -= OnGamepadDirectionReleased;
             _controls.Hotbar.Disable(); // Выключаем карту
 
             // Отписываемся от событий
@@ -453,6 +474,7 @@ namespace Game.RPG
 
         private void OnDestroy()
         {
+            _controls?.Dispose();
             if (health != null) health.OnDamaged -= HandleDamageStun;
             if (stats != null) stats.OnStatsChanged -= RefreshStatCache;
         }

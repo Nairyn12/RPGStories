@@ -102,6 +102,11 @@ namespace Game.RPG
 
         private Action<bool> _onComplete;
         private float _skillValue;
+        private PlayerControls _controls;
+        private InputAction _adjust;
+        private Mouse _pressureMouse;
+        private float _inputY, _mouseOffset;
+        public bool UsingStick { get; private set; }
 
         public event Action OnStateChanged;
         public event Action<int, int> OnPinChanged;
@@ -110,7 +115,12 @@ namespace Game.RPG
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
+            _controls = new PlayerControls();
+            _adjust = _controls.Lockpick.Adjust;
         }
+
+        private void OnDisable() => _adjust?.Disable();
+        private void OnDestroy() => _controls?.Dispose();
 
         public void StartLockpick(int lockDifficulty, PlayerStats stats, Action<bool> onComplete)
         {
@@ -146,7 +156,18 @@ namespace Game.RPG
 
             // Открываем окно через ModalManager
             ModalManager.Instance.OpenModal(LockpickingUI.Instance);
+            if (!LockpickingUI.Instance.IsOpen)
+            {
+                _onComplete = null;
+                onComplete?.Invoke(false);
+                return;
+            }
 
+            _pressureMouse = Mouse.current;
+            _inputY = _pressureMouse?.position.ReadValue().y ?? 0f;
+            _mouseOffset = 0f;
+            UsingStick = GamepadModalPointer.UsingGamepad;
+            _adjust.Enable();
             StartNextPin();
 
             OnPinChanged?.Invoke(_currentPin, _totalPins);
@@ -201,10 +222,28 @@ namespace Game.RPG
         private void Update()
         {
             if (!IsActive || CurrentState == LockState.Unlocked || CurrentState == LockState.Broken) return;
-            if (Mouse.current == null) return;
+            var mouse = Mouse.current;
+            var stick = _adjust.ReadValue<Vector2>();
+            Vector2 physicalDelta = mouse?.delta.ReadValue() ?? Vector2.zero;
+            Vector2 delta = Vector2.zero;
+            if (physicalDelta.sqrMagnitude > 0.01f)
+            {
+                float mouseY = mouse.position.ReadValue().y;
+                if (UsingStick || _pressureMouse != mouse) _mouseOffset = _inputY - (mouseY - physicalDelta.y);
+                _inputY = mouseY + _mouseOffset;
+                delta = physicalDelta;
+                _pressureMouse = mouse;
+                UsingStick = false;
+            }
+            else if (stick.sqrMagnitude > 0.01f)
+            {
+                UsingStick = true;
+                float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+                delta = Vector2.Scale(stick, new Vector2(90f, 105f)) * dt;
+                _inputY += delta.y;
+            }
 
-            Vector2 delta = Mouse.current.delta.ReadValue();
-            float currentMouseY = Mouse.current.position.ReadValue().y;
+            float currentMouseY = _inputY;
 
             _blockedOffset = Mathf.MoveTowards(_blockedOffset, 0f, blockedRecoilSpeed * Time.unscaledDeltaTime);
 
@@ -349,6 +388,7 @@ namespace Game.RPG
 
         private void EndLockpick(bool success)
         {
+            _adjust.Disable();
             if (LockpickingUI.Instance != null && ModalManager.Instance != null)
                 ModalManager.Instance.CloseModal(LockpickingUI.Instance);
 
@@ -366,6 +406,7 @@ namespace Game.RPG
             if (!IsActive || _isEnding) return;
 
             _isEnding = true;
+            _adjust.Disable();
             CurrentState = LockState.Idle;
             DangerLevel = 0f;
             AngleDanger = 0f;

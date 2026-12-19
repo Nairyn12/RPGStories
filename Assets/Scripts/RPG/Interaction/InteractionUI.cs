@@ -14,6 +14,14 @@ namespace Game.RPG
         private string _interactPrompt;
         private string _pickpocketPrompt;
         private CanvasGroup _canvasGroup;
+        private bool _usingGamepad;
+
+        private void Update()
+        {
+            if (_usingGamepad == GamepadModalPointer.UsingGamepad) return;
+            _usingGamepad = GamepadModalPointer.UsingGamepad;
+            UpdatePanel();
+        }
 
         private void Start()
         {
@@ -91,13 +99,13 @@ namespace Game.RPG
             if (!modalOpen && crouching && npcTarget && !string.IsNullOrEmpty(_pickpocketPrompt))
             {
                 show = true;
-                textToShow = _pickpocketPrompt;
+                textToShow = (_usingGamepad ? "[Y] " : "[F] ") + _pickpocketPrompt;
             }
             else if (!modalOpen && !string.IsNullOrEmpty(_interactPrompt))
             {
                 show = true;
                 textToShow = _interactPrompt;
-                if (!textToShow.StartsWith("[")) textToShow = "[E] " + textToShow;
+                if (!textToShow.StartsWith("[")) textToShow = (_usingGamepad ? "[X] " : "[E] ") + textToShow;
             }
 
             if (show && !panel.activeSelf)

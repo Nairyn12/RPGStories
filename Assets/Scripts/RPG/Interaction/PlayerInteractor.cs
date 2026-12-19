@@ -112,7 +112,7 @@ namespace Game.RPG
 
         private void OnInteractPressed(InputAction.CallbackContext ctx)
         {
-            if (ModalManager.Instance != null && ModalManager.Instance.CurrentSnapshot.HasAny)
+            if (ModalManager.Instance != null && ModalManager.Instance.BlocksGameplayInput)
                 return;
 
             if ((TradeUI.Instance != null && TradeUI.Instance.IsOpen) ||
