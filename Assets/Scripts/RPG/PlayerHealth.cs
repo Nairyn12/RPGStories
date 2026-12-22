@@ -9,18 +9,16 @@ namespace Game.RPG
         [SerializeField] private float currentHealth;
         private PlayerStats _stats;
         private float _lastMaxHealth;
+        private PlayerController _playerController;
 
         public event Action<float, float> OnHealthChanged; // (current, max)
         public event Action OnDeath;
-        // Добавь рядом с другими событиями
         public event Action OnDamaged;
 
         private float _lastDamageTime = -999f;
-        [SerializeField] private float invulnerabilityDuration = 0.5f; // Неуязвимость полсекунды
+        [SerializeField] private float invulnerabilityDuration = 0.5f;
 
-        // 1. Добавь переменную в начало класса
         private Coroutine _healCoroutine;
-
 
         public float CurrentHealth => currentHealth;
         public float MaxHealth => _stats.GetStat(StatType.HealthMax);
@@ -48,6 +46,12 @@ namespace Game.RPG
             if (_stats != null) _stats.OnStatChanged -= HandleStatChanged;
         }
 
+        private PlayerController GetPlayerController()
+        {
+            if (_playerController == null) _playerController = FindFirstObjectByType<PlayerController>();
+            return _playerController;
+        }
+
         private void HandleStatChanged(StatType stat, float newValue)
         {
             if (stat == StatType.HealthMax)
@@ -63,15 +67,32 @@ namespace Game.RPG
         public void TakeDamage(float amount)
         {
             if (IsDead || amount <= 0) return;
-            if (Time.time < _lastDamageTime + invulnerabilityDuration) return; // <-- ИГНОРИРУЕМ УРОН
+            if (Time.time < _lastDamageTime + invulnerabilityDuration) return;
+
+            var pc = GetPlayerController();
+
+            // РќРµСѓСЏР·РІРёРјРѕСЃС‚СЊ РІРѕ РІСЂРµРјСЏ РїРµСЂРµРєР°С‚Р° (i-frames)
+            if (pc != null && pc.IsRollInvulnerable)
+            {
+                Debug.Log("[Defense] РЈСЂРѕРЅ РїСЂРѕРёРіРЅРѕСЂРёСЂРѕРІР°РЅ: i-frames РїРµСЂРµРєР°С‚Р°.");
+                return;
+            }
+
+            // Р‘Р»РѕРє: РїРѕР»РЅРѕСЃС‚СЊСЋ РїРѕРіР»РѕС‰Р°РµС‚ СѓСЂРѕРЅ Р·Р° СЃС‚Р°РјРёРЅСѓ. Р•СЃР»Рё СЃС‚Р°РјРёРЅС‹ РЅРµ С…РІР°С‚РёР»Рѕ вЂ” Р±Р»РѕРє РїСЂРѕР±РёС‚.
+            if (pc != null && pc.IsBlocking)
+            {
+                bool absorbed = pc.TryBlockDamage();
+                if (absorbed) return;
+                // Р±Р»РѕРє РїСЂРѕР±РёС‚: СѓСЂРѕРЅ РїСЂРѕС…РѕРґРёС‚ РґР°Р»СЊС€Рµ
+            }
 
             _lastDamageTime = Time.time;
             currentHealth = Mathf.Max(currentHealth - amount, 0);
-            NotifyHealthChanged();  
-            OnDamaged?.Invoke(); // <-- ДОБАВИТЬ ВЫЗОВ СОБЫТИЯ
+            NotifyHealthChanged();
+            OnDamaged?.Invoke();
+
             if (IsDead)
             {
-                // ЖЕСТКАЯ ОСТАНОВКА: Если мы умерли, зелье больше не работает
                 if (_healCoroutine != null)
                 {
                     StopCoroutine(_healCoroutine);
@@ -79,8 +100,7 @@ namespace Game.RPG
                 }
 
                 OnDeath?.Invoke();
-            } 
-                
+            }
         }
 
         public void Heal(float amount)
@@ -107,7 +127,7 @@ namespace Game.RPG
             var data = JsonUtility.FromJson<HealthData>(json);
             if (data != null)
             {
-                _lastMaxHealth = MaxHealth; // Обновляем перед восстановлением
+                _lastMaxHealth = MaxHealth;
                 currentHealth = Mathf.Clamp(data.Health, 0f, MaxHealth);
                 NotifyHealthChanged();
             }
@@ -120,9 +140,7 @@ namespace Game.RPG
         {
             if (IsDead || totalAmount <= 0) return;
 
-            // Если предыдущее зелье еще работает - останавливаем его
             if (_healCoroutine != null) StopCoroutine(_healCoroutine);
-
             _healCoroutine = StartCoroutine(HealRoutine(totalAmount, duration));
         }
 
@@ -138,7 +156,7 @@ namespace Game.RPG
                 timeElapsed += Time.deltaTime;
                 yield return null;
             }
-            _healCoroutine = null; // Очищаем ссылку, когда закончили
+            _healCoroutine = null;
         }
     }
 }

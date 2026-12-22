@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System.Collections.Generic;
+using UnityEngine;
 
 namespace Game.RPG
 {
@@ -7,59 +8,750 @@ namespace Game.RPG
     {
         [Header("References")]
         [SerializeField] private Rigidbody rb;
-        [SerializeField] private PlayerController controller; // Для проверки земли
+        [SerializeField] private PlayerController controller;
         [SerializeField] private PlayerCombat combat;
 
-        private Animator _animator;
+        [Header("Root Motion (атаки)")]
+        [Tooltip("Включать root motion только на время анимации атаки. Вне атак движение остаётся in-place.")]
+        [SerializeField] private bool useAttackRootMotion = true;
+        [Tooltip("Применять поворот из root motion атаки к персонажу.")]
+        [SerializeField] private bool applyAttackRootRotation = true;
+        [Tooltip("Множитель поступательного движения из root motion атаки.")]
+        [Range(0f, 2f)]
+        [SerializeField] private float attackRootMotionScale = 1f;
+        [Tooltip("Множитель поворота из root motion атаки.")]
+        [Range(0f, 2f)]
+        [SerializeField] private float attackRootRotationScale = 1f;
 
-        // Хеши параметров (чтобы не тратить память на строки каждый кадр)
+        private const float AttackCrossFadeDuration = 0.06f;
+        private const float GetUpVisualCrossFade = 0.15f;
+        private const float GetUpFadeDuration = 0.15f;
+        private const float GetUpRootMotionScale = 0.73f;
+        private const float VisualGroundPenetrationAllowance = 0.06f;
+        private const float VisualOffsetResetSpeed = 3.5f;
+        // Сдвиг плоскости шага у клипа Crouched Walking (стопы уходят влево-вперёд).
+        private const float CrouchWalkLegYawFix = 43f;
+        private const float CrouchWalkLegFixBlendDuration = 0.1f;
+
+        private Animator _animator;
+        private bool _attackRootMotionActive;
+        private float _rootMotionResumeTime;
+        private Vector3 _pendingRootPosition;
+
+        // Поворот от root motion атаки применяется к визуальной модели, а не к капсуле:
+        // так персонаж в бою продолжает смотреть по направлению камеры,
+        // а анимация сохраняет свой разворот/замах.
+        private float _attackVisualYaw;
+        private float _appliedAttackYaw;
+        private float _attackYawBlendFrom;
+        private float _attackYawBlendStartTime;
+        private float _attackYawBlendDuration;
+        private float _attackYawResumeTime;
+        private Quaternion _baseLocalRotation;
+
+        // Визуальный root motion для FallFlat/GetUp: двигаем только модель, не Rigidbody.
+        private bool _visualRootMotionActive;
+        private bool _getUpVisualTransition;
+        private float _visualRootOffsetY;
+        private float _appliedVisualOffsetY;
+        private float _getUpTransitionStartTime;
+        private float _getUpTransitionFromOffset;
+        private Vector3 _baseLocalPosition;
+        private Transform[] _groundClampBones;
+        private Transform _leftUpLeg;
+        private Transform _rightUpLeg;
+        private float _crouchLegFixWeight;
+
+        // Animator parameters
         private int _speedHash;
         private int _isGroundedHash;
         private int _verticalVelHash;
         private int _isCrouchHash;
         private int _hitHash;
+        private int _moveXHash;
         private int _moveZHash;
+        private int _inCombatHash;
+        private int _isBlockingHash;
+
+        // State name hashes
+        private int _idleHash;
+        private int _walkHash;
+        private int _runHash;
+        private int _crouchIdleHash;
+        private int _crouchWalkHash;
+        private int _combatIdleHash;
+        private int _combatWalkHash;
+        private int _combatBackHash;
+        private int _strafeLeftHash;
+        private int _strafeRightHash;
+        private int _blockHash;
+        private int _jumpHash;
+        private int _fallHash;
+        private int _landingHash;
+        private int _fallFlatHash;
+        private int _getUpHash;
+        private int _hitStateHash;
+        private int _deathHash;
+        private int _rollHash;
+        private int[] _attackHashes;
+
+        private int _currentStateHash;
+
+        private enum AnimLock
+        {
+            None,
+            Attack,
+            Roll,
+            Hit,
+            Landing,
+            FallFlat,
+            GetUp,
+            Death
+        }
+
+        private AnimLock _lock = AnimLock.None;
+        private float _lockUntil;
+
+        private bool _playingJump;
+        private float _jumpUntil;
+        private float _jumpGraceUntil;
+
+        private readonly Dictionary<string, float> _clipLengths = new Dictionary<string, float>();
+
+        // Должно совпадать со скоростями состояний в Animator Controller
+        private static readonly string[] AttackClipNames =
+        {
+            "Sword And Shield Slash",
+            "Sword And Shield Slash (2)",
+            "Sword And Shield Attack",
+            "Standing Melee Attack Horizontal",
+            "MeeleeAttack_OneHanded"
+        };
+
+        private static readonly float[] AttackStateSpeeds = { 1.35f, 1.35f, 1.35f, 1.5f, 1.0f };
+
+        private const float RollStateSpeed = 1.65f;
+        private const float LandingStateSpeed = 1.0f;
+        private const float FallFlatStateSpeed = 1.7f;
+        private const float GetUpStateSpeed = 2.0f;
+        private const float HitStateSpeed = 1.3f;
+        private const float JumpStateSpeed = 1.0f;
+
+        private const string RollClipName = "Dodging Right";
+        private const string LandingClipName = "JumpDown";
+        private const string FallFlatClipName = "Falling Forward Death";
+        private const string GetUpClipName = "Standing Up";
+        private const string HitClipName = "Sword And Shield Impact";
+        private const string JumpClipName = "JumpUp";
+
+        public bool IsRecovering => _lock == AnimLock.FallFlat || _lock == AnimLock.GetUp;
+        public bool IsDeadLocked => _lock == AnimLock.Death;
+        public bool IsAttackRootMotionActive => _attackRootMotionActive && _animator != null && _animator.applyRootMotion;
 
         private void Awake()
         {
             _animator = GetComponent<Animator>();
+            if (_animator != null) _animator.applyRootMotion = false;
+            _baseLocalPosition = transform.localPosition;
+            _baseLocalRotation = transform.localRotation;
+
+            if (controller == null) controller = FindFirstObjectByType<PlayerController>();
+            if (rb == null && controller != null) rb = controller.GetComponent<Rigidbody>();
+            if (combat == null) combat = FindFirstObjectByType<PlayerCombat>();
+
             _speedHash = Animator.StringToHash("Speed");
             _isGroundedHash = Animator.StringToHash("IsGrounded");
             _verticalVelHash = Animator.StringToHash("VerticalVelocity");
             _isCrouchHash = Animator.StringToHash("IsCrouching");
             _hitHash = Animator.StringToHash("Hit");
+            _moveXHash = Animator.StringToHash("MoveX");
             _moveZHash = Animator.StringToHash("MoveZ");
+            _inCombatHash = Animator.StringToHash("IsInCombat");
+            _isBlockingHash = Animator.StringToHash("IsBlocking");
+
+            _idleHash = Animator.StringToHash("Idle");
+            _walkHash = Animator.StringToHash("Walk");
+            _runHash = Animator.StringToHash("Run");
+            _crouchIdleHash = Animator.StringToHash("CrouchIdle");
+            _crouchWalkHash = Animator.StringToHash("CrouchWalk");
+            _combatIdleHash = Animator.StringToHash("CombatIdle");
+            _combatWalkHash = Animator.StringToHash("CombatWalk");
+            _combatBackHash = Animator.StringToHash("CombatBack");
+            _strafeLeftHash = Animator.StringToHash("StrafeLeft");
+            _strafeRightHash = Animator.StringToHash("StrafeRight");
+            _blockHash = Animator.StringToHash("Block");
+            _jumpHash = Animator.StringToHash("Jump");
+            _fallHash = Animator.StringToHash("Fall");
+            _landingHash = Animator.StringToHash("Landing");
+            _fallFlatHash = Animator.StringToHash("FallFlat");
+            _getUpHash = Animator.StringToHash("GetUp");
+            _hitStateHash = Animator.StringToHash("Hit");
+            _deathHash = Animator.StringToHash("Death");
+            _rollHash = Animator.StringToHash("Roll");
+
+            _attackHashes = new int[5];
+            for (int i = 0; i < _attackHashes.Length; i++)
+                _attackHashes[i] = Animator.StringToHash("Attack" + (i + 1));
+
+            CacheClipLengths();
+            CacheGroundClampBones();
         }
+
+        private void CacheGroundClampBones()
+        {
+            string[] names =
+            {
+                "mixamorig:LeftToeBase", "mixamorig:RightToeBase",
+                "mixamorig:LeftFoot", "mixamorig:RightFoot",
+                "mixamorig:LeftHand", "mixamorig:RightHand",
+                "mixamorig:LeftLeg", "mixamorig:RightLeg"
+            };
+            var bones = new List<Transform>();
+            foreach (var t in GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "mixamorig:LeftUpLeg") _leftUpLeg = t;
+                else if (t.name == "mixamorig:RightUpLeg") _rightUpLeg = t;
+
+                for (int i = 0; i < names.Length; i++)
+                {
+                    if (t.name == names[i])
+                    {
+                        bones.Add(t);
+                        break;
+                    }
+                }
+            }
+            _groundClampBones = bones.ToArray();
+        }
+
+        private void OnDisable()
+        {
+            _attackRootMotionActive = false;
+            _rootMotionResumeTime = 0f;
+            _pendingRootPosition = Vector3.zero;
+            _attackVisualYaw = 0f;
+            _appliedAttackYaw = 0f;
+            _attackYawBlendFrom = 0f;
+            _attackYawBlendDuration = 0f;
+            _attackYawResumeTime = 0f;
+            _visualRootMotionActive = false;
+            _getUpVisualTransition = false;
+            _visualRootOffsetY = 0f;
+            _appliedVisualOffsetY = 0f;
+            _crouchLegFixWeight = 0f;
+            transform.localPosition = _baseLocalPosition;
+            transform.localRotation = _baseLocalRotation;
+            if (_animator != null) _animator.applyRootMotion = false;
+        }
+
+        private void FixedUpdate()
+        {
+            if (!_attackRootMotionActive || rb == null)
+            {
+                _pendingRootPosition = Vector3.zero;
+                return;
+            }
+
+            if (_pendingRootPosition.sqrMagnitude > 0.0000001f)
+            {
+                Vector3 targetPosition = rb.position + _pendingRootPosition;
+                if (rb.isKinematic)
+                    rb.position = targetPosition;
+                else
+                    rb.MovePosition(targetPosition);
+                _pendingRootPosition = Vector3.zero;
+            }
+        }
+
+        private void OnAnimatorMove()
+        {
+            if (_visualRootMotionActive)
+            {
+                if (_animator != null && _animator.applyRootMotion)
+                {
+                    float deltaY = _animator.deltaPosition.y;
+                    // Вставание импортировано из другого скелета: масштабируем подъём,
+                    // чтобы стопы оставались на земле, а финальная поза совпала с Idle.
+                    if (_lock == AnimLock.GetUp) deltaY *= GetUpRootMotionScale;
+                    _visualRootOffsetY += deltaY;
+                }
+                return;
+            }
+
+            if (!_attackRootMotionActive || _animator == null || rb == null) return;
+            if (!_animator.applyRootMotion) return;
+
+            if (Time.time >= _rootMotionResumeTime)
+            {
+                Vector3 delta = _animator.deltaPosition;
+                delta.y = 0f;
+                if (delta.sqrMagnitude > 0f)
+                    _pendingRootPosition += delta * attackRootMotionScale;
+            }
+
+            if (applyAttackRootRotation && attackRootRotationScale > 0f && Time.time >= _attackYawResumeTime)
+            {
+                Quaternion deltaRotation = _animator.deltaRotation;
+                Vector3 forward = rb.rotation * Vector3.forward;
+                forward.y = 0f;
+                if (forward.sqrMagnitude > 0.0001f)
+                {
+                    forward.Normalize();
+                    Vector3 rotatedForward = deltaRotation * forward;
+                    float yawDelta = Vector3.SignedAngle(forward, rotatedForward, Vector3.up) * attackRootRotationScale;
+                    _attackVisualYaw += yawDelta;
+                }
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (_animator == null) return;
+
+            if (_visualRootMotionActive)
+            {
+                float targetOffset = _visualRootOffsetY;
+                if (_getUpVisualTransition)
+                {
+                    float k = Mathf.Clamp01((Time.time - _getUpTransitionStartTime) / GetUpVisualCrossFade);
+                    _appliedVisualOffsetY = Mathf.Lerp(_getUpTransitionFromOffset, targetOffset, k);
+                    if (k >= 1f) _getUpVisualTransition = false;
+                }
+                else
+                {
+                    _appliedVisualOffsetY = targetOffset;
+                }
+                _appliedVisualOffsetY = ApplyVisualGroundClamp(_appliedVisualOffsetY);
+            }
+            else if (Mathf.Abs(_appliedVisualOffsetY) > 0.0001f)
+            {
+                _appliedVisualOffsetY = Mathf.MoveTowards(_appliedVisualOffsetY, 0f, VisualOffsetResetSpeed * Time.deltaTime);
+            }
+
+            if (_attackYawBlendDuration > 0f)
+            {
+                float yawK = Mathf.Clamp01((Time.time - _attackYawBlendStartTime) / _attackYawBlendDuration);
+                _appliedAttackYaw = Mathf.Lerp(_attackYawBlendFrom, _attackVisualYaw, yawK);
+                if (yawK >= 1f) _attackYawBlendDuration = 0f;
+            }
+            else
+            {
+                _appliedAttackYaw = _attackVisualYaw;
+            }
+
+            transform.localPosition = _baseLocalPosition + Vector3.up * _appliedVisualOffsetY;
+            transform.localRotation = _baseLocalRotation * Quaternion.Euler(0f, _appliedAttackYaw, 0f);
+            ApplyCrouchWalkLegFix();
+        }
+
+        // В клипе Crouched Walking шаг направлен по диагонали влево относительно корпуса.
+        // Доворачиваем бёдра вокруг вертикали, чтобы стопы шли вперёд вместе с персонажем.
+        private void ApplyCrouchWalkLegFix()
+        {
+            if (_leftUpLeg == null || _rightUpLeg == null) return;
+
+            float target = _currentStateHash == _crouchWalkHash ? 1f : 0f;
+            _crouchLegFixWeight = Mathf.MoveTowards(
+                _crouchLegFixWeight,
+                target,
+                Time.deltaTime / Mathf.Max(0.01f, CrouchWalkLegFixBlendDuration));
+
+            if (_crouchLegFixWeight <= 0.0001f) return;
+
+            Quaternion fix = Quaternion.AngleAxis(CrouchWalkLegYawFix * _crouchLegFixWeight, Vector3.up);
+            _leftUpLeg.rotation = fix * _leftUpLeg.rotation;
+            _rightUpLeg.rotation = fix * _rightUpLeg.rotation;
+        }
+
+        // Не даём конечностям визуальной модели уходить под землю при FallFlat/GetUp
+        // (клипы из другого скелета после ретаргета и кроссфейда могут «закапываться»).
+        private float ApplyVisualGroundClamp(float offsetY)
+        {
+            if (_groundClampBones == null || _groundClampBones.Length == 0 || transform.parent == null)
+                return offsetY;
+
+            transform.localPosition = _baseLocalPosition + Vector3.up * offsetY;
+
+            float minBoneY = float.MaxValue;
+            for (int i = 0; i < _groundClampBones.Length; i++)
+            {
+                Transform bone = _groundClampBones[i];
+                if (bone == null) continue;
+                float y = bone.position.y;
+                if (y < minBoneY) minBoneY = y;
+            }
+
+            if (minBoneY == float.MaxValue) return offsetY;
+
+            float minAllowedY = transform.parent.position.y - VisualGroundPenetrationAllowance;
+            if (minBoneY < minAllowedY)
+                offsetY += minAllowedY - minBoneY;
+            return offsetY;
+        }
+
+        private void BeginAttackRootMotion(bool comboContinuation)
+        {
+            _pendingRootPosition = Vector3.zero;
+            StopVisualRootMotion();
+
+            if (!useAttackRootMotion)
+            {
+                StopAttackRootMotion(false);
+                return;
+            }
+
+            if (!comboContinuation && rb != null && !rb.isKinematic)
+            {
+                Vector3 velocity = rb.linearVelocity;
+                rb.linearVelocity = new Vector3(0f, velocity.y, 0f);
+            }
+
+            _attackRootMotionActive = true;
+            _rootMotionResumeTime = comboContinuation ? Time.time + AttackCrossFadeDuration : 0f;
+            RefreshApplyRootMotion();
+        }
+
+        private void StopAttackRootMotion(bool zeroPlanarVelocity)
+        {
+            _attackRootMotionActive = false;
+            _rootMotionResumeTime = 0f;
+            _pendingRootPosition = Vector3.zero;
+            ResetAttackVisualYaw();
+            RefreshApplyRootMotion();
+
+            if (zeroPlanarVelocity && rb != null && !rb.isKinematic)
+            {
+                Vector3 velocity = rb.linearVelocity;
+                rb.linearVelocity = new Vector3(0f, velocity.y, 0f);
+            }
+        }
+
+        private void ResetAttackVisualYaw()
+        {
+            _attackYawBlendFrom = _appliedAttackYaw;
+            _attackVisualYaw = 0f;
+            _attackYawBlendStartTime = Time.time;
+            _attackYawBlendDuration = AttackCrossFadeDuration;
+            _attackYawResumeTime = float.PositiveInfinity;
+        }
+
+        private void DisableAttackRootMotionIfNeeded()
+        {
+            if (_attackRootMotionActive) StopAttackRootMotion(false);
+        }
+
+        private void StopVisualRootMotion()
+        {
+            _visualRootMotionActive = false;
+            _getUpVisualTransition = false;
+            RefreshApplyRootMotion();
+        }
+
+        private void BeginFallFlatVisualRootMotion()
+        {
+            _visualRootMotionActive = true;
+            _getUpVisualTransition = false;
+            _visualRootOffsetY = _appliedVisualOffsetY;
+            RefreshApplyRootMotion();
+        }
+
+        private void BeginGetUpVisualRootMotion()
+        {
+            _visualRootMotionActive = true;
+            _getUpVisualTransition = true;
+            _getUpTransitionFromOffset = _appliedVisualOffsetY;
+            _getUpTransitionStartTime = Time.time;
+            _visualRootOffsetY = 0f;
+            RefreshApplyRootMotion();
+        }
+
+        private void RefreshApplyRootMotion()
+        {
+            if (_animator != null)
+                _animator.applyRootMotion = _attackRootMotionActive || _visualRootMotionActive;
+        }
+
+        private void CacheClipLengths()
+        {
+            _clipLengths.Clear();
+            if (_animator == null || _animator.runtimeAnimatorController == null) return;
+            var clips = _animator.runtimeAnimatorController.animationClips;
+            if (clips == null) return;
+            foreach (var clip in clips)
+            {
+                if (clip == null) continue;
+                if (!_clipLengths.ContainsKey(clip.name)) _clipLengths.Add(clip.name, clip.length);
+            }
+        }
+
+        private float GetClipLength(string clipName, float fallback)
+        {
+            if (_clipLengths.TryGetValue(clipName, out float length) && length > 0.001f) return length;
+            return fallback;
+        }
+
+        private float GetScaledLength(string clipName, float speed, float fallback)
+        {
+            return GetClipLength(clipName, fallback * speed) / Mathf.Max(0.01f, speed);
+        }
+
+        public float GetAttackDuration(int comboIndex)
+        {
+            int idx = Mathf.Clamp(comboIndex, 0, AttackClipNames.Length - 1);
+            return GetScaledLength(AttackClipNames[idx], AttackStateSpeeds[idx], 0.9f);
+        }
+
+        public float RollDuration => GetScaledLength(RollClipName, RollStateSpeed, 0.87f);
+        public float LandingDuration => GetScaledLength(LandingClipName, LandingStateSpeed, 0.733f);
+        public float FallFlatDuration => GetScaledLength(FallFlatClipName, FallFlatStateSpeed, 1.51f);
+        public float GetUpDuration => GetScaledLength(GetUpClipName, GetUpStateSpeed, 1.97f);
+        public float HitDuration => GetScaledLength(HitClipName, HitStateSpeed, 0.54f);
+        public float JumpDuration => GetScaledLength(JumpClipName, JumpStateSpeed, 0.533f);
+        public float FallRecoveryDuration => FallFlatDuration + GetUpDuration;
 
         private void Update()
         {
-            if (rb == null || controller == null) return;
+            if (_animator == null || rb == null || controller == null) return;
 
-            // 1. Скорость для Idle/Walk/Run
-            Vector3 horizontalVel = new Vector3(rb.linearVelocity.x, 0, rb.linearVelocity.z);
-            _animator.SetFloat(_speedHash, horizontalVel.magnitude, 0.1f, Time.deltaTime);
+            Vector3 velocity = rb.linearVelocity;
+            Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);
+            float speed = horizontal.magnitude;
 
-            // 2. Локальная скорость (вперед/назад)
-            // Переводим мировую скорость в локальные координаты персонажа
-            Vector3 localVel = transform.InverseTransformDirection(rb.linearVelocity);
-            // localVel.z > 0 (вперед), localVel.z < 0 (назад)
-            _animator.SetFloat(_moveZHash, localVel.z, 0.1f, Time.deltaTime);
-
-            // 3. Вертикальная скорость и земля
-            _animator.SetFloat(_verticalVelHash, rb.linearVelocity.y);
+            // Параметры (оставлены для просмотра/расширения контроллера)
+            _animator.SetFloat(_speedHash, speed, 0.08f, Time.deltaTime);
+            Vector3 localVel = transform.InverseTransformDirection(horizontal);
+            _animator.SetFloat(_moveXHash, localVel.x, 0.08f, Time.deltaTime);
+            _animator.SetFloat(_moveZHash, localVel.z, 0.08f, Time.deltaTime);
+            _animator.SetFloat(_verticalVelHash, velocity.y);
             _animator.SetBool(_isGroundedHash, controller.IsGrounded);
+            _animator.SetBool(_isCrouchHash, controller.IsCrouching);
+            _animator.SetBool(_inCombatHash, combat != null && combat.IsInCombat);
+            _animator.SetBool(_isBlockingHash, combat != null && combat.IsBlocking);
+            _animator.ResetTrigger(_hitHash);
+
+            if (_lock != AnimLock.Attack && _attackRootMotionActive)
+                StopAttackRootMotion(false);
+
+            // Смерть — терминальное состояние
+            if (_lock == AnimLock.Death) return;
+
+            // Одноразовые/блокирующие состояния
+            if (_lock != AnimLock.None)
+            {
+                if (_lock == AnimLock.Attack || Time.time < _lockUntil) return;
+
+                if (_lock == AnimLock.FallFlat)
+                {
+                    PlayGetUp();
+                    return;
+                }
+
+                if (_lock == AnimLock.GetUp)
+                    StopVisualRootMotion();
+
+                _lock = AnimLock.None;
+                _currentStateHash = 0;
+            }
+
+            // Прыжок: короткий грейс, чтобы состояние не перебилось в тот же кадр
+            if (_playingJump && Time.time < _jumpGraceUntil)
+            {
+                CrossFade(_jumpHash, 0.05f);
+                return;
+            }
+
+            if (!controller.IsGrounded)
+            {
+                if (_playingJump && Time.time < _jumpUntil && velocity.y > -0.5f)
+                {
+                    CrossFade(_jumpHash, 0.06f);
+                }
+                else
+                {
+                    _playingJump = false;
+                    CrossFade(_fallHash, 0.12f);
+                }
+                return;
+            }
+
+            _playingJump = false;
+            ChooseLocomotion(localVel, speed);
         }
 
+        private void ChooseLocomotion(Vector3 localVel, float speed)
+        {
+            int target;
 
-        // Этот метод будет вызывать наш PlayerCombat при атаке
+            if (combat != null && combat.IsBlocking)
+            {
+                target = _blockHash;
+            }
+            else if (combat != null && combat.IsInCombat)
+            {
+                Vector2 input = controller.MoveInput;
+                bool hasInput = input.sqrMagnitude > 0.04f;
+
+                if (speed > 0.3f || hasInput)
+                {
+                    float absX = Mathf.Abs(input.x);
+                    float absY = Mathf.Abs(input.y);
+
+                    // Спринт в бою (в т.ч. сразу после атаки) должен играть бег, а не ускоренный шаг.
+                    if (controller.IsSprinting && input.y > 0.25f && absX < 0.75f)
+                        target = _runHash;
+                    else if (absX > 0.25f && absX >= absY)
+                        target = input.x < 0f ? _strafeLeftHash : _strafeRightHash;
+                    else if (input.y < -0.25f)
+                        target = _combatBackHash;
+                    else
+                        target = _combatWalkHash;
+                }
+                else
+                {
+                    target = _combatIdleHash;
+                }
+            }
+            else if (controller.IsCrouching)
+            {
+                target = speed > 0.2f ? _crouchWalkHash : _crouchIdleHash;
+            }
+            else if (speed > 0.2f)
+            {
+                target = controller.IsSprinting ? _runHash : _walkHash;
+            }
+            else
+            {
+                target = _idleHash;
+            }
+
+            CrossFade(target, 0.1f);
+        }
+
+        private void CrossFade(int stateHash, float fade)
+        {
+            if (_currentStateHash == stateHash) return;
+            _animator.CrossFadeInFixedTime(stateHash, fade, 0, 0f);
+            _currentStateHash = stateHash;
+        }
+
+        private void ForceCrossFade(int stateHash, float fade)
+        {
+            _animator.CrossFadeInFixedTime(stateHash, fade, 0, 0f);
+            _currentStateHash = stateHash;
+        }
+
+        // ==== ПУБЛИЧНОЕ API ДЛЯ КОНТРОЛЛЕРА/БОЯ ====
+
+        public void PlayJump()
+        {
+            DisableAttackRootMotionIfNeeded();
+            StopVisualRootMotion();
+            _playingJump = true;
+            _jumpUntil = Time.time + JumpDuration;
+            _jumpGraceUntil = Time.time + 0.12f;
+            ForceCrossFade(_jumpHash, 0.05f);
+        }
+
+        public void PlayLanding()
+        {
+            DisableAttackRootMotionIfNeeded();
+            StopVisualRootMotion();
+            _playingJump = false;
+            _lock = AnimLock.Landing;
+            _lockUntil = Time.time + LandingDuration;
+            ForceCrossFade(_landingHash, 0.12f);
+        }
+
+        public void PlayFallFlat()
+        {
+            DisableAttackRootMotionIfNeeded();
+            _playingJump = false;
+            _lock = AnimLock.FallFlat;
+            _lockUntil = Time.time + FallFlatDuration;
+            BeginFallFlatVisualRootMotion();
+            ForceCrossFade(_fallFlatHash, 0.05f);
+        }
+
+        public void PlayGetUp()
+        {
+            DisableAttackRootMotionIfNeeded();
+            _lock = AnimLock.GetUp;
+            _lockUntil = Time.time + GetUpDuration;
+            BeginGetUpVisualRootMotion();
+            ForceCrossFade(_getUpHash, GetUpFadeDuration);
+        }
+
+        public void PlayHit()
+        {
+            DisableAttackRootMotionIfNeeded();
+            StopVisualRootMotion();
+            _lock = AnimLock.Hit;
+            _lockUntil = Time.time + HitDuration;
+            ForceCrossFade(_hitStateHash, 0.04f);
+        }
+
+        public void PlayRoll()
+        {
+            DisableAttackRootMotionIfNeeded();
+            StopVisualRootMotion();
+            _lock = AnimLock.Roll;
+            _lockUntil = Time.time + RollDuration;
+            ForceCrossFade(_rollHash, 0.05f);
+        }
+
+        public void PlayDeath()
+        {
+            DisableAttackRootMotionIfNeeded();
+            StopVisualRootMotion();
+            _playingJump = false;
+            _lock = AnimLock.Death;
+            _lockUntil = float.PositiveInfinity;
+            ForceCrossFade(_deathHash, 0.08f);
+        }
+
+        public void PlayAttack(int comboIndex)
+        {
+            bool comboContinuation = _lock == AnimLock.Attack;
+            int idx = Mathf.Clamp(comboIndex, 0, _attackHashes.Length - 1);
+            _lock = AnimLock.Attack;
+            _lockUntil = float.PositiveInfinity;
+            BeginAttackRootMotion(comboContinuation);
+
+            // Новый клип начинается с нулевого root-поворота: плавно возвращаем
+            // визуальную модель к базовому направлению за время кроссфейда.
+            _attackYawBlendFrom = _appliedAttackYaw;
+            _attackVisualYaw = 0f;
+            _attackYawBlendStartTime = Time.time;
+            _attackYawBlendDuration = AttackCrossFadeDuration;
+            _attackYawResumeTime = Time.time + AttackCrossFadeDuration;
+
+            ForceCrossFade(_attackHashes[idx], AttackCrossFadeDuration);
+        }
+
+        public void StopAttack()
+        {
+            if (_lock == AnimLock.Attack)
+            {
+                _lock = AnimLock.None;
+                _lockUntil = 0f;
+                _currentStateHash = 0;
+                StopAttackRootMotion(true);
+            }
+            else
+            {
+                StopAttackRootMotion(false);
+            }
+        }
+
+        // Совместимость со старыми вызовами
         public void PlayAttackAnimation()
         {
-            _animator.SetTrigger("Attack");
+            PlayAttack(0);
         }
 
         public void PlayHitAnimation()
         {
-            _animator.SetTrigger(_hitHash);
+            PlayHit();
         }
     }
 }

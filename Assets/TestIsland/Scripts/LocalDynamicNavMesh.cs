@@ -54,7 +54,8 @@ namespace Game.TestIsland
 
         private void Update()
         {
-            if (Time.time < _nextCheckTime)
+            // Статичные зоны (rebuildDistance <= 0) строятся один раз в Awake.
+            if (rebuildDistance <= 0f || Time.time < _nextCheckTime)
                 return;
             _nextCheckTime = Time.time + 0.25f;
             Vector3 center = ComputeTargetsCenter();

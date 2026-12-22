@@ -1,116 +1,272 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Game.RPG
 {
-    
     public class PlayerCombat : MonoBehaviour
     {
         [Header("References")]
         [SerializeField] private PlayerStats stats;
         [SerializeField] private PlayerStamina stamina;
         [SerializeField] private CombatState combatState;
-        [SerializeField] private PlayerController playerController; // <-- ДОБАВИТЬ
-        [SerializeField] private PlayerAnimator playerAnimator;     // <-- ДОБАВИТЬ
+        [SerializeField] private PlayerController playerController;
+        [SerializeField] private PlayerAnimator playerAnimator;
+        [SerializeField] private PlayerHealth playerHealth;
         [SerializeField] private WeaponHitbox hitbox;
         [SerializeField] private WeaponItemSO currentWeapon;
 
-        // Свойство, которое читает PlayerController
-        public bool IsAttacking { get; private set; }
+        [Header("Combo Settings")]
+        [Tooltip("РњР°РєСЃРёРјСѓРј СѓРґР°СЂРѕРІ РІ СЃРµСЂРёРё")]
+        [SerializeField] private int maxComboHits = 5;
+        [Tooltip("Р”РѕР»СЏ РґР»РёРЅС‹ Р°РЅРёРјР°С†РёРё, СЃ РєРѕС‚РѕСЂРѕР№ РЅР°С‡РёРЅР°РµС‚СЃСЏ РѕРєРЅРѕ РґР»СЏ СЃР»РµРґСѓСЋС‰РµРіРѕ РЅР°Р¶Р°С‚РёСЏ")]
+        [Range(0f, 1f)]
+        [SerializeField] private float comboWindowStart = 0.55f;
+        [Tooltip("Р”РѕР»СЏ РґР»РёРЅС‹ Р°РЅРёРјР°С†РёРё, РїРѕСЃР»Рµ РєРѕС‚РѕСЂРѕР№ РїРѕСЃС‚Р°РІР»РµРЅРЅС‹Р№ РІ РѕС‡РµСЂРµРґСЊ СѓРґР°СЂ СЃС‚Р°СЂС‚СѓРµС‚ СЃСЂР°Р·Сѓ")]
+        [Range(0f, 1f)]
+        [SerializeField] private float comboEarlyStart = 0.82f;
+        [Tooltip("Р”РѕР»СЏ РґР»РёРЅС‹ Р°РЅРёРјР°С†РёРё РґРѕ РјРѕРјРµРЅС‚Р° РІРєР»СЋС‡РµРЅРёСЏ С…РёС‚Р±РѕРєСЃР°")]
+        [Range(0f, 1f)]
+        [SerializeField] private float hitboxWindup = 0.28f;
+        [Tooltip("Р”РѕР»СЏ РґР»РёРЅС‹ Р°РЅРёРјР°С†РёРё, СЃРєРѕР»СЊРєРѕ С…РёС‚Р±РѕРєСЃ Р°РєС‚РёРІРµРЅ")]
+        [Range(0f, 1f)]
+        [SerializeField] private float hitboxActive = 0.25f;
+        [Tooltip("РЈСЂРѕРЅ, РµСЃР»Рё РѕСЂСѓР¶РёРµ РЅРµ РЅР°Р·РЅР°С‡РµРЅРѕ")]
+        [SerializeField] private float defaultDamage = 10f;
 
+        [Header("Block Settings")]
+        [Tooltip("РЎРєРѕР»СЊРєРѕ СЃС‚Р°РјРёРЅС‹ С‚СЂР°С‚РёС‚СЃСЏ Р·Р° РѕРґРёРЅ СЃРґРµСЂР¶Р°РЅРЅС‹Р№ СѓРґР°СЂ")]
+        [SerializeField] private float blockStaminaCostPerHit = 15f;
+
+        public bool IsAttacking { get; private set; }
+        public bool IsBlocking { get; private set; }
+        public bool IsInCombat => combatState != null && combatState.IsInCombat;
+        public int CurrentComboIndex => _comboIndex;
 
         private PlayerControls _controls;
-        private float _lastAttackTime;
-
-        private float _attackDuration = 0.867f; // Длительность атаки (должна совпадать с анимацией)
+        private float _lastAttackTime = -999f;
+        private float _attackDuration;
+        private float _attackTimer;
+        private int _comboIndex;
+        private bool _comboQueued;
+        private bool _hitboxTriggered;
 
         private void Awake()
         {
             _controls = new PlayerControls();
 
-            // АВТОПОИСК
             if (stats == null) stats = FindFirstObjectByType<PlayerStats>();
             if (stamina == null) stamina = FindFirstObjectByType<PlayerStamina>();
             if (combatState == null) combatState = FindFirstObjectByType<CombatState>();
             if (playerController == null) playerController = GetComponent<PlayerController>();
+            if (playerController == null) playerController = FindFirstObjectByType<PlayerController>();
+            if (playerAnimator == null) playerAnimator = FindFirstObjectByType<PlayerAnimator>();
+            if (playerHealth == null) playerHealth = FindFirstObjectByType<PlayerHealth>();
         }
 
         private void OnEnable()
         {
+            if (_controls == null) _controls = new PlayerControls();
             _controls.Player.Enable();
             _controls.Player.Attack.performed += OnAttackPerformed;
         }
 
         private void OnDisable()
         {
-            _controls.Player.Disable();
-            _controls.Player.Attack.performed -= OnAttackPerformed;
+            if (_controls != null)
+            {
+                _controls.Player.Attack.performed -= OnAttackPerformed;
+                _controls.Player.Disable();
+            }
+            IsBlocking = false;
+            IsAttacking = false;
+            if (playerAnimator != null) playerAnimator.StopAttack();
+            if (hitbox != null) hitbox.ForceDeactivate();
         }
+
+        private void Update()
+        {
+            UpdateBlocking();
+            UpdateAttack();
+        }
+
+        private bool GameplayBlocked =>
+            (ModalManager.Instance != null && ModalManager.Instance.BlocksGameplayInput) ||
+            DialogueRunner.IsDialogueActive ||
+            Time.timeScale == 0f;
 
         private void OnAttackPerformed(InputAction.CallbackContext ctx)
         {
-            if (ModalManager.Instance != null && ModalManager.Instance.BlocksGameplayInput) return;
-            TryAttack(ctx.control.device is Mouse);
-        }
-
-        private void TryAttack(bool fromMouse)
-        {
-            // Если идет диалог - блокируем атаку
-            if (DialogueRunner.IsDialogueActive) return;
-
-            // 1. Если игра на паузе (открыт инвентарь) - не атакуем
-            if (Time.timeScale == 0f) return;
-
-            // 2. Если курсор мыши над UI (инвентарем, кнопками) - не атакуем
+            if (GameplayBlocked) return;
+            bool fromMouse = ctx.control != null && ctx.control.device is Mouse;
             if (fromMouse && UnityEngine.EventSystems.EventSystem.current != null &&
                 UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject()) return;
 
-            // 1. Проверяем, не в воздухе ли мы (блокировка атаки в прыжке)
+            if (playerController == null) return;
+            if (playerController.IsDead || playerController.IsRolling || playerController.IsRecovering ||
+                playerController.IsStunned || playerController.IsLanding) return;
             if (!playerController.IsGrounded) return;
 
-            // 2. Проверяем, не атакуем ли мы уже
-            if (IsAttacking) return;
-
-            if (currentWeapon == null || hitbox == null) return;
-
-            // 3. Кулдаун
-            if (Time.time < _lastAttackTime + currentWeapon.AttackCooldown) return;
-
-            // 4. Стамина (если атака требует)
-            if (currentWeapon.StaminaCost > 0)
+            // Р’Рѕ РІСЂРµРјСЏ СЃРµСЂРёРё СѓС‡РёС‚С‹РІР°РµРј С‚РѕР»СЊРєРѕ РќРћР’РћР• РЅР°Р¶Р°С‚РёРµ РІ РѕРєРЅРµ РїСЂРѕРґРѕР»Р¶РµРЅРёСЏ.
+            if (IsAttacking)
             {
-                if (!stamina.TryConsume(currentWeapon.StaminaCost)) return;
+                if (_attackDuration > 0f && _attackTimer >= _attackDuration * comboWindowStart)
+                    _comboQueued = true;
+                return;
             }
 
-            // 5. Входим в боевой режим
-            if (combatState != null) combatState.EnterCombat();
+            if (Time.time < _lastAttackTime + GetAttackCooldown()) return;
+            StartAttack(0);
+        }
 
-            // 6. Включаем анимацию и хитбокс
+        private float GetAttackCooldown()
+        {
+            return currentWeapon != null ? currentWeapon.AttackCooldown : 0f;
+        }
+
+        private bool StartAttack(int comboIndex)
+        {
+            if (playerController == null) return false;
+            if (playerController.IsDead || playerController.IsRolling || playerController.IsRecovering ||
+                playerController.IsStunned || playerController.IsLanding || !playerController.IsGrounded)
+                return false;
+
+            if (comboIndex < 0) comboIndex = 0;
+            int maxHits = Mathf.Clamp(maxComboHits, 1, 5);
+            if (comboIndex >= maxHits) return false;
+
+            if (currentWeapon != null && currentWeapon.StaminaCost > 0f && stamina != null)
+            {
+                if (!stamina.TryConsume(currentWeapon.StaminaCost)) return false;
+            }
+
+            if (combatState != null)
+            {
+                if (comboIndex == 0) combatState.EnterCombat();
+                else combatState.RefreshCombat();
+            }
+
+            IsBlocking = false;
             IsAttacking = true;
-            if (playerAnimator != null) playerAnimator.PlayAttackAnimation();
-
-            float damage = currentWeapon.CalculateDamage(stats);
-            hitbox.Activate(gameObject, damage, 0.3f);
-           
+            _comboIndex = comboIndex;
+            _comboQueued = false;
+            _attackTimer = 0f;
+            _hitboxTriggered = false;
             _lastAttackTime = Time.time;
+            _attackDuration = playerAnimator != null ? playerAnimator.GetAttackDuration(comboIndex) : 0.9f;
+            if (_attackDuration <= 0.05f) _attackDuration = 0.9f;
 
-            Debug.Log($"[Combat] Атака! Урон: {damage:F1}.");
+            if (hitbox != null) hitbox.ForceDeactivate();
+            if (playerAnimator != null) playerAnimator.PlayAttack(comboIndex);
 
-            // 7. Запускаем таймер окончания атаки
-            StartCoroutine(AttackRoutine());
+            Debug.Log($"[Combat] РЈРґР°СЂ {comboIndex + 1}/{maxHits} (РґР»РёРЅР° {_attackDuration:F2}СЃ)");
+            return true;
+        }
+
+        private void UpdateAttack()
+        {
+            if (!IsAttacking) return;
+
+            _attackTimer += Time.deltaTime;
+
+            if (!_hitboxTriggered && _attackTimer >= _attackDuration * hitboxWindup)
+            {
+                _hitboxTriggered = true;
+                ActivateHitbox();
+            }
+
+            bool hasNext = _comboIndex + 1 < Mathf.Clamp(maxComboHits, 1, 5);
+
+            if (_comboQueued && hasNext && _attackTimer >= _attackDuration * comboEarlyStart)
+            {
+                if (StartAttack(_comboIndex + 1)) return;
+                EndAttack();
+                return;
+            }
+
+            if (_attackTimer >= _attackDuration)
+            {
+                if (_comboQueued && hasNext)
+                {
+                    if (StartAttack(_comboIndex + 1)) return;
+                }
+                EndAttack();
+            }
+        }
+
+        private void ActivateHitbox()
+        {
+            if (hitbox == null) return;
+            float damage = currentWeapon != null && stats != null
+                ? currentWeapon.CalculateDamage(stats)
+                : defaultDamage;
+            float activeTime = Mathf.Max(0.08f, _attackDuration * hitboxActive);
+            hitbox.Activate(gameObject, damage, activeTime);
+            Debug.Log($"[Combat] РЈРґР°СЂ {_comboIndex + 1}: СѓСЂРѕРЅ {damage:F1}");
+        }
+
+        private void EndAttack()
+        {
+            IsAttacking = false;
+            _comboQueued = false;
+            _comboIndex = 0;
+            _attackTimer = 0f;
+            _hitboxTriggered = false;
+            if (hitbox != null) hitbox.ForceDeactivate();
+            if (playerAnimator != null) playerAnimator.StopAttack();
+        }
+
+        /// <summary>
+        /// РџСЂРµСЂС‹РІР°РµС‚ С‚РµРєСѓС‰СѓСЋ Р°С‚Р°РєСѓ (РЅР°РїСЂРёРјРµСЂ, РїСЂРё РїРѕР»СѓС‡РµРЅРёРё СѓСЂРѕРЅР°).
+        /// </summary>
+        public void CancelAttack()
+        {
+            if (!IsAttacking) return;
+            EndAttack();
+        }
+
+        private void UpdateBlocking()
+        {
+            bool wantBlock = _controls != null && _controls.Player.Block != null && _controls.Player.Block.IsPressed();
+
+            bool canBlock = wantBlock &&
+                            !GameplayBlocked &&
+                            playerController != null &&
+                            !playerController.IsDead &&
+                            playerController.IsGrounded &&
+                            !playerController.IsRolling &&
+                            !playerController.IsRecovering &&
+                            !playerController.IsStunned &&
+                            !playerController.IsLanding &&
+                            !IsAttacking;
+
+            IsBlocking = canBlock;
+        }
+
+        /// <summary>
+        /// РџС‹С‚Р°РµС‚СЃСЏ Р·Р°Р±Р»РѕРєРёСЂРѕРІР°С‚СЊ РІС…РѕРґСЏС‰РёР№ СѓРґР°СЂ. true вЂ” СѓСЂРѕРЅ РїРѕР»РЅРѕСЃС‚СЊСЋ РїРѕРіР»РѕС‰С‘РЅ.
+        /// false вЂ” СЃС‚Р°РјРёРЅС‹ РЅРµ С…РІР°С‚РёР»Рѕ, Р±Р»РѕРє РїСЂРѕР±РёС‚ Рё СѓСЂРѕРЅ РїСЂРѕС…РѕРґРёС‚.
+        /// </summary>
+        public bool TryBlockIncomingDamage()
+        {
+            if (!IsBlocking) return false;
+            if (stamina == null) return true;
+            bool absorbed = stamina.TryConsume(blockStaminaCostPerHit);
+            if (absorbed)
+                Debug.Log("[Block] РЈРґР°СЂ Р·Р°Р±Р»РѕРєРёСЂРѕРІР°РЅ.");
+            else
+                Debug.Log("[Block] Р‘Р»РѕРє РїСЂРѕР±РёС‚: РЅРµРґРѕСЃС‚Р°С‚РѕС‡РЅРѕ СЃС‚Р°РјРёРЅС‹.");
+            return absorbed;
+        }
+
+        public void ForceStopBlocking()
+        {
+            IsBlocking = false;
         }
 
         public void EquipWeapon(WeaponItemSO newWeapon)
         {
             currentWeapon = newWeapon;
-            Debug.Log($"[Combat] Экипировано оружие: {(newWeapon != null ? newWeapon.ItemName : "Кулаки")}");
-        }
-
-        private IEnumerator AttackRoutine()
-        {
-            yield return new WaitForSeconds(_attackDuration);
-            IsAttacking = false;
+            Debug.Log($"[Combat] Р­РєРёРїРёСЂРѕРІР°РЅРѕ РѕСЂСѓР¶РёРµ: {(newWeapon != null ? newWeapon.ItemName : "РЅРµС‚")}");
         }
     }
 }

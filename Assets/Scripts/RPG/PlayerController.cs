@@ -11,11 +11,12 @@ namespace Game.RPG
         [SerializeField] private PlayerStats stats;
         [SerializeField] private PlayerStamina stamina;
         [SerializeField] private PlayerHealth health;
-        [SerializeField] private PlayerCombat playerCombat; // <-- ДОБАВИТЬ
+        [SerializeField] private PlayerCombat playerCombat;
         [SerializeField] private CombatState combatState;
         [SerializeField] private LayerMask groundLayer;
         [SerializeField] private Transform groundCheckPoint;
         [SerializeField] private PlayerInventory inventory;
+        [SerializeField] private PlayerAnimator playerAnimator;
 
         [Header("Movement Settings")]
         [SerializeField] private float walkSpeed = 3f;
@@ -25,19 +26,34 @@ namespace Game.RPG
         [SerializeField] private float rotationSpeed = 12f;
 
         [Tooltip("Насколько процентов растет скорость за 1 единицу характеристик (Speed, Acrobatics)")]
-        [SerializeField] private float speedBonusPerPoint = 0.025f; // 2.5%
+        [SerializeField] private float speedBonusPerPoint = 0.025f;
 
-        [Header("Jump & Dodge Settings")]
+        [Header("Jump & Roll Settings")]
         [SerializeField] private float baseJumpForce = 7f;
+        [Tooltip("Начальная скорость переката")]
         [SerializeField] private float baseDodgeForce = 10f;
         [SerializeField] private float staminaCostPerSecondSprint = 10f;
         [SerializeField] private float staminaCostDodge = 20f;
-        [SerializeField] private float jumpAnticipationTime = 0.6f; // <-- ДОБАВИТЬ
-        private bool _isJumpingAnticipation;
-        private Coroutine _jumpAnticipation;
 
-        [Tooltip("Множитель прыжка/уклонения за 1 единицу Акробатики (0.01 = 1%)")]
+        [Tooltip("Множитель прыжка/переката за 1 единицу Акробатики (0.01 = 1%)")]
         [SerializeField] private float acrobaticsBonusPerPoint = 0.01f;
+
+        [Header("Roll Settings")]
+        [SerializeField] private float rollDuration = 0.85f;
+        [Tooltip("Окно неуязвимости (i-frames) в начале переката")]
+        [SerializeField] private float rollInvulnerabilityDuration = 0.45f;
+        [Tooltip("Задержка перед следующим перекатом после окончания предыдущего")]
+        [SerializeField] private float rollCooldown = 0.4f;
+        [Tooltip("Множитель скорости в конце переката")]
+        [SerializeField] private float rollEndSpeedMultiplier = 0.25f;
+        [Tooltip("Максимальный интервал между двумя нажатиями направления для переката")]
+        [SerializeField] private float doubleTapWindow = 0.28f;
+        [Tooltip("Множитель скорости движения во время блока")]
+        [SerializeField] private float blockMoveSpeedMultiplier = 0.6f;
+
+        [Header("Hit / Stun Settings")]
+        [Tooltip("Длительность стана при получении урона (анимация Hit)")]
+        [SerializeField] private float hitStunDuration = 0.45f;
 
         [Header("Fall Damage Settings")]
         [SerializeField] private float baseSafeFallHeight = 2f;
@@ -50,10 +66,20 @@ namespace Game.RPG
         [SerializeField] private float crouchHeight = 1.0f;
 
         [Header("Landing Settings")]
-        [Tooltip("Сколько секунд игрок не может двигаться после приземления")]
-        [SerializeField] private float landingLockDuration = 1f;
+        [Tooltip("Сколько секунд игрок не может двигаться после обычного приземления")]
+        [SerializeField] private float landingLockDuration = 0.5f;
 
-        public bool IsLanding { get; private set; } // Флаг для других скриптов (если нужно)
+        public bool IsLanding { get; private set; }
+        public bool IsGrounded => _isGrounded;
+        public bool IsCrouching => _isCrouching;
+        public bool IsRolling => _isRolling;
+        public bool IsRollInvulnerable => _isRolling && _rollElapsed <= rollInvulnerabilityDuration;
+        public bool IsStunned => _isStunned;
+        public bool IsSprinting { get; private set; }
+        public bool IsRecovering => _isRecovering;
+        public bool IsDead => health != null && health.IsDead;
+        public bool IsBlocking => playerCombat != null && playerCombat.IsBlocking;
+        public Vector2 MoveInput => _moveInput;
 
         private Rigidbody _rb;
         private PlayerControls _controls;
@@ -61,9 +87,8 @@ namespace Game.RPG
         private bool _isSprintHeld;
         private bool _isCrouching;
         private bool _isGrounded;
-        private bool _isStunned = false; // Флаг стана
-        public bool IsGrounded => _isGrounded; // <-- ДОБАВИТЬ ЭТУ СТРОКУ
-        public bool IsCrouching => _isCrouching;
+        private bool _isStunned;
+        private bool _isRecovering;
 
         private CapsuleCollider _capsule;
         private float _lastGroundedY;
@@ -73,11 +98,24 @@ namespace Game.RPG
         private Vector3 _lastTeleportCheckPosition;
         private const float TeleportResetDistance = 4f;
 
-        // Кэш статов: не дергаем PlayerStats.GetStat каждый FixedUpdate
         private float _speedStatMultiplier = 1f;
         private float _acrobaticsValue = 0f;
 
-        [SerializeField] private PlayerAnimator playerAnimator;
+        // Перекат
+        private bool _isRolling;
+        private float _rollElapsed;
+        private float _rollSpeed;
+        private float _rollCooldownUntil;
+        private Vector3 _rollDirection;
+        private readonly float[] _lastTapTime = { -999f, -999f, -999f, -999f };
+        private int _lastInputDirection = -1;
+
+        private bool _directionHeld;
+        private bool _processingFallLanding;
+        private Coroutine _landingRoutine;
+        private Coroutine _recoveryRoutine;
+        private Coroutine _stunCoroutine;
+        private bool GameplayBlocked => ModalManager.Instance != null && ModalManager.Instance.BlocksGameplayInput;
 
         private void Awake()
         {
@@ -87,17 +125,18 @@ namespace Game.RPG
             _capsule = GetComponent<CapsuleCollider>();
             _controls = new PlayerControls();
 
-            // АВТОПОИСК (если ссылки потерялись)
             if (stats == null) stats = FindFirstObjectByType<PlayerStats>();
             if (stamina == null) stamina = FindFirstObjectByType<PlayerStamina>();
             if (health == null) health = FindFirstObjectByType<PlayerHealth>();
+            if (playerCombat == null) playerCombat = GetComponent<PlayerCombat>();
             if (playerCombat == null) playerCombat = FindFirstObjectByType<PlayerCombat>();
             if (combatState == null) combatState = FindFirstObjectByType<CombatState>();
             if (inventory == null) inventory = FindFirstObjectByType<PlayerInventory>();
+            if (playerAnimator == null) playerAnimator = FindFirstObjectByType<PlayerAnimator>();
         }
 
-        /// ==========================================
-        // ОБРАБОТЧИКИ ХОТБАРА
+        // ==========================================
+        // ХОТБАР
         // ==========================================
 
         private void HandleSlot1(InputAction.CallbackContext ctx) => UseHotbar(0);
@@ -108,9 +147,6 @@ namespace Game.RPG
         private void HandleSlot6(InputAction.CallbackContext ctx) => UseHotbar(5);
         private void HandleSlot7(InputAction.CallbackContext ctx) => UseHotbar(6);
         private void HandleSlot8(InputAction.CallbackContext ctx) => UseHotbar(7);
-
-        private bool _directionHeld;
-        private bool GameplayBlocked => ModalManager.Instance != null && ModalManager.Instance.BlocksGameplayInput;
 
         private void OnGamepadDirection(InputAction.CallbackContext context)
         {
@@ -127,7 +163,6 @@ namespace Game.RPG
         private void UseHotbar(int index)
         {
             if (GameplayBlocked || inventory == null) return;
-            // 1. Если инвентарь ОТКРЫТ - мы назначаем предмет в хотбар
             if (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen)
             {
                 if (InventorySlotUI.CurrentlyHoveredSlot != null &&
@@ -143,10 +178,9 @@ namespace Game.RPG
                     inventory.SetQuickSlot(index, InventorySlotUI.CurrentlyHoveredSlot.Slot);
                     Debug.Log($"[Hotbar] Предмет назначен на кнопку {index + 1}");
                 }
-                return; // Выходим, чтобы не использовать предмет, пока открыто меню
+                return;
             }
 
-            // 2. Если инвентарь ЗАКРЫТ - мы ИСПОЛЬЗУЕМ предмет
             if (Time.timeScale > 0f)
             {
                 inventory.UseQuickSlot(index);
@@ -155,10 +189,8 @@ namespace Game.RPG
 
         private void OnEnable()
         {
-            // Включаем основное управление
             _controls.Player.Enable();
 
-            // Не использовать предмет, если крестовина была зажата ещё в окне.
             _directionHeld = Gamepad.current != null && Gamepad.current.dpad.IsActuated();
             _controls.Hotbar.GamepadDirection.performed += OnGamepadDirection;
             _controls.Hotbar.GamepadDirection.canceled += OnGamepadDirectionReleased;
@@ -167,7 +199,6 @@ namespace Game.RPG
             _controls.Player.Crouch.performed += OnCrouch;
             _controls.Player.JumpOrDodge.performed += OnJumpOrDodge;
 
-            // Подписываемся на слоты хотбара (1-8)
             _controls.Hotbar.Slot1.performed += HandleSlot1;
             _controls.Hotbar.Slot2.performed += HandleSlot2;
             _controls.Hotbar.Slot3.performed += HandleSlot3;
@@ -183,31 +214,29 @@ namespace Game.RPG
 
         private void OnDisable()
         {
-            _controls.Player.Crouch.performed -= OnCrouch;
-            _controls.Player.JumpOrDodge.performed -= OnJumpOrDodge;
-            _controls.Player.Disable();
-            _controls.Hotbar.GamepadDirection.performed -= OnGamepadDirection;
-            _controls.Hotbar.GamepadDirection.canceled -= OnGamepadDirectionReleased;
-            _controls.Hotbar.Disable(); // Выключаем карту
+            if (_controls != null)
+            {
+                _controls.Player.Crouch.performed -= OnCrouch;
+                _controls.Player.JumpOrDodge.performed -= OnJumpOrDodge;
+                _controls.Player.Disable();
+                _controls.Hotbar.GamepadDirection.performed -= OnGamepadDirection;
+                _controls.Hotbar.GamepadDirection.canceled -= OnGamepadDirectionReleased;
+                _controls.Hotbar.Disable();
 
-            // Отписываемся от событий
-            _controls.Hotbar.Slot1.performed -= HandleSlot1;
-            _controls.Hotbar.Slot2.performed -= HandleSlot2;
-            _controls.Hotbar.Slot3.performed -= HandleSlot3;
-            _controls.Hotbar.Slot4.performed -= HandleSlot4;
-            _controls.Hotbar.Slot5.performed -= HandleSlot5;
-            _controls.Hotbar.Slot6.performed -= HandleSlot6;
-            _controls.Hotbar.Slot7.performed -= HandleSlot7;
-            _controls.Hotbar.Slot8.performed -= HandleSlot8;
+                _controls.Hotbar.Slot1.performed -= HandleSlot1;
+                _controls.Hotbar.Slot2.performed -= HandleSlot2;
+                _controls.Hotbar.Slot3.performed -= HandleSlot3;
+                _controls.Hotbar.Slot4.performed -= HandleSlot4;
+                _controls.Hotbar.Slot5.performed -= HandleSlot5;
+                _controls.Hotbar.Slot6.performed -= HandleSlot6;
+                _controls.Hotbar.Slot7.performed -= HandleSlot7;
+                _controls.Hotbar.Slot8.performed -= HandleSlot8;
+            }
 
             _moveInput = Vector2.zero;
             _isSprintHeld = false;
-            if (_jumpAnticipation != null)
-            {
-                StopCoroutine(_jumpAnticipation);
-                _jumpAnticipation = null;
-                _isJumpingAnticipation = false;
-            }
+            _isRolling = false;
+            IsSprinting = false;
             if (_rb != null && !_rb.isKinematic)
                 _rb.linearVelocity = new Vector3(0f, _rb.linearVelocity.y, 0f);
         }
@@ -224,7 +253,11 @@ namespace Game.RPG
             _wasGroundedLastFrame = _isGrounded;
             _lastTeleportCheckPosition = transform.position;
 
-            if (health != null) health.OnDamaged += HandleDamageStun;
+            if (health != null)
+            {
+                health.OnDamaged += HandleDamageStun;
+                health.OnDeath += HandleDeath;
+            }
             if (stats != null)
             {
                 stats.OnStatsChanged += RefreshStatCache;
@@ -241,183 +274,258 @@ namespace Game.RPG
 
         private void Update()
         {
-            _moveInput = _controls.Player.Move.ReadValue<Vector2>();
-            _isSprintHeld = _controls.Player.Sprint.IsPressed();
+            if (_controls != null)
+            {
+                _moveInput = _controls.Player.Move.ReadValue<Vector2>();
+                _isSprintHeld = _controls.Player.Sprint.IsPressed();
+            }
+
             CheckGround();
             HandleFallTracking();
+            HandleDoubleTapRoll();
         }
 
         private void FixedUpdate()
         {
+            if (_isRolling)
+            {
+                _rollElapsed += Time.fixedDeltaTime;
+                if (_rollElapsed >= rollDuration)
+                {
+                    _isRolling = false;
+                    _rollCooldownUntil = Time.time + rollCooldown;
+                }
+            }
+
             HandleMovement();
             HandleRotation();
             HandleSprintStamina();
         }
 
-        // ==== ЛОГИКА ДВИЖЕНИЯ ====
+        // ==========================================
+        // ПЕРЕКАТ
+        // ==========================================
 
-        private void HandleMovement()
+        private void HandleDoubleTapRoll()
         {
-            // Блокировка во время атаки ИЛИ во время приземления
-            if ((playerCombat != null && playerCombat.IsAttacking) || IsLanding || _isStunned)
+            if (_isRolling || IsDead || !_isGrounded || IsLanding || _isRecovering || _isStunned ||
+                GameplayBlocked || Time.timeScale == 0f || Time.time < _rollCooldownUntil ||
+                (playerCombat != null && playerCombat.IsAttacking))
             {
-                // Гасим горизонтальную скорость
-                _rb.linearVelocity = new Vector3(0, _rb.linearVelocity.y, 0);
+                if (_moveInput.sqrMagnitude < 0.25f) _lastInputDirection = -1;
                 return;
-            }                      
+            }
 
-            // Вычисляем направление относительно камеры
+            if (_moveInput.magnitude < 0.5f)
+            {
+                _lastInputDirection = -1;
+                return;
+            }
+
+            int direction = GetDominantInputDirection(_moveInput);
+            if (direction < 0)
+            {
+                _lastInputDirection = -1;
+                return;
+            }
+
+            if (direction != _lastInputDirection)
+            {
+                if (Time.time - _lastTapTime[direction] <= doubleTapWindow)
+                {
+                    _lastTapTime[direction] = -999f;
+                    _lastInputDirection = direction;
+                    TryStartRoll(GetCameraRelativeDirection(_moveInput));
+                }
+                else
+                {
+                    _lastTapTime[direction] = Time.time;
+                    _lastInputDirection = direction;
+                }
+            }
+        }
+
+        private static int GetDominantInputDirection(Vector2 input)
+        {
+            if (Mathf.Abs(input.x) > Mathf.Abs(input.y))
+                return input.x > 0f ? 1 : 3; // вправо / влево
+            if (Mathf.Abs(input.y) > 0.01f)
+                return input.y > 0f ? 0 : 2; // вперёд / назад
+            return -1;
+        }
+
+        private Vector3 GetCameraRelativeDirection(Vector2 input)
+        {
             Vector3 camForward = cameraTransform ? cameraTransform.forward : Vector3.forward;
             Vector3 camRight = cameraTransform ? cameraTransform.right : Vector3.right;
             camForward.y = 0f; camRight.y = 0f;
             camForward.Normalize(); camRight.Normalize();
 
-            Vector3 desiredDir = (camForward * _moveInput.y + camRight * _moveInput.x);
+            Vector3 dir = camForward * input.y + camRight * input.x;
+            if (dir.sqrMagnitude < 0.01f) return transform.forward;
+            return dir.normalized;
+        }
+
+        private void TryStartRoll(Vector3 direction)
+        {
+            if (IsDead || _isRolling) return;
+            if (stamina != null && !stamina.TryConsume(staminaCostDodge)) return;
+
+            float acroMult = 1f + (_acrobaticsValue * acrobaticsBonusPerPoint);
+            _rollDirection = direction;
+            _rollDirection.y = 0f;
+            if (_rollDirection.sqrMagnitude < 0.01f) _rollDirection = transform.forward;
+            _rollDirection.Normalize();
+
+            _rollSpeed = baseDodgeForce * acroMult;
+            _rollElapsed = 0f;
+            _isRolling = true;
+            IsSprinting = false;
+
+            // Перекат отменяет блок (IsBlocking вычисляется в PlayerCombat и станет false из-за IsRolling)
+            _rb.MoveRotation(Quaternion.LookRotation(_rollDirection, Vector3.up));
+            if (playerAnimator != null) playerAnimator.PlayRoll();
+            Debug.Log("[Roll] Перекат.");
+        }
+
+        // ==========================================
+        // ДВИЖЕНИЕ
+        // ==========================================
+
+        private void HandleMovement()
+        {
+            if (IsDead)
+            {
+                IsSprinting = false;
+                _rb.linearVelocity = new Vector3(0f, _rb.linearVelocity.y, 0f);
+                return;
+            }
+
+            if (_isRolling)
+            {
+                IsSprinting = false;
+                float t = rollDuration > 0.001f ? Mathf.Clamp01(_rollElapsed / rollDuration) : 1f;
+                float currentSpeed = Mathf.Lerp(_rollSpeed, _rollSpeed * rollEndSpeedMultiplier, t);
+                _rb.linearVelocity = new Vector3(_rollDirection.x * currentSpeed, _rb.linearVelocity.y, _rollDirection.z * currentSpeed);
+                return;
+            }
+
+            if ((playerCombat != null && playerCombat.IsAttacking) || IsLanding || _isRecovering || _isStunned)
+            {
+                IsSprinting = false;
+                if (playerCombat != null && playerCombat.IsAttacking &&
+                    playerAnimator != null && playerAnimator.IsAttackRootMotionActive)
+                {
+                    // Во время атаки горизонтальное перемещение двигает root motion в PlayerAnimator.
+                    return;
+                }
+                _rb.linearVelocity = new Vector3(0f, _rb.linearVelocity.y, 0f);
+                return;
+            }
+
+            Vector3 camForward = cameraTransform ? cameraTransform.forward : Vector3.forward;
+            Vector3 camRight = cameraTransform ? cameraTransform.right : Vector3.right;
+            camForward.y = 0f; camRight.y = 0f;
+            camForward.Normalize(); camRight.Normalize();
+
+            Vector3 desiredDir = camForward * _moveInput.y + camRight * _moveInput.x;
             if (desiredDir.sqrMagnitude > 1f) desiredDir.Normalize();
 
-            float statSpeedMultiplier = _speedStatMultiplier;
+            bool isBlocking = playerCombat != null && playerCombat.IsBlocking;
+            bool sprinting = desiredDir.sqrMagnitude > 0.01f && _isSprintHeld && !isBlocking &&
+                             stamina != null && stamina.CanSprint;
+
+            if (sprinting && _isCrouching) ToggleCrouch();
 
             float targetSpeed = 0f;
             if (desiredDir.sqrMagnitude > 0.01f)
             {
-                if (_isSprintHeld && stamina.CanSprint) // <-- ИЗМЕНЕНО
-                {
-                    if (_isCrouching) ToggleCrouch();
-                    targetSpeed = runSpeed;
-                }
+                if (sprinting) targetSpeed = runSpeed;
                 else if (_isCrouching) targetSpeed = crouchSpeed;
                 else targetSpeed = walkSpeed;
 
-                targetSpeed *= statSpeedMultiplier;
+                if (isBlocking) targetSpeed *= blockMoveSpeedMultiplier;
+                targetSpeed *= _speedStatMultiplier;
             }
 
-            Vector3 targetVelocity = desiredDir * targetSpeed;
-            Vector3 currentVel = new Vector3(_rb.linearVelocity.x, 0, _rb.linearVelocity.z);
-            Vector3 newVel = Vector3.Lerp(currentVel, targetVelocity, acceleration * Time.fixedDeltaTime);
+            IsSprinting = sprinting;
 
+            Vector3 targetVelocity = desiredDir * targetSpeed;
+            Vector3 currentVel = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
+            Vector3 newVel = Vector3.Lerp(currentVel, targetVelocity, acceleration * Time.fixedDeltaTime);
             _rb.linearVelocity = new Vector3(newVel.x, _rb.linearVelocity.y, newVel.z);
         }
 
-
         private void HandleRotation()
         {
-            // Вычисляем направление, куда игрок хочет двигаться (относительно камеры)
-            Vector3 camForward = cameraTransform ? cameraTransform.forward : Vector3.forward;
-            Vector3 camRight = cameraTransform ? cameraTransform.right : Vector3.right;
-            camForward.y = 0f; camRight.y = 0f;
-            camForward.Normalize(); camRight.Normalize();
-
-            Vector3 desiredDir = (camForward * _moveInput.y + camRight * _moveInput.x);
+            if (IsDead || _isRolling) return;
 
             if (combatState != null && combatState.IsInCombat)
             {
-                // В БОЮ:
-                // 1. Если мы жмем S (назад) или вообще не двигаемся - смотрим на камеру (на врага)
-                if (_moveInput.y < -0.1f && Mathf.Abs(_moveInput.x) < 0.1f || _moveInput.sqrMagnitude < 0.01f)
+                // В бою персонаж смотрит по направлению камеры, а движение остаётся
+                // камера-относительным: W — вперёд, S — назад (CombatBack), A/D — стрейф.
+                // Фиксированная точка на земле раньше заставляла игрока разворачиваться,
+                // когда он проходил мимо неё во время ходьбы.
+                Vector3 targetDir = cameraTransform ? cameraTransform.forward : Vector3.forward;
+                targetDir.y = 0f;
+
+                if (targetDir.sqrMagnitude > 0.01f)
                 {
-                    Vector3 combatForward = cameraTransform.forward;
-                    combatForward.y = 0f;
-                    if (combatForward.sqrMagnitude > 0.01f)
-                    {
-                        Quaternion targetRot = Quaternion.LookRotation(combatForward.normalized, Vector3.up);
-                        _rb.MoveRotation(Quaternion.Slerp(_rb.rotation, targetRot, rotationSpeed * Time.fixedDeltaTime));
-                    }
-                }
-                // 2. Если мы жмем W, A или D (вперед или вбок) - разворачиваемся туда, куда идем
-                else if (desiredDir.sqrMagnitude > 0.01f)
-                {
-                    Quaternion targetRot = Quaternion.LookRotation(desiredDir.normalized, Vector3.up);
+                    Quaternion targetRot = Quaternion.LookRotation(targetDir.normalized, Vector3.up);
                     _rb.MoveRotation(Quaternion.Slerp(_rb.rotation, targetRot, rotationSpeed * Time.fixedDeltaTime));
                 }
+                return;
             }
-            else
-            {
-                // ВНЕ БОЯ: Стандартное поведение (смотрим в сторону движения)
-                Vector3 horizontalVel = new Vector3(_rb.linearVelocity.x, 0, _rb.linearVelocity.z);
-                if (horizontalVel.sqrMagnitude < 0.05f) return;
 
-                Quaternion targetRotNormal = Quaternion.LookRotation(horizontalVel.normalized, Vector3.up);
-                _rb.MoveRotation(Quaternion.Slerp(_rb.rotation, targetRotNormal, rotationSpeed * Time.fixedDeltaTime));
-            }
+            if (playerCombat != null && playerCombat.IsAttacking &&
+                playerAnimator != null && playerAnimator.IsAttackRootMotionActive)
+                return;
+
+            Vector3 horizontalVel = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
+            if (horizontalVel.sqrMagnitude < 0.05f) return;
+
+            Quaternion targetRotNormal = Quaternion.LookRotation(horizontalVel.normalized, Vector3.up);
+            _rb.MoveRotation(Quaternion.Slerp(_rb.rotation, targetRotNormal, rotationSpeed * Time.fixedDeltaTime));
         }
 
         private void HandleSprintStamina()
         {
+            if (stamina == null) return;
             bool isMoving = _moveInput.sqrMagnitude > 0.01f;
-            if (_isSprintHeld && isMoving && !_isCrouching && _isGrounded)
+            if (IsSprinting && isMoving && !_isCrouching && _isGrounded)
             {
-                // Тратим стамину каждый FixedUpdate (умножаем на deltaTime для независимости от FPS)
                 stamina.TryConsume(staminaCostPerSecondSprint * Time.fixedDeltaTime);
             }
         }
 
-        // ==== ПРЫЖОК И КУВЫРОК ====
+        // ==========================================
+        // ПРЫЖОК
+        // ==========================================
 
         private void HandleJumpOrDodge()
-        {     
-
-            // Блокируем прыжок и кувырок, если сидим
-            if (_isCrouching) return;
-
-            if ((playerCombat != null && playerCombat.IsAttacking) || IsLanding || _isStunned) return;
-
-            if (!_isGrounded || _isJumpingAnticipation) return;
+        {
+            if (IsDead || _isCrouching) return;
+            if ((playerCombat != null && playerCombat.IsAttacking) || IsLanding || _isRecovering ||
+                _isStunned || _isRolling) return;
+            if (!_isGrounded) return;
 
             float acroMult = 1f + (_acrobaticsValue * acrobaticsBonusPerPoint);
-
-            // Кувырок (Dodge) оставляем мгновенным, чтобы был отзывчивым
-            if (combatState != null && combatState.IsInCombat)
-            {
-                if (stamina.TryConsume(staminaCostDodge))
-                {
-                    Vector3 dodgeDir = GetInputDirection();
-                    _rb.AddForce(dodgeDir * baseDodgeForce * acroMult, ForceMode.VelocityChange);
-                }
-            }
-            else
-            {
-                // Обычный прыжок с задержкой
-                _jumpAnticipation = StartCoroutine(JumpAnticipationRoutine(acroMult));
-            }
+            _rb.AddForce(Vector3.up * baseJumpForce * acroMult, ForceMode.VelocityChange);
+            if (playerAnimator != null) playerAnimator.PlayJump();
+            Debug.Log("[Jump] Прыжок.");
         }
 
-        // НОВАЯ КОРУТИНА
-        private System.Collections.IEnumerator JumpAnticipationRoutine(float acroMult)
-        {
-            _isJumpingAnticipation = true;
-
-            // 1. Мгновенно запускаем анимацию (пусть Animator играет присед)
-            //if (playerAnimator != null) playerAnimator.PlayJumpAnimation();
-
-            // 2. Ждем 0.3 секунды (время замаха/приседа)
-            yield return new WaitForSeconds(jumpAnticipationTime);
-
-            // 3. Если за это время мы не упали с обрыва, то подкидываем физику
-            if (_isGrounded)
-            {
-                _rb.AddForce(Vector3.up * baseJumpForce * acroMult, ForceMode.VelocityChange);
-            }
-
-            _isJumpingAnticipation = false;
-            _jumpAnticipation = null;
-        }
-
-        private Vector3 GetInputDirection()
-        {
-            Vector3 camForward = cameraTransform ? cameraTransform.forward : Vector3.forward;
-            Vector3 camRight = cameraTransform ? cameraTransform.right : Vector3.right;
-            camForward.y = 0f; camRight.y = 0f;
-
-            Vector3 dir = (camForward * _moveInput.y + camRight * _moveInput.x);
-            if (dir.sqrMagnitude < 0.01f) return transform.forward; // Если не жмем WASD, прыгаем/кувыркаемся вперед
-            return dir.normalized;
-        }
-
-        // ==== ФИЗИКА И ПАДЕНИЕ ====
+        // ==========================================
+        // ФИЗИКА И ПАДЕНИЕ
+        // ==========================================
 
         private void CheckGround()
         {
-            // Используем SphereCast для надежной проверки земли на Rigidbody (чтобы не застревать на краях)
+            if (groundCheckPoint == null)
+            {
+                _isGrounded = false;
+                return;
+            }
             _isGrounded = Physics.CheckSphere(groundCheckPoint.position, 0.2f, groundLayer, QueryTriggerInteraction.Ignore);
         }
 
@@ -426,8 +534,6 @@ namespace Game.RPG
             Vector3 currentPosition = transform.position;
             float currentY = currentPosition.y;
 
-            // Телепорт/перенос (аномалия болота, уступ, тайный проход и т.п.) не является падением:
-            // сбрасываем точку отсчёта, иначе резкая смена координат даст ложный урон.
             float dx = currentPosition.x - _lastTeleportCheckPosition.x;
             float dz = currentPosition.z - _lastTeleportCheckPosition.z;
             bool horizontalTeleport = dx * dx + dz * dz > TeleportResetDistance * TeleportResetDistance;
@@ -445,102 +551,182 @@ namespace Game.RPG
 
             if (_isGrounded)
             {
-                // Мы только что приземлились.
-                if (!_wasGroundedLastFrame)
+                if (!_wasGroundedLastFrame && !IsDead)
                 {
-                    StartCoroutine(LandingRoutine());
-
-                    if (_fallInProgress)
-                    {
-                        float fallDistance = _fallStartY - currentY;
-                        EvaluateFallDamage(fallDistance);
-                    }
+                    float fallDistance = _fallInProgress ? _fallStartY - currentY : 0f;
                     _fallInProgress = false;
+                    HandleLanding(fallDistance);
                 }
 
-                // Пока игрок на земле, запоминаем высоту каждый кадр.
-                // Именно от высоты последнего момента на земле считаем падение или прыжок.
                 _lastGroundedY = currentY;
                 _fallStartY = currentY;
                 _wasGroundedLastFrame = true;
                 return;
             }
 
-            // Игрок в воздухе.
             if (_wasGroundedLastFrame)
             {
-                // Только что оторвались от земли: фиксируем высоту последнего кадра на земле.
                 _fallStartY = _lastGroundedY;
                 _fallInProgress = true;
             }
             else if (!_fallInProgress)
             {
-                // Старт сцены в воздухе без предшествующего кадра на земле.
                 _fallStartY = _lastGroundedY;
                 _fallInProgress = true;
             }
             _wasGroundedLastFrame = false;
         }
 
-        private void EvaluateFallDamage(float fallDistance)
+        private float CalculateFallDamage(float fallDistance)
         {
-            if (fallDistance <= 0f) return;
-
+            if (fallDistance <= 0f) return 0f;
             float currentSafeHeight = baseSafeFallHeight + (_acrobaticsValue * acrobaticsFallResistance);
-            if (fallDistance <= currentSafeHeight) return;
-
-            float excess = fallDistance - currentSafeHeight;
-            float damage = excess * damagePerMeter;
-            if (health == null) return;
-
-            health.TakeDamage(damage);
-            Debug.Log($"[Fall] Падение с {fallDistance:F1}м (безопасно {currentSafeHeight:F1}м). Урон: {damage:F1}");
+            if (fallDistance <= currentSafeHeight) return 0f;
+            return (fallDistance - currentSafeHeight) * damagePerMeter;
         }
 
-        // НОВАЯ КОРУТИНА (добавь в конец класса)
+        private void HandleLanding(float fallDistance)
+        {
+            float damage = CalculateFallDamage(fallDistance);
+
+            if (damage > 0f && health != null)
+            {
+                _processingFallLanding = true;
+                float healthBefore = health.CurrentHealth;
+                health.TakeDamage(damage);
+                _processingFallLanding = false;
+
+                bool damaged = health.CurrentHealth < healthBefore - 0.001f;
+                Debug.Log($"[Fall] Падение с {fallDistance:F1}м. Урон: {damage:F1}, применён: {damaged}");
+
+                if (health.IsDead)
+                    return; // Death обработается через OnDeath
+
+                if (damaged)
+                {
+                    IsLanding = false;
+                    if (_landingRoutine != null)
+                    {
+                        StopCoroutine(_landingRoutine);
+                        _landingRoutine = null;
+                    }
+                    StartFallRecovery();
+                    return;
+                }
+            }
+
+            // Обычное приземление
+            if (playerAnimator != null) playerAnimator.PlayLanding();
+            if (_landingRoutine != null) StopCoroutine(_landingRoutine);
+            _landingRoutine = StartCoroutine(LandingRoutine());
+        }
+
         private System.Collections.IEnumerator LandingRoutine()
         {
             IsLanding = true;
-            yield return new WaitForSeconds(landingLockDuration);
+            float lockDuration = landingLockDuration;
+            if (playerAnimator != null)
+                lockDuration = Mathf.Max(lockDuration, playerAnimator.LandingDuration);
+            yield return new WaitForSeconds(lockDuration);
             IsLanding = false;
+            _landingRoutine = null;
         }
 
-        // ==== ПРИСЕД ====
+        private void StartFallRecovery()
+        {
+            _isRecovering = true;
+            if (playerAnimator != null) playerAnimator.PlayFallFlat();
+
+            float duration = playerAnimator != null ? playerAnimator.FallRecoveryDuration : 3.0f;
+            if (_recoveryRoutine != null) StopCoroutine(_recoveryRoutine);
+            _recoveryRoutine = StartCoroutine(FallRecoveryRoutine(duration));
+        }
+
+        private System.Collections.IEnumerator FallRecoveryRoutine(float duration)
+        {
+            yield return new WaitForSeconds(duration);
+            _isRecovering = false;
+            _recoveryRoutine = null;
+        }
+
+        // ==========================================
+        // ПРИСЕД
+        // ==========================================
 
         private void ToggleCrouch()
         {
+            if (IsDead) return;
+            if (playerCombat != null && playerCombat.IsAttacking) return;
+
             _isCrouching = !_isCrouching;
 
-            // Меняем высоту коллайдера
-            _capsule.height = _isCrouching ? crouchHeight : standHeight;
-            _capsule.center = new Vector3(0, _capsule.height / 2f, 0);
-
-            // (Опционально) Здесь мы будем сообщать врагам, что игрок в стелсе
-            // gameObject.layer = _isCrouching ? LayerMask.NameToLayer("StealthPlayer") : LayerMask.NameToLayer("Player");
+            if (_capsule != null)
+            {
+                _capsule.height = _isCrouching ? crouchHeight : standHeight;
+                _capsule.center = new Vector3(0, _capsule.height / 2f, 0);
+            }
         }
 
         private void OnDestroy()
         {
             _controls?.Dispose();
-            if (health != null) health.OnDamaged -= HandleDamageStun;
+            if (health != null)
+            {
+                health.OnDamaged -= HandleDamageStun;
+                health.OnDeath -= HandleDeath;
+            }
             if (stats != null) stats.OnStatsChanged -= RefreshStatCache;
+        }
+
+        // ==========================================
+        // УРОН / СМЕРТЬ
+        // ==========================================
+
+        public bool TryBlockDamage()
+        {
+            return playerCombat != null && playerCombat.TryBlockIncomingDamage();
         }
 
         private void HandleDamageStun()
         {
-            if (!_isStunned)
-            {
-                if (playerAnimator != null) playerAnimator.PlayHitAnimation(); // <-- ДОБАВИТЬ
-                StartCoroutine(StunRoutine());
-            }
+            if (health != null && health.IsDead) return;
+            if (_processingFallLanding) return;
+            if (!_isGrounded || IsLanding || _isRecovering || _isRolling || IsBlocking) return;
+            if (IsDead) return;
+
+            if (playerCombat != null) playerCombat.CancelAttack();
+
+            if (_stunCoroutine != null) StopCoroutine(_stunCoroutine);
+            _isStunned = true;
+            if (playerAnimator != null) playerAnimator.PlayHit();
+            _stunCoroutine = StartCoroutine(StunRoutine());
         }
 
         private System.Collections.IEnumerator StunRoutine()
         {
             _isStunned = true;
-            // Можно вызвать анимацию вздрагивания (playerAnimator.PlayHitAnimation())
-            yield return new WaitForSeconds(0.4f);
+            yield return new WaitForSeconds(hitStunDuration);
             _isStunned = false;
+            _stunCoroutine = null;
+        }
+
+        private void HandleDeath()
+        {
+            _isRolling = false;
+            _isStunned = false;
+            _isRecovering = false;
+            IsLanding = false;
+            IsSprinting = false;
+
+            if (_landingRoutine != null) { StopCoroutine(_landingRoutine); _landingRoutine = null; }
+            if (_recoveryRoutine != null) { StopCoroutine(_recoveryRoutine); _recoveryRoutine = null; }
+            if (_stunCoroutine != null) { StopCoroutine(_stunCoroutine); _stunCoroutine = null; }
+
+            if (playerCombat != null) playerCombat.CancelAttack();
+            if (combatState != null) combatState.ForceExitCombat();
+            if (playerAnimator != null) playerAnimator.PlayDeath();
+            if (_rb != null && !_rb.isKinematic)
+                _rb.linearVelocity = new Vector3(0f, _rb.linearVelocity.y, 0f);
         }
     }
 }

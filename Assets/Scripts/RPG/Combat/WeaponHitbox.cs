@@ -6,7 +6,7 @@ namespace Game.RPG
     [RequireComponent(typeof(Collider))]
     public class WeaponHitbox : MonoBehaviour
     {
-        [Tooltip("Слой, по которому может бить оружие (например, Enemy)")]
+        [Tooltip("РЎР»РѕР№, РїРѕ РєРѕС‚РѕСЂРѕРјСѓ РјРѕР¶РµС‚ Р±РёС‚СЊ РѕСЂСѓР¶РёРµ (РЅР°РїСЂРёРјРµСЂ, Enemy)")]
         public LayerMask targetLayer;
 
         private Collider _collider;
@@ -14,48 +14,59 @@ namespace Game.RPG
         private GameObject _owner;
         private bool _isActive;
 
-        // Чтобы не ударить одного и того же врага дважды за один взмах
+        // Р§С‚РѕР±С‹ РЅРµ СѓРґР°СЂРёС‚СЊ РѕРґРЅРѕРіРѕ Рё С‚РѕРіРѕ Р¶Рµ РІСЂР°РіР° РґРІР°Р¶РґС‹ Р·Р° РѕРґРёРЅ РІР·РјР°С…
         private HashSet<IDamageable> _hitTargets = new HashSet<IDamageable>();
 
         private void Awake()
         {
             _collider = GetComponent<Collider>();
             _collider.isTrigger = true;
-            _collider.enabled = false; // Выключаем по умолчанию
+            _collider.enabled = false;
         }
 
         public void Activate(GameObject owner, float damage, float duration)
         {
+            CancelInvoke(nameof(Deactivate));
             _owner = owner;
             _damage = damage;
             _isActive = true;
             _hitTargets.Clear();
 
+            if (_collider == null) _collider = GetComponent<Collider>();
             _collider.enabled = true;
 
-            // Выключаем хитбокс через заданное время
-            Invoke(nameof(Deactivate), duration);
+            Invoke(nameof(Deactivate), Mathf.Max(0.01f, duration));
         }
 
         private void Deactivate()
         {
             _isActive = false;
-            _collider.enabled = false;
+            if (_collider != null) _collider.enabled = false;
+        }
+
+        public void ForceDeactivate()
+        {
+            CancelInvoke(nameof(Deactivate));
+            Deactivate();
+        }
+
+        private void OnDisable()
+        {
+            ForceDeactivate();
         }
 
         private void OnTriggerEnter(Collider other)
         {
             if (!_isActive) return;
-            if (other.gameObject == _owner) return; // Не бьем себя
+            if (other.gameObject == _owner) return;
 
-            // Проверяем, есть ли у объекта интерфейс IDamageable (из Шага 1)
             if (other.TryGetComponent(out IDamageable damageable))
             {
                 if (!_hitTargets.Contains(damageable))
                 {
                     _hitTargets.Add(damageable);
                     damageable.TakeDamage(_damage, _owner);
-                    Debug.Log($"[Hitbox] Попадание по {other.name}! Урон: {_damage:F1}");
+                    Debug.Log($"[Hitbox] РџРѕРїР°РґР°РЅРёРµ РїРѕ {other.name}! РЈСЂРѕРЅ: {_damage:F1}");
                 }
             }
         }
