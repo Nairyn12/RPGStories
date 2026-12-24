@@ -1,0 +1,597 @@
+using System.Collections.Generic;
+using Game.RPG;
+using UnityEngine;
+
+namespace Game.TestIsland
+{
+    /// <summary>
+    /// Interactive water layer for TestIsland rivers and swamp:
+    /// wading player / NPC / animals create expanding wave rings, foam contours and wake trails,
+    /// and rain produces procedural expanding droplets on both water bodies.
+    /// </summary>
+    [DefaultExecutionOrder(600)]
+    public sealed class TestIslandWaterInteraction : MonoBehaviour
+    {
+        [Header("Water References")]
+        [SerializeField] private Renderer riverRenderer;
+        [SerializeField] private Renderer swampRenderer;
+        [SerializeField] private Material riverOverlayMaterial;
+        [SerializeField] private Material swampOverlayMaterial;
+        [SerializeField] private TestIslandSkyWeather skyWeather;
+
+        [Header("Tuning")]
+        [SerializeField] private float entityRefreshInterval = 0.4f;
+        [SerializeField] private float rainRippleResponse = 4f;
+        [SerializeField] private float riverWaterYOverride = float.NaN;
+        [SerializeField] private float swampWaterYOverride = float.NaN;
+
+        private const int MaxRipples = 40;
+        private const int MaxFoam = 16;
+
+        private enum EntityKind
+        {
+            Player,
+            Npc,
+            Animal
+        }
+
+        private sealed class Ripple
+        {
+            public Vector2 position;
+            public float age;
+            public float life;
+            public float startRadius;
+            public float speed;
+            public float width;
+            public float amplitude;
+            public float foam;
+            public float seed;
+        }
+
+        private sealed class WaterBody
+        {
+            public string name;
+            public Renderer source;
+            public Renderer overlay;
+            public MaterialPropertyBlock propertyBlock;
+            public Bounds bounds;
+            public float waterY;
+            public readonly List<Ripple> ripples = new List<Ripple>(MaxRipples);
+            public readonly Vector4[] ripplePos = new Vector4[MaxRipples];
+            public readonly Vector4[] rippleParams = new Vector4[MaxRipples];
+            public readonly Vector4[] foamData = new Vector4[MaxFoam];
+            public int foamCount;
+            public int rippleCount;
+        }
+
+        private sealed class TrackedEntity
+        {
+            public Transform transform;
+            public EntityKind kind;
+            public float radius;
+            public float trailStep;
+            public float idleInterval;
+            public float idleTimer;
+            public float trailAccum;
+            public float emitCooldown;
+            public float speed;
+            public float submersion;
+            public float seed;
+            public Vector3 lastPosition;
+            public bool hasLastPosition;
+            public bool inWater;
+            public int bodyIndex = -1;
+        }
+
+        private readonly List<WaterBody> _bodies = new List<WaterBody>();
+        private readonly List<TrackedEntity> _entities = new List<TrackedEntity>();
+        private readonly Dictionary<int, TrackedEntity> _entityLookup = new Dictionary<int, TrackedEntity>();
+        private readonly List<Material> _runtimeMaterials = new List<Material>();
+        private readonly List<GameObject> _runtimeOverlays = new List<GameObject>();
+
+        private Terrain _terrain;
+        private TestIslandWeatherManager _weatherManager;
+        private float _rainVisual;
+        private float _nextEntityRefresh;
+
+        public int OverlayCount => _bodies.Count;
+        public int ActiveWadingEntities { get; private set; }
+        public int ActiveRiverRipples => _bodies.Count > 0 ? _bodies[0].rippleCount : 0;
+        public int ActiveSwampRipples => _bodies.Count > 1 ? _bodies[1].rippleCount : 0;
+        public int ActiveRiverFoam => _bodies.Count > 0 ? _bodies[0].foamCount : 0;
+        public int ActiveSwampFoam => _bodies.Count > 1 ? _bodies[1].foamCount : 0;
+        public float RainVisualValue => _rainVisual;
+
+        private void Awake()
+        {
+            ResolveReferences();
+            BuildBodies();
+            RefreshEntities();
+        }
+
+        private void OnEnable()
+        {
+            ResolveReferences();
+            if (_bodies.Count == 0 && (riverRenderer != null || swampRenderer != null))
+                BuildBodies();
+            _nextEntityRefresh = 0f;
+        }
+
+        private void OnDestroy()
+        {
+            for (int i = 0; i < _runtimeOverlays.Count; i++)
+            {
+                if (_runtimeOverlays[i] != null) Destroy(_runtimeOverlays[i]);
+            }
+            _runtimeOverlays.Clear();
+            for (int i = 0; i < _runtimeMaterials.Count; i++)
+            {
+                if (_runtimeMaterials[i] != null) Destroy(_runtimeMaterials[i]);
+            }
+            _runtimeMaterials.Clear();
+            Shader.SetGlobalFloat("_TI_WaterRain", 0f);
+        }
+
+        private void ResolveReferences()
+        {
+            if (riverRenderer == null)
+            {
+                GameObject go = GameObject.Find("Water_River");
+                if (go != null) riverRenderer = go.GetComponent<Renderer>();
+            }
+            if (swampRenderer == null)
+            {
+                GameObject go = GameObject.Find("Water_Swamp");
+                if (go != null) swampRenderer = go.GetComponent<Renderer>();
+            }
+            if (skyWeather == null) skyWeather = FindFirstObjectByType<TestIslandSkyWeather>();
+            if (_weatherManager == null) _weatherManager = FindFirstObjectByType<TestIslandWeatherManager>();
+            if (_terrain == null)
+                _terrain = Terrain.activeTerrain != null ? Terrain.activeTerrain : FindFirstObjectByType<Terrain>();
+        }
+
+        private void BuildBodies()
+        {
+            if (_bodies.Count > 0) return;
+            AddBody("River", riverRenderer, riverOverlayMaterial, riverWaterYOverride,
+                new Color(0.62f, 0.80f, 0.92f, 1f),
+                new Color(0.92f, 0.97f, 1.00f, 1f),
+                new Color(0.03f, 0.09f, 0.13f, 1f),
+                0.65f, 1.0f, 1.0f, 0.45f);
+            AddBody("Swamp", swampRenderer, swampOverlayMaterial, swampWaterYOverride,
+                new Color(0.55f, 0.58f, 0.32f, 1f),
+                new Color(0.78f, 0.80f, 0.55f, 1f),
+                new Color(0.04f, 0.05f, 0.02f, 1f),
+                0.55f, 0.9f, 0.85f, 0.35f);
+        }
+
+        private void AddBody(string bodyName, Renderer source, Material overlayMaterial, float yOverride,
+            Color waveColor, Color foamColor, Color darkColor,
+            float waveIntensity, float foamIntensity, float rainMul, float troughIntensity)
+        {
+            if (source == null) return;
+            MeshFilter sourceMesh = source.GetComponent<MeshFilter>();
+            if (sourceMesh == null || sourceMesh.sharedMesh == null) return;
+
+            Material material = overlayMaterial;
+            if (material == null)
+            {
+                Shader shader = Shader.Find("TestIsland/WaterInteractionOverlay");
+                if (shader == null)
+                {
+                    Debug.LogWarning("[TestIslandWaterInteraction] Shader 'TestIsland/WaterInteractionOverlay' not found.");
+                    return;
+                }
+                material = new Material(shader) { name = "RuntimeWaterInteraction_" + bodyName };
+                material.SetColor("_WaveColor", waveColor);
+                material.SetColor("_FoamColor", foamColor);
+                material.SetColor("_DarkColor", darkColor);
+                material.SetFloat("_WaveIntensity", waveIntensity);
+                material.SetFloat("_FoamIntensity", foamIntensity);
+                material.SetFloat("_RainIntensityMul", rainMul);
+                material.SetFloat("_TroughIntensity", troughIntensity);
+                _runtimeMaterials.Add(material);
+            }
+            material.renderQueue = 3005;
+
+            GameObject overlayGo = new GameObject("WaterInteractionOverlay");
+            overlayGo.transform.SetParent(source.transform, false);
+            overlayGo.transform.localPosition = Vector3.zero;
+            overlayGo.transform.localRotation = Quaternion.identity;
+            overlayGo.transform.localScale = Vector3.one;
+            overlayGo.layer = source.gameObject.layer;
+
+            MeshFilter meshFilter = overlayGo.AddComponent<MeshFilter>();
+            meshFilter.sharedMesh = sourceMesh.sharedMesh;
+            MeshRenderer meshRenderer = overlayGo.AddComponent<MeshRenderer>();
+            meshRenderer.sharedMaterial = material;
+            meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            meshRenderer.receiveShadows = false;
+            meshRenderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            meshRenderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            meshRenderer.enabled = true;
+            _runtimeOverlays.Add(overlayGo);
+
+            Bounds bounds = source.bounds;
+            WaterBody body = new WaterBody
+            {
+                name = bodyName,
+                source = source,
+                overlay = meshRenderer,
+                propertyBlock = new MaterialPropertyBlock(),
+                bounds = bounds,
+                waterY = float.IsNaN(yOverride) ? bounds.center.y : yOverride
+            };
+            _bodies.Add(body);
+        }
+
+        private void Update()
+        {
+            if (_bodies.Count == 0) return;
+
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            UpdateAtmosphereGlobals(dt);
+            if (Time.unscaledTime >= _nextEntityRefresh)
+            {
+                _nextEntityRefresh = Time.unscaledTime + Mathf.Max(0.1f, entityRefreshInterval);
+                RefreshEntities();
+            }
+
+            for (int i = 0; i < _bodies.Count; i++)
+            {
+                WaterBody body = _bodies[i];
+                body.foamCount = 0;
+                for (int r = body.ripples.Count - 1; r >= 0; r--)
+                {
+                    Ripple ripple = body.ripples[r];
+                    ripple.age += dt;
+                    if (ripple.age >= ripple.life)
+                        body.ripples.RemoveAt(r);
+                }
+            }
+
+            ProcessEntities(dt);
+
+            for (int i = 0; i < _bodies.Count; i++)
+                PushBodyToRenderer(_bodies[i]);
+        }
+
+        private void UpdateAtmosphereGlobals(float dt)
+        {
+            if (skyWeather == null) skyWeather = FindFirstObjectByType<TestIslandSkyWeather>();
+            if (_weatherManager == null) _weatherManager = FindFirstObjectByType<TestIslandWeatherManager>();
+
+            Color light = new Color(0.78f, 0.84f, 0.92f, 1f);
+            float targetRain = 0f;
+            if (skyWeather != null && skyWeather.HasAtmosphere)
+            {
+                TestIslandAtmosphereState a = skyWeather.CurrentAtmosphere;
+                light.r = a.ambient.r * 1.12f + a.lightColor.r * (a.lightIntensity * 0.82f);
+                light.g = a.ambient.g * 1.12f + a.lightColor.g * (a.lightIntensity * 0.82f);
+                light.b = a.ambient.b * 1.12f + a.lightColor.b * (a.lightIntensity * 0.82f);
+                light.a = 1f;
+            }
+            if (skyWeather != null)
+                targetRain = Mathf.Clamp01(skyWeather.CurrentRainIntensity);
+            if (_weatherManager != null)
+                targetRain = Mathf.Max(targetRain, Mathf.Clamp01(_weatherManager.CurrentRainIntensity));
+
+            _rainVisual = Mathf.MoveTowards(_rainVisual, targetRain, dt * Mathf.Max(0.1f, rainRippleResponse));
+            Shader.SetGlobalColor("_TI_WaterLight", light);
+            Shader.SetGlobalFloat("_TI_WaterRain", _rainVisual);
+        }
+
+        private void RefreshEntities()
+        {
+            HashSet<int> alive = new HashSet<int>();
+
+            PlayerController player = FindFirstObjectByType<PlayerController>();
+            if (player != null && player.gameObject.activeInHierarchy)
+                RegisterEntity(player.transform, EntityKind.Player, 0.42f, 0.50f, 0.85f, alive);
+
+            NPCInteractable[] npcs = FindObjectsByType<NPCInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < npcs.Length; i++)
+            {
+                NPCInteractable npc = npcs[i];
+                if (npc != null && npc.gameObject.activeInHierarchy)
+                    RegisterEntity(npc.transform, EntityKind.Npc, 0.36f, 0.50f, 1.15f, alive);
+            }
+            SimpleNpcImitator[] imitators = FindObjectsByType<SimpleNpcImitator>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < imitators.Length; i++)
+            {
+                SimpleNpcImitator npc = imitators[i];
+                if (npc != null && npc.gameObject.activeInHierarchy)
+                    RegisterEntity(npc.transform, EntityKind.Npc, 0.36f, 0.50f, 1.15f, alive);
+            }
+
+            AnimalWanderer[] animals = FindObjectsByType<AnimalWanderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < animals.Length; i++)
+            {
+                AnimalWanderer animal = animals[i];
+                if (animal == null || !animal.gameObject.activeInHierarchy || animal.IsDead) continue;
+                float radius = GetAnimalRadius(animal.Species);
+                RegisterEntity(animal.transform, EntityKind.Animal, radius, Mathf.Max(0.26f, radius * 1.0f), 1.6f, alive);
+            }
+
+            for (int i = _entities.Count - 1; i >= 0; i--)
+            {
+                TrackedEntity entity = _entities[i];
+                int id = entity.transform != null ? entity.transform.GetInstanceID() : 0;
+                if (entity.transform == null || !alive.Contains(id))
+                {
+                    if (entity.transform != null) _entityLookup.Remove(id);
+                    _entities.RemoveAt(i);
+                }
+            }
+        }
+
+        private void RegisterEntity(Transform target, EntityKind kind, float radius, float trailStep, float idleInterval, HashSet<int> alive)
+        {
+            if (target == null) return;
+            int id = target.GetInstanceID();
+            if (!alive.Add(id)) return;
+
+            if (!_entityLookup.TryGetValue(id, out TrackedEntity entity) || entity.transform != target)
+            {
+                entity = new TrackedEntity
+                {
+                    transform = target,
+                    kind = kind,
+                    radius = radius,
+                    trailStep = trailStep,
+                    idleInterval = idleInterval,
+                    seed = (id * 0.0017f) % 37f,
+                    idleTimer = idleInterval * Random.value,
+                    lastPosition = target.position,
+                    hasLastPosition = true
+                };
+                _entityLookup[id] = entity;
+                _entities.Add(entity);
+            }
+            else
+            {
+                entity.kind = kind;
+                entity.radius = radius;
+                entity.trailStep = trailStep;
+                entity.idleInterval = idleInterval;
+            }
+        }
+
+        private static float GetAnimalRadius(AnimalSpecies species)
+        {
+            switch (species)
+            {
+                case AnimalSpecies.Bear: return 0.68f;
+                case AnimalSpecies.Boar: return 0.44f;
+                case AnimalSpecies.Deer: return 0.46f;
+                case AnimalSpecies.Wolf: return 0.42f;
+                case AnimalSpecies.Goat: return 0.36f;
+                case AnimalSpecies.Dog: return 0.32f;
+                case AnimalSpecies.Cat: return 0.25f;
+                case AnimalSpecies.Chicken: return 0.21f;
+                case AnimalSpecies.Rabbit: return 0.19f;
+                default: return 0.32f;
+            }
+        }
+
+        private void ProcessEntities(float dt)
+        {
+            int wading = 0;
+            for (int i = 0; i < _entities.Count; i++)
+            {
+                TrackedEntity entity = _entities[i];
+                if (entity.transform == null || !entity.transform.gameObject.activeInHierarchy)
+                {
+                    entity.inWater = false;
+                    continue;
+                }
+
+                Vector3 position = entity.transform.position;
+                float stepDistance = 0f;
+                if (entity.hasLastPosition)
+                {
+                    Vector3 delta = position - entity.lastPosition;
+                    stepDistance = new Vector2(delta.x, delta.z).magnitude;
+
+                    if (stepDistance > 6f)
+                    {
+                        entity.lastPosition = position;
+                        entity.trailAccum = 0f;
+                        entity.inWater = false;
+                        entity.bodyIndex = -1;
+                        continue;
+                    }
+                }
+                entity.lastPosition = position;
+                entity.hasLastPosition = true;
+
+                float instantSpeed = dt > 0.0001f ? Mathf.Clamp(stepDistance / dt, 0f, 12f) : 0f;
+                entity.speed = Mathf.Lerp(entity.speed, instantSpeed, 1f - Mathf.Exp(-12f * dt));
+
+                int bodyIndex = FindWaterBody(position, out float submersion);
+                bool inWater = bodyIndex >= 0 && submersion > 0.02f;
+                if (!inWater)
+                {
+                    entity.inWater = false;
+                    entity.bodyIndex = -1;
+                    entity.trailAccum = 0f;
+                    entity.emitCooldown = 0f;
+                    continue;
+                }
+
+                wading++;
+                WaterBody body = _bodies[bodyIndex];
+                float clampedSubmersion = Mathf.Clamp01(submersion / 0.55f);
+
+                if (!entity.inWater || entity.bodyIndex != bodyIndex)
+                {
+                    // Entry / transition splash ring.
+                    AddRipple(body, new Vector2(position.x, position.z), entity.radius * 0.55f, 1.15f,
+                        0.06f, 1.15f, 0.7f, 1.95f, entity.seed);
+                    AddRipple(body, new Vector2(position.x, position.z), entity.radius * 0.25f, 0.78f,
+                        0.05f, 0.72f, 0.35f, 2.25f, entity.seed + 5.1f);
+                    entity.inWater = true;
+                    entity.bodyIndex = bodyIndex;
+                    entity.idleTimer = 0f;
+                    entity.trailAccum = 0f;
+                }
+                entity.submersion = submersion;
+
+                // Persistent foam contour around the wading body.
+                float radius = entity.radius * (1.12f + 0.30f * clampedSubmersion)
+                    + 0.028f * Mathf.Sin(Time.time * 1.6f + entity.seed);
+                float contourStrength = Mathf.Clamp01(0.34f + 0.56f * clampedSubmersion);
+                if (entity.speed > 0.35f)
+                    contourStrength = Mathf.Clamp01(contourStrength + 0.18f);
+                AddFoam(body, new Vector4(position.x, position.z, radius, contourStrength));
+
+                entity.emitCooldown = Mathf.Max(0f, entity.emitCooldown - dt);
+                bool moving = entity.speed > 0.22f;
+
+                if (moving)
+                {
+                    entity.trailAccum += stepDistance;
+                    float trailStep = entity.trailStep * (entity.kind == EntityKind.Animal ? 1.1f : 1f);
+                    if (entity.trailAccum >= trailStep && entity.emitCooldown <= 0f)
+                    {
+                        entity.trailAccum = Mathf.Repeat(entity.trailAccum, Mathf.Max(0.05f, trailStep));
+                        float speedNorm = Mathf.Clamp01(entity.speed / 4.2f);
+                        float amp = Mathf.Lerp(0.52f, 0.95f, speedNorm) * (entity.kind == EntityKind.Animal ? 0.82f : 1f);
+                        float waveSpeed = Mathf.Lerp(0.82f, 1.38f, speedNorm);
+                        float width = Mathf.Lerp(0.045f, 0.072f, Mathf.Clamp01(entity.radius / 0.65f));
+                        float life = Mathf.Lerp(1.30f, 1.82f, Mathf.Clamp01(entity.radius / 0.65f));
+                        float foamStrength = Mathf.Lerp(0.22f, 0.52f, speedNorm)
+                            * (entity.kind == EntityKind.Animal ? 0.8f : 1f);
+                        AddRipple(body, new Vector2(position.x, position.z), entity.radius * 0.62f, waveSpeed,
+                            width, amp, foamStrength, life, entity.seed);
+                        entity.emitCooldown = 0.11f;
+                    }
+                    entity.idleTimer = Mathf.Min(entity.idleTimer, entity.idleInterval * 0.5f);
+                }
+                else
+                {
+                    entity.trailAccum = 0f;
+                    entity.idleTimer += dt;
+                    if (entity.idleTimer >= entity.idleInterval && entity.emitCooldown <= 0f)
+                    {
+                        entity.idleTimer = 0f;
+                        float amp = Mathf.Lerp(0.25f, 0.48f, clampedSubmersion);
+                        AddRipple(body, new Vector2(position.x, position.z), entity.radius * 0.82f, 0.46f,
+                            0.05f, amp, 0.14f, 2.1f, entity.seed + i * 0.37f);
+                        entity.emitCooldown = 0.15f;
+                    }
+                }
+            }
+            ActiveWadingEntities = wading;
+        }
+
+        private int FindWaterBody(Vector3 footPosition, out float submersion)
+        {
+            submersion = 0f;
+            if (_terrain == null)
+                _terrain = Terrain.activeTerrain != null ? Terrain.activeTerrain : FindFirstObjectByType<Terrain>();
+
+            for (int i = 0; i < _bodies.Count; i++)
+            {
+                WaterBody body = _bodies[i];
+                Bounds b = body.bounds;
+                if (footPosition.x < b.min.x || footPosition.x > b.max.x ||
+                    footPosition.z < b.min.z || footPosition.z > b.max.z)
+                    continue;
+
+                if (_terrain != null)
+                {
+                    float groundY = _terrain.SampleHeight(footPosition) + _terrain.transform.position.y;
+                    if (groundY > body.waterY - 0.03f)
+                        continue;
+                }
+
+                float depth = body.waterY - footPosition.y;
+                if (depth < 0.02f || depth > 4.5f)
+                    continue;
+
+                submersion = depth;
+                return i;
+            }
+            return -1;
+        }
+
+        private static void AddRipple(WaterBody body, Vector2 position, float startRadius, float speed,
+            float width, float amplitude, float foam, float life, float seed)
+        {
+            Ripple target;
+            if (body.ripples.Count >= MaxRipples)
+            {
+                int replaceIndex = 0;
+                float maxProgress = -1f;
+                for (int i = 0; i < body.ripples.Count; i++)
+                {
+                    float progress = body.ripples[i].age / Mathf.Max(0.01f, body.ripples[i].life);
+                    if (progress > maxProgress)
+                    {
+                        maxProgress = progress;
+                        replaceIndex = i;
+                    }
+                }
+                target = body.ripples[replaceIndex];
+            }
+            else
+            {
+                target = new Ripple();
+                body.ripples.Add(target);
+            }
+
+            target.position = position;
+            target.age = 0f;
+            target.life = Mathf.Max(0.15f, life);
+            target.startRadius = Mathf.Max(0f, startRadius);
+            target.speed = Mathf.Max(0.01f, speed);
+            target.width = Mathf.Max(0.015f, width);
+            target.amplitude = Mathf.Max(0f, amplitude);
+            target.foam = Mathf.Clamp01(foam);
+            target.seed = seed;
+        }
+
+        private static void AddFoam(WaterBody body, Vector4 data)
+        {
+            if (body.foamCount < MaxFoam)
+            {
+                body.foamData[body.foamCount++] = data;
+            }
+        }
+
+        private void PushBodyToRenderer(WaterBody body)
+        {
+            if (body.overlay == null) return;
+
+            int count = Mathf.Min(body.ripples.Count, MaxRipples);
+            body.rippleCount = count;
+            for (int i = 0; i < count; i++)
+            {
+                Ripple ripple = body.ripples[i];
+                float progress = Mathf.Clamp01(ripple.age / Mathf.Max(0.01f, ripple.life));
+                float fade = Mathf.Pow(1f - progress, 1.15f) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(ripple.age / 0.08f));
+                float radius = ripple.startRadius + ripple.speed * ripple.age;
+                body.ripplePos[i] = new Vector4(ripple.position.x, ripple.position.y, radius, fade);
+                body.rippleParams[i] = new Vector4(ripple.width, ripple.amplitude, ripple.foam, ripple.seed);
+            }
+            for (int i = count; i < MaxRipples; i++)
+            {
+                body.ripplePos[i] = Vector4.zero;
+                body.rippleParams[i] = Vector4.zero;
+            }
+
+            for (int i = body.foamCount; i < MaxFoam; i++)
+                body.foamData[i] = Vector4.zero;
+
+            MaterialPropertyBlock block = body.propertyBlock;
+            block.Clear();
+            block.SetVectorArray("_RipplePos", body.ripplePos);
+            block.SetVectorArray("_RippleParams", body.rippleParams);
+            block.SetFloat("_RippleCount", body.rippleCount);
+            block.SetVectorArray("_FoamData", body.foamData);
+            block.SetFloat("_FoamCount", body.foamCount);
+            body.overlay.SetPropertyBlock(block);
+        }
+    }
+}

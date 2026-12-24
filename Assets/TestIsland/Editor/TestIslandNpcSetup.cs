@@ -1098,8 +1098,57 @@ namespace Game.TestIsland.EditorTools
             if (swamp != null) waterRenderers.Add(swamp);
             waterAtmosphere.waterRenderers = waterRenderers.ToArray();
 
+            Material riverOverlay = EnsureWaterInteractionMaterial("M_WaterInteraction_River",
+                new Color(0.62f, 0.80f, 0.92f, 1f), new Color(0.92f, 0.97f, 1.0f, 1f),
+                new Color(0.03f, 0.09f, 0.13f, 1f), 0.65f, 1.0f, 1.0f, 0.45f);
+            Material swampOverlay = EnsureWaterInteractionMaterial("M_WaterInteraction_Swamp",
+                new Color(0.55f, 0.58f, 0.32f, 1f), new Color(0.78f, 0.80f, 0.55f, 1f),
+                new Color(0.04f, 0.05f, 0.02f, 1f), 0.55f, 0.9f, 0.85f, 0.35f);
+
+            var interaction = waterGo.GetComponent<TestIslandWaterInteraction>();
+            if (interaction == null) interaction = waterGo.AddComponent<TestIslandWaterInteraction>();
+            var interactionSo = new SerializedObject(interaction);
+            interactionSo.FindProperty("riverRenderer").objectReferenceValue = river;
+            interactionSo.FindProperty("swampRenderer").objectReferenceValue = swamp;
+            interactionSo.FindProperty("riverOverlayMaterial").objectReferenceValue = riverOverlay;
+            interactionSo.FindProperty("swampOverlayMaterial").objectReferenceValue = swampOverlay;
+            interactionSo.FindProperty("skyWeather").objectReferenceValue = controller;
+            interactionSo.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(interaction);
+
             EditorUtility.SetDirty(probe);
             EditorUtility.SetDirty(waterAtmosphere);
+        }
+
+        private static Material EnsureWaterInteractionMaterial(string name, Color wave, Color foam, Color dark,
+            float waveIntensity, float foamIntensity, float rainIntensity, float troughIntensity)
+        {
+            Shader shader = Shader.Find("TestIsland/WaterInteractionOverlay");
+            if (shader == null) return null;
+            const string folder = "Assets/Generated/TestIsland";
+            string path = folder + "/" + name + ".mat";
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                if (!AssetDatabase.IsValidFolder("Assets/Generated"))
+                    AssetDatabase.CreateFolder("Assets", "Generated");
+                if (!AssetDatabase.IsValidFolder(folder))
+                    AssetDatabase.CreateFolder("Assets/Generated", "TestIsland");
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            if (mat.shader != shader) mat.shader = shader;
+            mat.SetColor("_WaveColor", wave);
+            mat.SetColor("_FoamColor", foam);
+            mat.SetColor("_DarkColor", dark);
+            mat.SetFloat("_WaveIntensity", waveIntensity);
+            mat.SetFloat("_FoamIntensity", foamIntensity);
+            mat.SetFloat("_RainIntensityMul", rainIntensity);
+            mat.SetFloat("_TroughIntensity", troughIntensity);
+            mat.SetFloat("_RainCellScale", 1f);
+            mat.renderQueue = 3005;
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         private static void CreateWeatherRainAndManager(GameObject skyRoot, TestIslandSkyWeather controller)

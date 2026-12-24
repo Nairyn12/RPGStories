@@ -65738,6 +65738,7 @@ GameObject:
   m_Component:
   - component: {fileID: 401587331}
   - component: {fileID: 401587332}
+  - component: {fileID: 401587333}
   m_Layer: 0
   m_Name: Water_Atmosphere
   m_TagString: Untagged
@@ -65786,6 +65787,27 @@ MonoBehaviour:
   nightTint: {r: 0.58, g: 0.66, b: 0.82, a: 1}
   gloomTint: {r: 0.72, g: 0.78, b: 0.8, a: 1}
   sunsetTint: {r: 1.1, g: 0.93, b: 0.8, a: 1}
+--- !u!114 &401587333
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 401587330}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95648dc0fe4ad0347a78503e1718a634, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.TestIsland.TestIslandWaterInteraction
+  riverRenderer: {fileID: 996718505}
+  swampRenderer: {fileID: 1059336950}
+  riverOverlayMaterial: {fileID: 2100000, guid: 112955f9ed9c23e43a0b72d2c44b2267, type: 2}
+  swampOverlayMaterial: {fileID: 2100000, guid: e5fa3f8360a40b24081aa4ae56d1ab4b, type: 2}
+  skyWeather: {fileID: 96125629}
+  entityRefreshInterval: 0.4
+  rainRippleResponse: 4
+  riverWaterYOverride: NaN
+  swampWaterYOverride: NaN
 --- !u!1001 &403925883
 PrefabInstance:
   m_ObjectHideFlags: 0
