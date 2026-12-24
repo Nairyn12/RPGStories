@@ -1099,11 +1099,11 @@ namespace Game.TestIsland.EditorTools
             waterAtmosphere.waterRenderers = waterRenderers.ToArray();
 
             Material riverOverlay = EnsureWaterInteractionMaterial("M_WaterInteraction_River",
-                new Color(0.62f, 0.80f, 0.92f, 1f), new Color(0.92f, 0.97f, 1.0f, 1f),
-                new Color(0.03f, 0.09f, 0.13f, 1f), 0.65f, 1.0f, 1.0f, 0.45f);
+                new Color(0.68f, 0.80f, 0.88f, 1f), new Color(0.86f, 0.92f, 0.96f, 1f),
+                new Color(0.04f, 0.08f, 0.10f, 1f), 0.50f, 0.70f, 0.85f, 0.32f);
             Material swampOverlay = EnsureWaterInteractionMaterial("M_WaterInteraction_Swamp",
-                new Color(0.55f, 0.58f, 0.32f, 1f), new Color(0.78f, 0.80f, 0.55f, 1f),
-                new Color(0.04f, 0.05f, 0.02f, 1f), 0.55f, 0.9f, 0.85f, 0.35f);
+                new Color(0.46f, 0.53f, 0.50f, 1f), new Color(0.60f, 0.65f, 0.60f, 1f),
+                new Color(0.03f, 0.045f, 0.035f, 1f), 0.38f, 0.50f, 0.70f, 0.26f);
 
             var interaction = waterGo.GetComponent<TestIslandWaterInteraction>();
             if (interaction == null) interaction = waterGo.AddComponent<TestIslandWaterInteraction>();

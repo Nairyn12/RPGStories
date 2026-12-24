@@ -46,6 +46,8 @@ namespace Game.TestIsland
             public float amplitude;
             public float foam;
             public float seed;
+            public Vector2 direction;
+            public float directionBias;
         }
 
         private sealed class WaterBody
@@ -59,6 +61,7 @@ namespace Game.TestIsland
             public readonly List<Ripple> ripples = new List<Ripple>(MaxRipples);
             public readonly Vector4[] ripplePos = new Vector4[MaxRipples];
             public readonly Vector4[] rippleParams = new Vector4[MaxRipples];
+            public readonly Vector4[] rippleDir = new Vector4[MaxRipples];
             public readonly Vector4[] foamData = new Vector4[MaxFoam];
             public int foamCount;
             public int rippleCount;
@@ -154,15 +157,15 @@ namespace Game.TestIsland
         {
             if (_bodies.Count > 0) return;
             AddBody("River", riverRenderer, riverOverlayMaterial, riverWaterYOverride,
-                new Color(0.62f, 0.80f, 0.92f, 1f),
-                new Color(0.92f, 0.97f, 1.00f, 1f),
-                new Color(0.03f, 0.09f, 0.13f, 1f),
-                0.65f, 1.0f, 1.0f, 0.45f);
+                new Color(0.68f, 0.80f, 0.88f, 1f),
+                new Color(0.86f, 0.92f, 0.96f, 1f),
+                new Color(0.04f, 0.08f, 0.10f, 1f),
+                0.50f, 0.70f, 0.85f, 0.32f);
             AddBody("Swamp", swampRenderer, swampOverlayMaterial, swampWaterYOverride,
-                new Color(0.55f, 0.58f, 0.32f, 1f),
-                new Color(0.78f, 0.80f, 0.55f, 1f),
-                new Color(0.04f, 0.05f, 0.02f, 1f),
-                0.55f, 0.9f, 0.85f, 0.35f);
+                new Color(0.46f, 0.53f, 0.50f, 1f),
+                new Color(0.60f, 0.65f, 0.60f, 1f),
+                new Color(0.03f, 0.045f, 0.035f, 1f),
+                0.38f, 0.50f, 0.70f, 0.26f);
         }
 
         private void AddBody(string bodyName, Renderer source, Material overlayMaterial, float yOverride,
@@ -277,7 +280,19 @@ namespace Game.TestIsland
                 targetRain = Mathf.Max(targetRain, Mathf.Clamp01(_weatherManager.CurrentRainIntensity));
 
             _rainVisual = Mathf.MoveTowards(_rainVisual, targetRain, dt * Mathf.Max(0.1f, rainRippleResponse));
+
+            Vector2 lightDir = new Vector2(0.35f, 0.94f);
+            Light sun = RenderSettings.sun;
+            if (sun != null)
+            {
+                Vector3 forward = sun.transform.forward;
+                Vector2 horizontal = new Vector2(-forward.x, -forward.z);
+                if (horizontal.sqrMagnitude > 0.0001f)
+                    lightDir = horizontal.normalized;
+            }
+
             Shader.SetGlobalColor("_TI_WaterLight", light);
+            Shader.SetGlobalVector("_TI_WaterLightDir", new Vector4(lightDir.x, lightDir.y, 0f, 0f));
             Shader.SetGlobalFloat("_TI_WaterRain", _rainVisual);
         }
 
@@ -287,21 +302,21 @@ namespace Game.TestIsland
 
             PlayerController player = FindFirstObjectByType<PlayerController>();
             if (player != null && player.gameObject.activeInHierarchy)
-                RegisterEntity(player.transform, EntityKind.Player, 0.42f, 0.50f, 0.85f, alive);
+                RegisterEntity(player.transform, EntityKind.Player, 0.42f, 0.72f, 0.85f, alive);
 
             NPCInteractable[] npcs = FindObjectsByType<NPCInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             for (int i = 0; i < npcs.Length; i++)
             {
                 NPCInteractable npc = npcs[i];
                 if (npc != null && npc.gameObject.activeInHierarchy)
-                    RegisterEntity(npc.transform, EntityKind.Npc, 0.36f, 0.50f, 1.15f, alive);
+                    RegisterEntity(npc.transform, EntityKind.Npc, 0.36f, 0.72f, 1.15f, alive);
             }
             SimpleNpcImitator[] imitators = FindObjectsByType<SimpleNpcImitator>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             for (int i = 0; i < imitators.Length; i++)
             {
                 SimpleNpcImitator npc = imitators[i];
                 if (npc != null && npc.gameObject.activeInHierarchy)
-                    RegisterEntity(npc.transform, EntityKind.Npc, 0.36f, 0.50f, 1.15f, alive);
+                    RegisterEntity(npc.transform, EntityKind.Npc, 0.36f, 0.72f, 1.15f, alive);
             }
 
             AnimalWanderer[] animals = FindObjectsByType<AnimalWanderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
@@ -310,7 +325,7 @@ namespace Game.TestIsland
                 AnimalWanderer animal = animals[i];
                 if (animal == null || !animal.gameObject.activeInHierarchy || animal.IsDead) continue;
                 float radius = GetAnimalRadius(animal.Species);
-                RegisterEntity(animal.transform, EntityKind.Animal, radius, Mathf.Max(0.26f, radius * 1.0f), 1.6f, alive);
+                RegisterEntity(animal.transform, EntityKind.Animal, radius, Mathf.Max(0.34f, radius * 1.25f), 1.6f, alive);
             }
 
             for (int i = _entities.Count - 1; i >= 0; i--)
@@ -388,10 +403,12 @@ namespace Game.TestIsland
 
                 Vector3 position = entity.transform.position;
                 float stepDistance = 0f;
+                Vector2 stepDelta = Vector2.zero;
                 if (entity.hasLastPosition)
                 {
                     Vector3 delta = position - entity.lastPosition;
-                    stepDistance = new Vector2(delta.x, delta.z).magnitude;
+                    stepDelta = new Vector2(delta.x, delta.z);
+                    stepDistance = stepDelta.magnitude;
 
                     if (stepDistance > 6f)
                     {
@@ -426,10 +443,10 @@ namespace Game.TestIsland
                 if (!entity.inWater || entity.bodyIndex != bodyIndex)
                 {
                     // Entry / transition splash ring.
-                    AddRipple(body, new Vector2(position.x, position.z), entity.radius * 0.55f, 1.15f,
-                        0.06f, 1.15f, 0.7f, 1.95f, entity.seed);
-                    AddRipple(body, new Vector2(position.x, position.z), entity.radius * 0.25f, 0.78f,
-                        0.05f, 0.72f, 0.35f, 2.25f, entity.seed + 5.1f);
+                    AddRipple(body, new Vector2(position.x, position.z), entity.radius * 0.52f, 0.92f,
+                        0.05f, 0.95f, 0.45f, 1.60f, entity.seed);
+                    AddRipple(body, new Vector2(position.x, position.z), entity.radius * 0.24f, 0.64f,
+                        0.04f, 0.58f, 0.22f, 1.80f, entity.seed + 5.1f);
                     entity.inWater = true;
                     entity.bodyIndex = bodyIndex;
                     entity.idleTimer = 0f;
@@ -437,12 +454,12 @@ namespace Game.TestIsland
                 }
                 entity.submersion = submersion;
 
-                // Persistent foam contour around the wading body.
-                float radius = entity.radius * (1.12f + 0.30f * clampedSubmersion)
-                    + 0.028f * Mathf.Sin(Time.time * 1.6f + entity.seed);
-                float contourStrength = Mathf.Clamp01(0.34f + 0.56f * clampedSubmersion);
+                // Broken, patchy foam contour hugging the wading body.
+                float radius = entity.radius * (0.95f + 0.20f * clampedSubmersion)
+                    + 0.022f * Mathf.Sin(Time.time * 1.6f + entity.seed);
+                float contourStrength = Mathf.Clamp01(0.15f + 0.29f * clampedSubmersion);
                 if (entity.speed > 0.35f)
-                    contourStrength = Mathf.Clamp01(contourStrength + 0.18f);
+                    contourStrength = Mathf.Clamp01(contourStrength + 0.07f);
                 AddFoam(body, new Vector4(position.x, position.z, radius, contourStrength));
 
                 entity.emitCooldown = Mathf.Max(0f, entity.emitCooldown - dt);
@@ -456,15 +473,15 @@ namespace Game.TestIsland
                     {
                         entity.trailAccum = Mathf.Repeat(entity.trailAccum, Mathf.Max(0.05f, trailStep));
                         float speedNorm = Mathf.Clamp01(entity.speed / 4.2f);
-                        float amp = Mathf.Lerp(0.52f, 0.95f, speedNorm) * (entity.kind == EntityKind.Animal ? 0.82f : 1f);
-                        float waveSpeed = Mathf.Lerp(0.82f, 1.38f, speedNorm);
-                        float width = Mathf.Lerp(0.045f, 0.072f, Mathf.Clamp01(entity.radius / 0.65f));
-                        float life = Mathf.Lerp(1.30f, 1.82f, Mathf.Clamp01(entity.radius / 0.65f));
-                        float foamStrength = Mathf.Lerp(0.22f, 0.52f, speedNorm)
+                        float amp = Mathf.Lerp(0.38f, 0.66f, speedNorm) * (entity.kind == EntityKind.Animal ? 0.82f : 1f);
+                        float waveSpeed = Mathf.Lerp(0.58f, 0.94f, speedNorm);
+                        float width = Mathf.Lerp(0.038f, 0.060f, Mathf.Clamp01(entity.radius / 0.65f));
+                        float life = Mathf.Lerp(0.80f, 1.12f, Mathf.Clamp01(entity.radius / 0.65f));
+                        float foamStrength = Mathf.Lerp(0.14f, 0.34f, speedNorm)
                             * (entity.kind == EntityKind.Animal ? 0.8f : 1f);
-                        AddRipple(body, new Vector2(position.x, position.z), entity.radius * 0.62f, waveSpeed,
-                            width, amp, foamStrength, life, entity.seed);
-                        entity.emitCooldown = 0.11f;
+                        AddRipple(body, new Vector2(position.x, position.z), entity.radius * 0.55f, waveSpeed,
+                            width, amp, foamStrength, life, entity.seed, stepDelta, 0.78f);
+                        entity.emitCooldown = 0.16f;
                     }
                     entity.idleTimer = Mathf.Min(entity.idleTimer, entity.idleInterval * 0.5f);
                 }
@@ -475,9 +492,9 @@ namespace Game.TestIsland
                     if (entity.idleTimer >= entity.idleInterval && entity.emitCooldown <= 0f)
                     {
                         entity.idleTimer = 0f;
-                        float amp = Mathf.Lerp(0.25f, 0.48f, clampedSubmersion);
-                        AddRipple(body, new Vector2(position.x, position.z), entity.radius * 0.82f, 0.46f,
-                            0.05f, amp, 0.14f, 2.1f, entity.seed + i * 0.37f);
+                        float amp = Mathf.Lerp(0.18f, 0.34f, clampedSubmersion);
+                        AddRipple(body, new Vector2(position.x, position.z), entity.radius * 0.78f, 0.35f,
+                            0.04f, amp, 0.06f, 1.6f, entity.seed + i * 0.37f);
                         entity.emitCooldown = 0.15f;
                     }
                 }
@@ -517,7 +534,8 @@ namespace Game.TestIsland
         }
 
         private static void AddRipple(WaterBody body, Vector2 position, float startRadius, float speed,
-            float width, float amplitude, float foam, float life, float seed)
+            float width, float amplitude, float foam, float life, float seed,
+            Vector2 direction = default, float directionBias = 0f)
         {
             Ripple target;
             if (body.ripples.Count >= MaxRipples)
@@ -550,6 +568,8 @@ namespace Game.TestIsland
             target.amplitude = Mathf.Max(0f, amplitude);
             target.foam = Mathf.Clamp01(foam);
             target.seed = seed;
+            target.direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.zero;
+            target.directionBias = Mathf.Clamp01(directionBias);
         }
 
         private static void AddFoam(WaterBody body, Vector4 data)
@@ -574,11 +594,13 @@ namespace Game.TestIsland
                 float radius = ripple.startRadius + ripple.speed * ripple.age;
                 body.ripplePos[i] = new Vector4(ripple.position.x, ripple.position.y, radius, fade);
                 body.rippleParams[i] = new Vector4(ripple.width, ripple.amplitude, ripple.foam, ripple.seed);
+                body.rippleDir[i] = new Vector4(ripple.direction.x, ripple.direction.y, ripple.directionBias, 0f);
             }
             for (int i = count; i < MaxRipples; i++)
             {
                 body.ripplePos[i] = Vector4.zero;
                 body.rippleParams[i] = Vector4.zero;
+                body.rippleDir[i] = Vector4.zero;
             }
 
             for (int i = body.foamCount; i < MaxFoam; i++)
@@ -588,6 +610,7 @@ namespace Game.TestIsland
             block.Clear();
             block.SetVectorArray("_RipplePos", body.ripplePos);
             block.SetVectorArray("_RippleParams", body.rippleParams);
+            block.SetVectorArray("_RippleDir", body.rippleDir);
             block.SetFloat("_RippleCount", body.rippleCount);
             block.SetVectorArray("_FoamData", body.foamData);
             block.SetFloat("_FoamCount", body.foamCount);
