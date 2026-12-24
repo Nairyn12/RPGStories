@@ -69,12 +69,12 @@ namespace Game.RPG
         // Автоподгонка высоты визуальной модели, чтобы ступни не уходили под землю
         // в Idle/Walk/Block/Combat (у клипов разная высота посадки стоп).
         private const float FootSoleThickness = 0.05f;
-        private const float LocomotionGroundLiftMax = 0.35f;
-        private const float LocomotionGroundLiftUpSpeed = 1.6f;
         private const float LocomotionGroundLiftDownSpeed = 0.9f;
         private const float MudFootSinkAllowance = 0.35f;
         private const float DeathVisualGroundLift = 0.06f;
+        private const float FootIkMaxLower = 0.07f;
         private float _locomotionGroundOffset;
+        private readonly RaycastHit[] _footIkHits = new RaycastHit[8];
 
         // Animator parameters
         private int _speedHash;
@@ -377,45 +377,88 @@ namespace Game.RPG
 
         private void UpdateLocomotionGroundOffset()
         {
-            float target = 0f;
-            bool canClamp = _lock == AnimLock.None &&
-                            !_attackRootMotionActive &&
-                            _animator != null &&
-                            controller != null &&
-                            controller.IsGrounded &&
-                            !controller.IsDead;
-            if (canClamp)
-            {
-                float lift = 0f;
-                lift = Mathf.Max(lift, ComputeBoneGroundLift(_leftFoot));
-                lift = Mathf.Max(lift, ComputeBoneGroundLift(_leftToes));
-                lift = Mathf.Max(lift, ComputeBoneGroundLift(_rightFoot));
-                lift = Mathf.Max(lift, ComputeBoneGroundLift(_rightToes));
-
-                // В болоте ноги могут слегка утопать в грязи, вне его — стоят на поверхности.
-                float allowance = 1f;
-                if (MudFootprintSystem.Instance != null &&
-                    MudFootprintSystem.Instance.IsMudAt(transform.root.position))
-                {
-                    allowance = MudFootSinkAllowance;
-                }
-                target = Mathf.Clamp(lift, 0f, LocomotionGroundLiftMax) * allowance;
-            }
-
-            float speed = target > _locomotionGroundOffset ? LocomotionGroundLiftUpSpeed : LocomotionGroundLiftDownSpeed;
-            _locomotionGroundOffset = Mathf.MoveTowards(_locomotionGroundOffset, target, speed * Time.deltaTime);
+            // Постановкой стоп по поверхности теперь занимается foot IK (OnAnimatorIK),
+            // поэтому общий подъём всей модели отключён и плавно сбрасывается.
+            if (Mathf.Abs(_locomotionGroundOffset) > 0.0001f)
+                _locomotionGroundOffset = Mathf.MoveTowards(_locomotionGroundOffset, 0f, LocomotionGroundLiftDownSpeed * Time.deltaTime);
+            else
+                _locomotionGroundOffset = 0f;
         }
 
-        private float ComputeBoneGroundLift(Transform bone)
+        private void OnAnimatorIK(int layerIndex)
         {
-            if (bone == null || transform.parent == null) return 0f;
+            if (_animator == null) return;
 
-            // Базовая плоскость поверхности — нижняя точка капсулы (корень персонажа).
-            // Так подъём модели зависит только от позы клипа, а не от уклона под каждой стопой.
-            float ground = transform.parent.position.y;
-            float pY = bone.position.y;
-            float needed = _locomotionGroundOffset + ground - pY + FootSoleThickness;
-            return Mathf.Max(0f, needed);
+            bool active = controller != null &&
+                          controller.IsGrounded &&
+                          !controller.IsDead &&
+                          _lock == AnimLock.None &&
+                          !_visualRootMotionActive &&
+                          !_attackRootMotionActive;
+            if (!active)
+            {
+                _animator.SetIKPositionWeight(AvatarIKGoal.LeftFoot, 0f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.LeftFoot, 0f);
+                _animator.SetIKPositionWeight(AvatarIKGoal.RightFoot, 0f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.RightFoot, 0f);
+                return;
+            }
+
+            float mudScale = 1f;
+            if (MudFootprintSystem.Instance != null &&
+                MudFootprintSystem.Instance.IsMudAt(transform.root.position))
+            {
+                mudScale = MudFootSinkAllowance;
+            }
+
+            ApplyFootIK(AvatarIKGoal.LeftFoot, _leftFoot, _leftToes, mudScale);
+            ApplyFootIK(AvatarIKGoal.RightFoot, _rightFoot, _rightToes, mudScale);
+        }
+
+        private void ApplyFootIK(AvatarIKGoal goal, Transform foot, Transform toes, float mudScale)
+        {
+            if (foot == null)
+            {
+                _animator.SetIKPositionWeight(goal, 0f);
+                return;
+            }
+
+            float soleY = foot.position.y;
+            if (toes != null) soleY = Mathf.Min(soleY, toes.position.y);
+            soleY -= FootSoleThickness;
+
+            float groundY = SampleFootGround(foot.position);
+            float above = soleY - groundY;
+
+            float correction;
+            if (above < 0f)
+                correction = -above; // подошва провалилась — поднимаем стопу
+            else if (above <= FootIkMaxLower)
+                correction = -above; // стопа у земли — опускаем на поверхность
+            else
+                correction = 0f; // маховая нога высоко — не трогаем
+
+            Vector3 target = foot.position + Vector3.up * (correction * mudScale);
+            _animator.SetIKPosition(goal, target);
+            _animator.SetIKPositionWeight(goal, 1f);
+            _animator.SetIKRotationWeight(goal, 0f);
+        }
+
+        private float SampleFootGround(Vector3 footPosition)
+        {
+            Vector3 origin = new Vector3(footPosition.x, footPosition.y + 0.7f, footPosition.z);
+            int hitCount = Physics.RaycastNonAlloc(origin, Vector3.down, _footIkHits, 1.9f, ~0, QueryTriggerInteraction.Ignore);
+            float ground = float.NaN;
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider col = _footIkHits[i].collider;
+                if (col == null || col.transform.root == transform.root) continue;
+                float hitY = _footIkHits[i].point.y;
+                if (hitY > footPosition.y + 0.35f) continue;
+                if (float.IsNaN(ground) || hitY > ground) ground = hitY;
+            }
+            if (!float.IsNaN(ground)) return ground;
+            return transform.parent != null ? transform.parent.position.y : footPosition.y;
         }
 
         // В клипе Crouched Walking шаг направлен по диагонали влево относительно корпуса.
@@ -804,6 +847,46 @@ namespace Game.RPG
             _lock = AnimLock.Roll;
             _lockUntil = Time.time + RollDuration;
             ForceCrossFade(_rollHash, 0.05f);
+        }
+
+        /// <summary>
+        /// Сброс анимационного состояния после загрузки сохранения/возрождения:
+        /// снимает Death/GetUp/Attack-локи и возвращает персонажа в Idle.
+        /// </summary>
+        public void ResetAfterRespawn()
+        {
+            _lock = AnimLock.None;
+            _lockUntil = 0f;
+            _currentStateHash = 0;
+            _playingJump = false;
+            _attackRootMotionActive = false;
+            _rootMotionResumeTime = 0f;
+            _pendingRootPosition = Vector3.zero;
+            _attackVisualYaw = 0f;
+            _appliedAttackYaw = 0f;
+            _attackYawBlendFrom = 0f;
+            _attackYawBlendDuration = 0f;
+            _attackYawResumeTime = 0f;
+            _visualRootMotionActive = false;
+            _getUpVisualTransition = false;
+            _visualRootOffsetY = 0f;
+            _appliedVisualOffsetY = 0f;
+            _crouchLegFixWeight = 0f;
+            _locomotionGroundOffset = 0f;
+            _blockMoveLayerWeight = 0f;
+
+            transform.localPosition = _baseLocalPosition;
+            transform.localRotation = _baseLocalRotation;
+            RefreshApplyRootMotion();
+
+            if (_animator != null)
+            {
+                if (_blockMoveLayerIndex >= 0)
+                    _animator.SetLayerWeight(_blockMoveLayerIndex, 0f);
+                _animator.SetBool(_isBlockingHash, false);
+                _animator.SetFloat(_speedHash, 0f);
+                ForceCrossFade(_idleHash, 0f);
+            }
         }
 
         public void PlayDeath()

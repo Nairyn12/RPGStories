@@ -188231,6 +188231,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: add1b7a290c3b1c4da2a9d9889526649, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game.RPG::Game.RPG.SaveManager
+  reloadSceneOnLoad: 1
+  autoSaveAtStartIfMissing: 1
 --- !u!4 &1086722945
 Transform:
   m_ObjectHideFlags: 0
