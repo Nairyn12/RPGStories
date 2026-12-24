@@ -1,0 +1,97 @@
+FILE: Схема ведущего для Кубка Деда Мороза 2024 - Юниорка.docx
+page 21.00x29.70 margins 0.50/0.50/0.50/0.75
+Normal style: font=None size=11.0
+P00 align=None first=1.000125 left=None line=1.0 before=None after=None :: «Приветствие зала»[Times New Roman+10pt]
+P01 align=None first=1.000125 left=None line=1.0 before=None after=None :: 
+P02 align=None first=1.000125 left=None line=1.0 before=None after=None :: «Сначала танцы от танцевального коллектива»[Times New Roman+10pt]
+P03 align=None first=1.000125 left=None line=1.0 before=None after=None :: «(выход ведущего, »[Times New Roman+10pt+I] | «пафосная »[Times New Roman+10pt+I] | «музыка)»[Times New Roman+10pt+I]
+P04 align=None first=1.000125 left=None line=1.0 before=None after=None :: 
+P05 align=None first=1.000125 left=None line=1.0 before=None after=None :: «Добрый вечер, уважаемы»[Times New Roman+10pt] | «е»[Times New Roman+10pt] | « зрител»[Times New Roman+10pt] | «и, члены жюри,»[Times New Roman+10pt] | « болельщик»[Times New Roman+10pt] | «и»[Times New Roman+10pt] | «,»[Times New Roman+10pt] | « »[Times New Roman+10pt] | «и все-все-все, кто сегодня пришел к нам на игру. »[Times New Roman+10pt] | «Это уже 7 Фестиваль на Кубок Деда Мороза! Начали мы эту традицию в декабре 2013 года, а потом продолжили с декабря 2018 года, пропустили два года из-за »[Times New Roman+10pt] | «ковида»[Times New Roman+10pt] | «, и с 2022 года Фестиваль ежегодно проводится!»[Times New Roman+10pt]
+P06 align=None first=1.000125 left=None line=1.0 before=None after=None :: «Этой игрой мы готовимся встречать наступающий Новый 202»[Times New Roman+10pt] | «6»[Times New Roman+10pt] | «й год»[Times New Roman+10pt] | «! »[Times New Roman+10pt] | «Игра является этапом общего сезона »[Times New Roman+10pt] | «Гремячей»[Times New Roman+10pt] | « Юниор-лиги КВН, и »[Times New Roman+10pt] | «гремячевские»[Times New Roman+10pt] | « команды зарабатывают не только места, но и рейтинг в сезон, чтобы получить право сойтись в финальной игре за звание лучшей команды 2025-2026 учебного года »[Times New Roman+10pt] | «Гремячей»[Times New Roman+10pt] | « Юниор-лиги.»[Times New Roman+10pt]
+P07 align=None first=1.000125 left=None line=1.0 before=None after=None :: «Итак, у нас сегодня 1»[Times New Roman+10pt] | «3»[Times New Roman+10pt] | « »[Times New Roman+10pt] | «команд:»[Times New Roman+10pt] | « »[Times New Roman+10pt] | «и давайте уже звать их на сцену»[Times New Roman+10pt] | «.»[Times New Roman+10pt]
+P08 align=None first=1.000125 left=None line=1.0 before=None after=None :: 
+P09 align=None first=1.000125 left=None line=1.0 before=None after=None :: «(команды вереницей »[Times New Roman+10pt] | «под »[Times New Roman+10pt+I] | «другую пафосную »[Times New Roman+10pt+I] | «музыку»[Times New Roman+10pt+I] | « выходят на сцену в запланированном порядке.)»[Times New Roman+10pt]
+P10 align=None first=1.000125 left=None line=1.0 before=None after=None :: 
+P11 align=None first=1.000125 left=None line=1.0 before=None after=None :: «Сборная Альтера – выпускники»[Times New Roman+10pt]
+P12 align=None first=1.000125 left=None line=1.0 before=None after=None :: «Дорожножелезники»[Times New Roman+10pt] | « -  выпускники»[Times New Roman+10pt]
+P13 align=None first=1.000125 left=None line=1.0 before=None after=None :: «В рамочку и на стеночку – вне конкурса»[Times New Roman+10pt]
+P14 align=None first=1.000125 left=None line=1.0 before=None after=None :: 
+P15 align=None first=1.000125 left=None line=1.0 before=None after=None :: «Теперь конкурсанты»[Times New Roman+10pt]
+P16 align=None first=1.000125 left=None line=1.0 before=None after=None :: «- »[Times New Roman+10pt] | «Биткоины»[Times New Roman+10pt] | « »[Times New Roman+10pt] | «Кикоина»[Times New Roman+10pt] | « 1я школа»[Times New Roman+10pt]
+P17 align=None first=1.000125 left=None line=1.0 before=None after=None :: «-Сборная ППК»[Times New Roman+10pt]
+P18 align=None first=1.000125 left=None line=1.0 before=None after=None :: «- Фикусы 22й лицей»[Times New Roman+10pt]
+P19 align=None first=1.000125 left=None line=1.0 before=None after=None :: «- Сборная ПГЛ»[Times New Roman+10pt]
+P20 align=None first=1.000125 left=None line=1.0 before=None after=None :: «- Звездный час Лицей № 20»[Times New Roman+10pt]
+P21 align=None first=1.000125 left=None line=1.0 before=None after=None :: «- Сборная ПТЛ »[Times New Roman+10pt]
+P22 align=None first=1.000125 left=None line=1.0 before=None after=None :: «- Сборная Альтера»[Times New Roman+10pt]
+P23 align=None first=1.000125 left=None line=1.0 before=None after=None :: «- Сборная Лицея Развитие»[Times New Roman+10pt]
+P24 align=None first=1.000125 left=None line=1.0 before=None after=None :: «- Сборная Лицея № 10»[Times New Roman+10pt]
+P25 align=None first=1.000125 left=None line=1.0 before=None after=None :: «- Вояж, просто сборная»[Times New Roman+10pt]
+P26 align=None first=1.000125 left=None line=1.0 before=None after=None :: 
+P27 align=None first=1.000125 left=None line=1.0 before=None after=None :: 
+P28 align=None first=1.000125 left=None line=1.0 before=None after=None :: «Мы отыграем сегодня два конкурса»[Times New Roman+10pt] | «: приветствие и разминка»[Times New Roman+10pt] | «.»[Times New Roman+10pt] | « Приветствие будут оценивать наше жюри, разминка будет вне конкурса с уважаемым зрителем. »[Times New Roman+10pt] | «Так же мы определим лучшего актера, лучшую актрису и приз симпатий жюри – команду, которая не заняла призовых мест, но оставила в сердечках нашего жюри теплые и хорошие впечатления от своего »[Times New Roman+10pt] | «выыступления»[Times New Roman+10pt] | «.»[Times New Roman+10pt]
+P29 align=None first=1.000125 left=None line=1.0 before=None after=None :: 
+P30 align=None first=1.000125 left=None line=1.0 before=None after=None :: «Пора переходить к игре и настроиться на игру»[Times New Roman+10pt] | « удачи!»[Times New Roman+10pt] | « Ну что ж, н»[Times New Roman+10pt] | «и пуха, ни пера! »[Times New Roman+10pt] | «К черту!»[Times New Roman+10pt+B+I] | « »[Times New Roman+10pt] | «Команды готовятся к выступлению.»[Times New Roman+10pt+I]
+P31 align=None first=1.000125 left=None line=1.0 before=None after=None :: «(музыка, пока команды уходят)»[Times New Roman+10pt+I]
+P32 align=None first=1.000125 left=None line=1.0 before=None after=None :: 
+P33 align=None first=1.000125 left=None line=1.0 before=None after=None :: «Перед тем, как начнет выступать первая команда, расскажу немного о схеме игры. Сначала »[Times New Roman+10pt] | «мы отыграем конкурс приветствия, а потом, пока жюри будет определять лучшие команды, заполнять дипломы и прочее – состоится разминка с залом»[Times New Roman+10pt] | «, так что готовьте свои вопросы и не бойтесь выходить на сцену, уважаемый зритель!»[Times New Roman+10pt]
+P34 align=None first=1.000125 left=None line=1.0 before=None after=None :: 
+P35 align=None first=1.000125 left=None line=1.0 before=None after=None :: «ПРИВЕТСТВИЕ»[Times New Roman+10pt]
+P36 align=None first=1.000125 left=None line=1.0 before=None after=None :: «ПЕРВАЯ ШКОЛЬНАЯ КОМАНДА _________________________________»[Times New Roman+10pt]
+P37 align=None first=1.000125 left=None line=1.0 before=None after=None :: 
+P38 align=None first=1.000125 left=None line=1.0 before=None after=None :: «Судейский состав:»[Times New Roman+10pt]
+P39 align=None first=1.000125 left=None line=1.0 before=None after=None :: «- Исаков Иван»[Times New Roman+10pt]
+P40 align=None first=1.000125 left=None line=1.0 before=None after=None :: «- »[Times New Roman+10pt] | «Литвиненко Александр»[Times New Roman+10pt]
+P41 align=None first=1.000125 left=None line=1.0 before=None after=None :: «- Ерохина Варвара»[Times New Roman+10pt]
+P42 align=None first=1.000125 left=None line=1.0 before=None after=None :: «- Команда КВН «Каша»: »[Times New Roman+10pt] | «Солодовникова»[Times New Roman+10pt] | « Екатерина и Панова Дарья»[Times New Roman+10pt]
+P43 align=None first=1.000125 left=None line=1.0 before=None after=None :: «- »[Times New Roman+10pt] | «Островерхова»[Times New Roman+10pt] | « Галина »[Times New Roman+10pt] | «Люсьеновна»[Times New Roman+10pt]
+P44 align=None first=1.000125 left=None line=1.0 before=None after=None :: 
+P45 align=None first=1.000125 left=None line=1.0 before=None after=None :: «ВТОРАЯ ШКОЛЬНАЯ КОМАНДА __________________________________»[Times New Roman+10pt]
+P46 align=None first=1.000125 left=None line=1.0 before=None after=None :: «Тема всего сезона в »[Times New Roman+10pt] | «Гремячей»[Times New Roman+10pt] | « лиге – »[Times New Roman+10pt] | «история»[Times New Roman+10pt] | «. А на Кубке Деда Мороза к этой теме присоединяется еще и тема Нового года, что логично. Эта информация может показаться полезной и для членов жюри и для понимания, почему некоторые команды иногда шутят на те или иные темы.»[Times New Roman+10pt]
+P47 align=None first=1.000125 left=None line=1.0 before=None after=None :: 
+P48 align=None first=1.000125 left=None line=1.0 before=None after=None :: «ТРЕТЬЯ ШКОЛЬНАЯ КОМАНДА ___________________________________»[Times New Roman+10pt]
+P49 align=None first=1.000125 left=None line=1.0 before=None after=None :: «Гремячая»[Times New Roman+10pt] | « лига КВН проведет финал, предварительно во второй половине апреля,»[Times New Roman+10pt] | « по итогам которого определится победитель и будет приниматься решение о том, продвигается ли команда далее или нет»[Times New Roman+10pt] | «.»[Times New Roman+10pt]
+P50 align=None first=1.000125 left=None line=1.0 before=None after=None :: 
+P51 align=None first=1.000125 left=None line=None before=None after=None :: «ЧЕТВЕРТАЯ ШКОЛЬНАЯ КОМАНДА _____________________________________»[Times New Roman+10pt]
+P52 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «Далее по сезону в конце февраля, если не будет каких-то форс-мажоров, мы »[Times New Roman+10pt] | «в Гремяче »[Times New Roman+10pt] | «отыграем полуфиналы, по результатам которых, а так же по результатам сезонов наберем финалистов.»[Times New Roman+10pt]
+P53 align=None first=1.000125 left=None line=1.0 before=None after=None :: 
+P54 align=None first=1.000125 left=None line=1.0 before=None after=None :: «ПЯТАЯ ШКОЛЬНАЯ КОМАНДА ____________________________________»[Times New Roman+10pt]
+P55 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «Жюри сегодня не выставляет оценки, Жюри примут решение в совещательном режиме, а пока они будут принимать решения, мы проведем »[Times New Roman+10pt] | «интерактив»[Times New Roman+10pt] | « с залом по типу конкурса Разминка. Так что можете готовить свои каверзные вопросы. Команды по идее должны дать на них смешные ответы.»[Times New Roman+10pt]
+P56 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: 
+P57 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «ШЕСТАЯ ШКОЛЬНАЯ КОМАНДА ________________________________________»[Times New Roman+10pt]
+P58 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «А перед тем, как мы двинемся дальше, хочется поблагодарить администрацию »[Times New Roman+10pt] | «Дома молодежи»[Times New Roman+10pt] | « за предоставленный зал. Так же »[Times New Roman+10pt] | «нас просили»[Times New Roman+10pt] | « оставить зал в порядке и чистоте, в котором он был до начала мероприятия.»[Times New Roman+10pt]
+P59 align=None first=1.000125 left=None line=1.0 before=None after=None :: «Ну что же, переходим к следующему выступлению!»[Times New Roman+10pt]
+P60 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: 
+P61 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «СЕДЬМАЯ ШКОЛЬНАЯ КОМАНДА ____________________________________»[Times New Roman+10pt]
+P62 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «Объявление: »[Times New Roman+10pt] | «В конце января творческая компания Астра Видео проводит ежегодный»[Times New Roman+10pt] | « Фестиваля КВН ко дню студента. Очень многих, кого вы увидите тут, вы так же сможете увидеть и на следующем Фестивале!»[Times New Roman+10pt]
+P63 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: 
+P64 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «ВОСЬМАЯ ШКОЛЬНАЯ КОМАНДА ____________________________________»[Times New Roman+10pt]
+P65 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «Так же слова благодарности хочется высказать »[Times New Roman+10pt] | «Гусаковой»[Times New Roman+10pt] | « Ольге Геннадьевне»[Times New Roman+10pt] | «, и »[Times New Roman+10pt] | «Детскому центру Надежда за организационную и финансовую поддержку Фестиваля.»[Times New Roman+10pt]
+P66 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: 
+P67 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «ДЕВЯТАЯ ШКОЛЬНАЯ КОМАНДА _____________________________________»[Times New Roman+10pt]
+P68 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «Как организатор »[Times New Roman+10pt] | «Гремячей»[Times New Roman+10pt] | « лиги хочу поблагодарить Комитет по физической культуре, спорту и делам молодежи за помощь в организации и проведении этого Фестиваля. Поддержка молодежи и »[Times New Roman+10pt] | «КВн»[Times New Roman+10pt] | «-движения в нашем городе очень важна, я бы даже сказал – крайне. Так что большое вам человеческое спасибо за то, что мы можем проводить такие масштабные мероприятия.»[Times New Roman+10pt]
+P69 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: 
+P70 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «ДЕСЯТАЯ ШКОЛЬНАЯ КОМАНДА _____________________________________»[Times New Roman+10pt]
+P71 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «Отдельную благодарность хочется высказать Творческой компании Астра Видео и Елене Сергеевне »[Times New Roman+10pt] | «Моряковой»[Times New Roman+10pt] | « в частности. Общие мероприятия двух организаций детского КВН в Пскове являются важными шагами по развитию этого движения!»[Times New Roman+10pt]
+P72 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: 
+P73 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «ОДИННАДЦАТАЯ ШКОЛЬНАЯ КОМАНДА _______________________________________»[Times New Roman+10pt]
+P74 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: 
+P75 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «ДВЕННАДЦАТАЯ ШКОЛЬНАЯ КОМАНДА ______________________________________»[Times New Roman+10pt]
+P76 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: 
+P77 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «ТРИННАДЦАТАЯ ШКОЛЬНАЯ КОМАНДА ______________________________________»[Times New Roman+10pt]
+P78 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: 
+P79 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «Ну что, все команды отыграли, теперь пришло время для жюри оценивать выступления, а мы переходим к разминке»[Times New Roman+10pt] | « с залом»[Times New Roman+10pt]
+P80 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: 
+P81 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «РАЗМИНКА»[Times New Roman+10pt+U]
+P82 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «- из зала (6-8 шт.) вопросы, ответы, статуи»[Times New Roman+10pt] | «. »[Times New Roman+10pt] | «Настя»[Times New Roman+10pt] | «/Даша»[Times New Roman+10pt] | « с микрофоном»[Times New Roman+10pt]
+P83 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: 
+P84 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «Последнее слово от »[Times New Roman+10pt+I] | «членов жюри»[Times New Roman+10pt+I] | «.»[Times New Roman+10pt+I] | « Дипломы подписывают и складывают вместе – »[Times New Roman+10pt+I] | «Исаков Иван и Каша»[Times New Roman+10pt+I] | « вручают подарки и дипломы и Кубки»[Times New Roman+10pt+I] | «.»[Times New Roman+10pt+I] | « »[Times New Roman+10pt+I]
+P85 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: 
+P86 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «Сначала призовые места, потом номинации»[Times New Roman+10pt]
+P87 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: 
+P88 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «Тут нужна будет »[Times New Roman+10pt+I] | «торжественная »[Times New Roman+10pt+I] | «музыка под выход жюри на сцену»[Times New Roman+10pt+I]
+P89 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: 
+P90 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «Ну что, друзья, Фестиваль подошел к концу! С наступающим новым годом!»[Times New Roman+10pt]
+P91 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: 
+P92 align=JUSTIFY (3) first=1.000125 left=None line=1.0 before=None after=None :: «(»[Times New Roman+10pt] | «пафосная музыка на концовку»[Times New Roman+10pt+I] | «)»[Times New Roman+10pt]
+

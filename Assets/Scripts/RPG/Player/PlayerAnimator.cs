@@ -60,7 +60,21 @@ namespace Game.RPG
         private Transform[] _groundClampBones;
         private Transform _leftUpLeg;
         private Transform _rightUpLeg;
+        private Transform _leftFoot;
+        private Transform _rightFoot;
+        private Transform _leftToes;
+        private Transform _rightToes;
         private float _crouchLegFixWeight;
+
+        // Автоподгонка высоты визуальной модели, чтобы ступни не уходили под землю
+        // в Idle/Walk/Block/Combat (у клипов разная высота посадки стоп).
+        private const float FootSoleThickness = 0.05f;
+        private const float LocomotionGroundLiftMax = 0.35f;
+        private const float LocomotionGroundLiftUpSpeed = 1.6f;
+        private const float LocomotionGroundLiftDownSpeed = 0.9f;
+        private const float MudFootSinkAllowance = 0.35f;
+        private const float DeathVisualGroundLift = 0.06f;
+        private float _locomotionGroundOffset;
 
         // Animator parameters
         private int _speedHash;
@@ -72,6 +86,8 @@ namespace Game.RPG
         private int _moveZHash;
         private int _inCombatHash;
         private int _isBlockingHash;
+        private int _blockMoveLayerIndex = -1;
+        private float _blockMoveLayerWeight;
 
         // State name hashes
         private int _idleHash;
@@ -168,6 +184,7 @@ namespace Game.RPG
             _moveZHash = Animator.StringToHash("MoveZ");
             _inCombatHash = Animator.StringToHash("IsInCombat");
             _isBlockingHash = Animator.StringToHash("IsBlocking");
+            _blockMoveLayerIndex = _animator != null ? _animator.GetLayerIndex("BlockMove") : -1;
 
             _idleHash = Animator.StringToHash("Idle");
             _walkHash = Animator.StringToHash("Walk");
@@ -222,6 +239,13 @@ namespace Game.RPG
                 }
             }
             _groundClampBones = bones.ToArray();
+            if (_animator != null)
+            {
+                _leftFoot = _animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                _rightFoot = _animator.GetBoneTransform(HumanBodyBones.RightFoot);
+                _leftToes = _animator.GetBoneTransform(HumanBodyBones.LeftToes);
+                _rightToes = _animator.GetBoneTransform(HumanBodyBones.RightToes);
+            }
         }
 
         private void OnDisable()
@@ -239,6 +263,7 @@ namespace Game.RPG
             _visualRootOffsetY = 0f;
             _appliedVisualOffsetY = 0f;
             _crouchLegFixWeight = 0f;
+            _locomotionGroundOffset = 0f;
             transform.localPosition = _baseLocalPosition;
             transform.localRotation = _baseLocalRotation;
             if (_animator != null) _animator.applyRootMotion = false;
@@ -322,10 +347,15 @@ namespace Game.RPG
                     _appliedVisualOffsetY = targetOffset;
                 }
                 _appliedVisualOffsetY = ApplyVisualGroundClamp(_appliedVisualOffsetY);
+                if (_lock == AnimLock.Death)
+                    _appliedVisualOffsetY += DeathVisualGroundLift;
+                _locomotionGroundOffset = 0f;
             }
-            else if (Mathf.Abs(_appliedVisualOffsetY) > 0.0001f)
+            else
             {
-                _appliedVisualOffsetY = Mathf.MoveTowards(_appliedVisualOffsetY, 0f, VisualOffsetResetSpeed * Time.deltaTime);
+                if (Mathf.Abs(_appliedVisualOffsetY) > 0.0001f)
+                    _appliedVisualOffsetY = Mathf.MoveTowards(_appliedVisualOffsetY, 0f, VisualOffsetResetSpeed * Time.deltaTime);
+                UpdateLocomotionGroundOffset();
             }
 
             if (_attackYawBlendDuration > 0f)
@@ -339,9 +369,53 @@ namespace Game.RPG
                 _appliedAttackYaw = _attackVisualYaw;
             }
 
-            transform.localPosition = _baseLocalPosition + Vector3.up * _appliedVisualOffsetY;
+            float totalGroundOffset = _appliedVisualOffsetY + (_visualRootMotionActive ? 0f : _locomotionGroundOffset);
+            transform.localPosition = _baseLocalPosition + Vector3.up * totalGroundOffset;
             transform.localRotation = _baseLocalRotation * Quaternion.Euler(0f, _appliedAttackYaw, 0f);
             ApplyCrouchWalkLegFix();
+        }
+
+        private void UpdateLocomotionGroundOffset()
+        {
+            float target = 0f;
+            bool canClamp = _lock == AnimLock.None &&
+                            !_attackRootMotionActive &&
+                            _animator != null &&
+                            controller != null &&
+                            controller.IsGrounded &&
+                            !controller.IsDead;
+            if (canClamp)
+            {
+                float lift = 0f;
+                lift = Mathf.Max(lift, ComputeBoneGroundLift(_leftFoot));
+                lift = Mathf.Max(lift, ComputeBoneGroundLift(_leftToes));
+                lift = Mathf.Max(lift, ComputeBoneGroundLift(_rightFoot));
+                lift = Mathf.Max(lift, ComputeBoneGroundLift(_rightToes));
+
+                // В болоте ноги могут слегка утопать в грязи, вне его — стоят на поверхности.
+                float allowance = 1f;
+                if (MudFootprintSystem.Instance != null &&
+                    MudFootprintSystem.Instance.IsMudAt(transform.root.position))
+                {
+                    allowance = MudFootSinkAllowance;
+                }
+                target = Mathf.Clamp(lift, 0f, LocomotionGroundLiftMax) * allowance;
+            }
+
+            float speed = target > _locomotionGroundOffset ? LocomotionGroundLiftUpSpeed : LocomotionGroundLiftDownSpeed;
+            _locomotionGroundOffset = Mathf.MoveTowards(_locomotionGroundOffset, target, speed * Time.deltaTime);
+        }
+
+        private float ComputeBoneGroundLift(Transform bone)
+        {
+            if (bone == null || transform.parent == null) return 0f;
+
+            // Базовая плоскость поверхности — нижняя точка капсулы (корень персонажа).
+            // Так подъём модели зависит только от позы клипа, а не от уклона под каждой стопой.
+            float ground = transform.parent.position.y;
+            float pY = bone.position.y;
+            float needed = _locomotionGroundOffset + ground - pY + FootSoleThickness;
+            return Mathf.Max(0f, needed);
         }
 
         // В клипе Crouched Walking шаг направлен по диагонали влево относительно корпуса.
@@ -526,11 +600,21 @@ namespace Game.RPG
             _animator.SetBool(_isGroundedHash, controller.IsGrounded);
             _animator.SetBool(_isCrouchHash, controller.IsCrouching);
             _animator.SetBool(_inCombatHash, combat != null && combat.IsInCombat);
-            _animator.SetBool(_isBlockingHash, combat != null && combat.IsBlocking);
+            bool isBlocking = combat != null && combat.IsBlocking;
+            _animator.SetBool(_isBlockingHash, isBlocking);
+            UpdateBlockMoveLayer(isBlocking, controller.IsGrounded, speed);
             _animator.ResetTrigger(_hitHash);
 
             if (_lock != AnimLock.Attack && _attackRootMotionActive)
                 StopAttackRootMotion(false);
+
+            // Игрок начал двигаться во время посадочной анимации — сразу выходим из лока.
+            if (_lock == AnimLock.Landing && controller.MoveInput.sqrMagnitude > 0.01f)
+            {
+                _lock = AnimLock.None;
+                _lockUntil = 0f;
+                _currentStateHash = 0;
+            }
 
             // Смерть — терминальное состояние
             if (_lock == AnimLock.Death) return;
@@ -576,6 +660,18 @@ namespace Game.RPG
 
             _playingJump = false;
             ChooseLocomotion(localVel, speed);
+        }
+
+        private void UpdateBlockMoveLayer(bool isBlocking, bool isGrounded, float speed)
+        {
+            if (_animator == null || _blockMoveLayerIndex < 0) return;
+
+            // В блоке базовый слой остаётся в Block (щит поднят), а слой BlockMove
+            // подменяет только ноги анимацией шага, пока персонаж двигается.
+            bool moving = isBlocking && isGrounded && _lock == AnimLock.None && speed > 0.25f;
+            float target = moving ? 1f : 0f;
+            _blockMoveLayerWeight = Mathf.MoveTowards(_blockMoveLayerWeight, target, Time.deltaTime * 8f);
+            _animator.SetLayerWeight(_blockMoveLayerIndex, _blockMoveLayerWeight);
         }
 
         private void ChooseLocomotion(Vector3 localVel, float speed)
@@ -662,6 +758,17 @@ namespace Game.RPG
             ForceCrossFade(_landingHash, 0.12f);
         }
 
+        /// <summary>
+        /// Досрочно снимает посадочный лок (например, если игрок продолжил бег/спринт).
+        /// </summary>
+        public void CancelLanding()
+        {
+            if (_lock != AnimLock.Landing) return;
+            _lock = AnimLock.None;
+            _lockUntil = 0f;
+            _currentStateHash = 0;
+        }
+
         public void PlayFallFlat()
         {
             DisableAttackRootMotionIfNeeded();
@@ -706,6 +813,9 @@ namespace Game.RPG
             _playingJump = false;
             _lock = AnimLock.Death;
             _lockUntil = float.PositiveInfinity;
+            // Смерть падает с root motion (опускание таза/корпуса на землю);
+            // без него тело зависает над поверхностью.
+            BeginFallFlatVisualRootMotion();
             ForceCrossFade(_deathHash, 0.08f);
         }
 

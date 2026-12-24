@@ -20,6 +20,9 @@ Shader "TestIsland/ProceduralSkyClouds"
         _A_SilverLining ("A Silver Lining", Range(0, 2)) = 0.8
         _A_MammatusAmount ("A Mammatus Amount", Range(0, 1)) = 0
         _A_PuffAmount ("A Isolated Rain Puffs", Range(0, 1)) = 0
+        _A_LayerAmount ("A Layer Cloud Amount", Range(0, 1)) = 1
+        _A_CumulusAmount ("A Fair Weather Cumulus Amount", Range(0, 1)) = 0
+        _A_AltocumulusAmount ("A Altocumulus Amount", Range(0, 1)) = 0
         _A_SlotCloudDark ("A Cloud Dark Color", Color) = (0.52, 0.60, 0.70, 1)
         _A_SlotCloudLight ("A Cloud Light Color", Color) = (1.0, 0.99, 0.96, 1)
 
@@ -33,6 +36,9 @@ Shader "TestIsland/ProceduralSkyClouds"
         _B_SilverLining ("B Silver Lining", Range(0, 2)) = 0.8
         _B_MammatusAmount ("B Mammatus Amount", Range(0, 1)) = 0
         _B_PuffAmount ("B Isolated Rain Puffs", Range(0, 1)) = 0
+        _B_LayerAmount ("B Layer Cloud Amount", Range(0, 1)) = 1
+        _B_CumulusAmount ("B Fair Weather Cumulus Amount", Range(0, 1)) = 0
+        _B_AltocumulusAmount ("B Altocumulus Amount", Range(0, 1)) = 0
         _B_SlotCloudDark ("B Cloud Dark Color", Color) = (0.52, 0.60, 0.70, 1)
         _B_SlotCloudLight ("B Cloud Light Color", Color) = (1.0, 0.99, 0.96, 1)
 
@@ -43,8 +49,14 @@ Shader "TestIsland/ProceduralSkyClouds"
         _ZenithColor ("Zenith Color", Color) = (0.17, 0.42, 0.78, 1)
         _HorizonColor ("Horizon Color", Color) = (0.66, 0.82, 0.94, 1)
         _GroundColor ("Ground/Haze Color", Color) = (0.50, 0.58, 0.62, 1)
-        _SunsetColor ("Sunset Color", Color) = (1.0, 0.42, 0.18, 1)
+        _SunsetColor ("Sunset Glow Color", Color) = (1.0, 0.42, 0.18, 1)
+        _SunsetAccentColor ("Sunset Accent Color", Color) = (0.90, 0.32, 0.42, 1)
+        _SunsetHighCloudColor ("Sunset High Cloud Color", Color) = (1.0, 0.42, 0.58, 1)
+        _SunsetLowCloudColor ("Sunset Low Cloud Color", Color) = (1.0, 0.60, 0.28, 1)
+        _SunsetCloudShadowColor ("Sunset Cloud Shadow Color", Color) = (0.28, 0.24, 0.44, 1)
         _SunIntensity ("Sun Intensity", Range(0, 3)) = 1
+        _SunVisibility ("Sun Visibility", Range(0, 1)) = 1
+        _SunRayStrength ("Sun Rays Strength", Range(0, 2)) = 0
         _SunsetAmount ("Sunset Amount", Range(0, 1)) = 0
         _DayAmount ("Day Amount", Range(0, 1)) = 1
         _NightAmount ("Night Amount", Range(0, 1)) = 0
@@ -88,6 +100,9 @@ Shader "TestIsland/ProceduralSkyClouds"
             float _A_SilverLining;
             float _A_MammatusAmount;
             float _A_PuffAmount;
+            float _A_LayerAmount;
+            float _A_CumulusAmount;
+            float _A_AltocumulusAmount;
             float4 _A_SlotCloudDark;
             float4 _A_SlotCloudLight;
 
@@ -101,6 +116,9 @@ Shader "TestIsland/ProceduralSkyClouds"
             float _B_SilverLining;
             float _B_MammatusAmount;
             float _B_PuffAmount;
+            float _B_LayerAmount;
+            float _B_CumulusAmount;
+            float _B_AltocumulusAmount;
             float4 _B_SlotCloudDark;
             float4 _B_SlotCloudLight;
 
@@ -112,7 +130,13 @@ Shader "TestIsland/ProceduralSkyClouds"
             float4 _HorizonColor;
             float4 _GroundColor;
             float4 _SunsetColor;
+            float4 _SunsetAccentColor;
+            float4 _SunsetHighCloudColor;
+            float4 _SunsetLowCloudColor;
+            float4 _SunsetCloudShadowColor;
             float _SunIntensity;
+            float _SunVisibility;
+            float _SunRayStrength;
             float _SunsetAmount;
             float _DayAmount;
             float _NightAmount;
@@ -160,15 +184,26 @@ Shader "TestIsland/ProceduralSkyClouds"
                 return frac(p.x * p.y);
             }
 
+            void CompositeCloud(inout float dstAlpha, inout float3 dstColor, float srcAlpha, float3 srcColor)
+            {
+                srcAlpha = saturate(srcAlpha);
+                float outAlpha = srcAlpha + dstAlpha * (1.0 - srcAlpha);
+                dstColor = (srcColor * srcAlpha + dstColor * dstAlpha * (1.0 - srcAlpha)) / max(outAlpha, 0.0001);
+                dstAlpha = outAlpha;
+            }
+
             // Один облачный «банк» погоды. Оба банка используют общий ветер и время,
-            // поэтому при смене погоды старые и новые облака просто сносятся ветром,
-            // не перегоняя и не деформируя всё небо разом.
+            // поэтому при смене погоды старые и новые облака просто сносятся ветром.
+            // Внутри банка совмещаются разные морфологии: слоистые/фронтальные облака,
+            // перистые пряди, высококучевая рябь и отдельные кучевые.
             CloudBankResult EvaluateCloudBank(
                 float3 dir, float2 baseUV, float2 windOffset, float evolve,
-                float3 sunDir, float3 moonDir, float3 sunColor, float3 moonColor, float3 sunsetColor,
+                float3 sunDir, float3 moonDir, float3 sunColor, float3 moonColor,
                 float sunsetAmount, float sunIntensity, float lightning, float sunVisible, float moonVisible,
                 float coverageIn, float densityIn, float softnessIn, float opacityIn, float scaleIn, float detailIn,
-                float cirrusIn, float silverIn, float mammatusIn, float puffsIn, float3 cloudDark, float3 cloudLight)
+                float cirrusIn, float silverIn, float mammatusIn, float puffsIn,
+                float layerIn, float cumulusIn, float altocumulusIn,
+                float3 cloudDark, float3 cloudLight)
             {
                 CloudBankResult res;
                 res.alpha = 0.0;
@@ -178,7 +213,7 @@ Shader "TestIsland/ProceduralSkyClouds"
                 float2 uv1 = planeUV + windOffset;
 
                 float4 n1 = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, uv1 * 0.62);
-                // Локальное поле искажения движется вместе с облаками: форма меняется там, где проплывает облако.
+                // Локальное поле искажения движется вместе с облаками.
                 float2 morphField = float2(n1.a, n1.g) - 0.5;
                 float2 uvWarp = uv1 + morphField * (0.12 * evolve);
                 float4 n2 = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, uvWarp * 1.45 + float2(0.37, 0.11) + windOffset * 0.07);
@@ -189,47 +224,155 @@ Shader "TestIsland/ProceduralSkyClouds"
                 float densityNoise = baseNoise * 0.72 + detailNoise * 0.28;
                 float shapeNoise = saturate((densityNoise - 0.45) * 3.2 + 0.5);
 
-                float threshold = 1.0 - coverageIn;
-                float soft = max(softnessIn, 0.01);
-                float mainCloud = smoothstep(threshold - soft, threshold + soft * 0.65, shapeNoise);
-                mainCloud *= saturate(densityIn);
-
-                // Перистые/дымчатые полосы: вытянутая отдельная выборка, тоже движется по ветру
-                float2 cirrusUV = float2(uv1.x * 0.55 + uv1.y * 0.17, uv1.y * 1.85) + windOffset * 0.30;
-                float4 c1 = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, cirrusUV * 0.42 + float2(0.13, 0.27));
-                float4 c2 = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, (cirrusUV + morphField * (0.10 * evolve)) * 1.15 + float2(0.63, 0.17) + windOffset * 0.08);
-                float cirrusNoise = c1.r * 0.65 + c2.b * 0.35;
-                float cirrus = smoothstep(0.40, 0.68, cirrusNoise + cirrusIn * 0.10);
-                cirrus *= saturate(cirrusIn) * 0.78;
-
-                float coverage = saturate(max(mainCloud, cirrus * (1.0 - mainCloud * 0.55)));
-
-                // Освещение облаков
+                float topLight = saturate(dot(dir, sunDir));
+                float sunFacing = saturate(dot(dir, sunDir));
                 float2 sunOffset = normalize(sunDir.xz + float2(0.0001, 0.0001)) * 0.075;
                 float sunSample = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, uv1 * 0.62 + sunOffset).r;
                 float lightGrad = saturate((baseNoise - sunSample) * 4.5 + 0.55);
-                float topLight = saturate(dot(dir, sunDir));
-                float lighting = saturate(0.20 + lightGrad * 0.52 + topLight * 0.28 + (shapeNoise - 0.5) * 0.28);
-                float selfShadow = saturate((densityIn - 0.85) * 0.75) * smoothstep(0.24, 0.72, shapeNoise) * saturate(mainCloud);
-                lighting *= lerp(1.0, 0.52, selfShadow);
-
-                float edge = smoothstep(0.0, 0.30, coverage) * (1.0 - smoothstep(0.30, 0.88, coverage));
-                float sunSilver = edge * pow(saturate(dot(dir, sunDir)), 4.0) * silverIn * sunVisible;
-                float moonSilver = edge * pow(saturate(dot(dir, moonDir)), 4.0) * silverIn * moonVisible * 0.45;
-
-                float3 cCol = lerp(cloudDark, cloudLight, lighting);
-                cCol += sunColor * sunSilver * sunIntensity;
-                cCol += moonColor * moonSilver;
-                cCol += sunsetColor * sunsetAmount * (lighting * 0.25 + edge * 0.36);
-                cCol += float3(0.75, 0.83, 1.0) * lightning * coverage * 2.4;
 
                 float horizonFade = smoothstep(0.008, 0.11, dir.y);
-                float alpha = saturate(coverage * opacityIn) * horizonFade;
 
-                // Пара небольших одиночных дождевых тучек (для «грибного дождя»): движутся вместе с ветром.
+                float outAlpha = 0.0;
+                float3 outColor = 0.0;
+
+                // ============================================================
+                // 1. Высокие перистые/перисто-слоистые пряди.
+                // ============================================================
+                if (cirrusIn > 0.001)
+                {
+                    float2 cUV = float2(uv1.x * 0.42 + uv1.y * 0.14, uv1.y * 1.95);
+                    float4 c1 = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, cUV * 0.40 + float2(0.13, 0.27) + windOffset * 0.06);
+                    float4 c2 = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, (cUV + morphField * (0.16 * evolve)) * 1.15 + float2(0.63, 0.17) + windOffset * 0.10);
+                    float4 c3 = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, cUV * 3.3 + morphField * 0.5 + float2(0.31, 0.73));
+
+                    float strand = c1.r * 0.40 + c2.b * 0.30 + c3.g * 0.22 + c2.r * 0.08;
+                    float envelope = c1.g * 0.55 + c2.r * 0.45;
+                    float cirrusShape = smoothstep(0.34, 0.68, strand + (envelope - 0.5) * 0.22);
+                    cirrusShape *= smoothstep(0.28, 0.72, envelope + cirrusIn * 0.12);
+                    cirrusShape *= saturate(cirrusIn);
+
+                    float cirrusAlpha = saturate(cirrusShape * saturate(opacityIn) * 0.86) * horizonFade;
+                    float cirrusLit = saturate(0.42 + 0.40 * envelope + 0.28 * topLight + 0.18 * (strand - 0.5));
+                    float3 cirrusCol = lerp(cloudDark, cloudLight, cirrusLit);
+                    cirrusCol = lerp(cirrusCol, _SunsetHighCloudColor.rgb * (0.80 + 0.35 * cirrusLit), sunsetAmount * 0.88);
+                    cirrusCol += _SunsetLowCloudColor.rgb * sunsetAmount * pow(sunFacing, 3.0) * 0.16;
+                    CompositeCloud(outAlpha, outColor, cirrusAlpha, cirrusCol);
+                }
+
+                // ============================================================
+                // 2. Высококучевые/перисто-кучевые «стада» — округлая рябь в пятнах.
+                // ============================================================
+                if (altocumulusIn > 0.001)
+                {
+                    float2 aUV = uv1 * 6.8 + float2(9.3, 4.1);
+                    aUV += morphField * 1.9;
+                    float2 cellId = floor(aUV);
+                    float2 lf = frac(aUV) - 0.5;
+                    float hCell = Hash21(cellId + 11.7);
+                    float activeFrac = saturate(coverageIn * 0.85 + altocumulusIn * 0.25);
+                    float activeCell = smoothstep(1.0 - activeFrac - 0.06, 1.0 - activeFrac + 0.04, hCell);
+                    float altCluster = smoothstep(0.34, 0.66, n1.r * 0.52 + n2.g * 0.48 + (altocumulusIn - 0.5) * 0.18);
+                    float2 jitter = (float2(Hash21(cellId + 17.3), Hash21(cellId + 53.7)) - 0.5) * 0.26;
+                    float2 q = lf - jitter;
+                    float radius = lerp(0.20, 0.33, Hash21(cellId + 91.1));
+                    float fld = 1.0 - length(q * float2(0.88, 1.06)) / radius;
+                    fld = max(fld, 1.0 - length(q - float2(-0.09, 0.04)) / (radius * 0.64));
+                    fld = max(fld, 1.0 - length(q - float2(0.10, -0.02)) / (radius * 0.60));
+                    fld += (shapeNoise - 0.5) * 0.42;
+
+                    float lobes = smoothstep(0.0, 0.30, fld);
+                    float altAlpha = saturate(lobes * activeCell * altCluster * saturate(altocumulusIn) * saturate(opacityIn)) * horizonFade;
+                    float cellCore = smoothstep(0.0, 0.85, fld);
+                    float cellSurface = saturate(0.06 + 0.48 * cellCore + 0.08 * topLight + 0.24 * (shapeNoise - 0.5) + 0.32 * (0.5 - q.y));
+
+                    float3 cellCol = lerp(cloudDark, cloudLight, cellSurface);
+                    cellCol = lerp(cellCol, lerp(_SunsetCloudShadowColor.rgb, _SunsetHighCloudColor.rgb, cellSurface), sunsetAmount * 0.86);
+                    float rim = smoothstep(0.0, 0.28, lobes) * (1.0 - smoothstep(0.28, 0.80, lobes));
+                    cellCol += _SunsetLowCloudColor.rgb * rim * sunsetAmount * 0.36;
+                    cellCol += sunColor * rim * silverIn * sunVisible * 0.38;
+                    CompositeCloud(outAlpha, outColor, altAlpha, cellCol);
+                }
+
+                // ============================================================
+                // 3. Слоистые/фронтальные облака (пасмурно, дождь, гроза, тонкая вуаль).
+                // ============================================================
+                if (layerIn > 0.001)
+                {
+                    float threshold = 1.0 - coverageIn;
+                    float soft = max(softnessIn, 0.01);
+                    float mainCloud = smoothstep(threshold - soft, threshold + soft * 0.65, shapeNoise);
+                    mainCloud *= saturate(densityIn);
+
+                    float lighting = saturate(0.20 + lightGrad * 0.52 + topLight * 0.28 + (shapeNoise - 0.5) * 0.28);
+                    float selfShadow = saturate((densityIn - 0.85) * 0.75) * smoothstep(0.24, 0.72, shapeNoise) * saturate(mainCloud);
+                    lighting *= lerp(1.0, 0.52, selfShadow);
+
+                    float edge = smoothstep(0.0, 0.30, mainCloud) * (1.0 - smoothstep(0.30, 0.88, mainCloud));
+                    float sunSilver = edge * pow(sunFacing, 4.0) * silverIn * sunVisible;
+                    float3 layerCol = lerp(cloudDark, cloudLight, lighting);
+                    layerCol += sunColor * sunSilver * sunIntensity;
+
+                    // Плотная слоистая шапка почти не пропускает тёплый закат; он остаётся
+                    // только на тонких краях/вуали и полностью гаснет при плохой погоде.
+                    float warmMask = sunsetAmount * saturate(1.0 - mainCloud * 0.75) * saturate(1.0 - densityIn * 0.35);
+                    float3 layerWarm = lerp(_SunsetHighCloudColor.rgb, _SunsetLowCloudColor.rgb, 0.55);
+                    layerCol = lerp(layerCol, layerCol * 0.45 + layerWarm * (0.55 + lighting * 0.45), saturate(warmMask * 0.65));
+                    layerCol += _SunsetCloudShadowColor.rgb * sunsetAmount * (1.0 - lighting) * 0.20 * saturate(1.0 - mainCloud * 0.60);
+
+                    float layerAlpha = saturate(mainCloud * saturate(layerIn) * saturate(opacityIn)) * horizonFade;
+                    CompositeCloud(outAlpha, outColor, layerAlpha, layerCol);
+                }
+
+                // ============================================================
+                // 4. Отдельные кучевые облака ясной/солнечной погоды.
+                // ============================================================
+                if (cumulusIn > 0.001)
+                {
+                    float2 cUV = uv1 * 2.15 + float2(3.7, 8.2);
+                    float2 cellId = floor(cUV);
+                    float2 lf = frac(cUV) - 0.5;
+                    float activeFrac = saturate(coverageIn * 1.15 + cumulusIn * 0.10 - 0.02);
+                    float activeCell = smoothstep(1.0 - activeFrac - 0.07, 1.0 - activeFrac + 0.03, Hash21(cellId + 19.7));
+                    float cumCluster = smoothstep(0.20, 0.66, n1.r * 0.48 + n2.g * 0.52 + (cumulusIn - 0.5) * 0.15);
+                    float2 jitter = (float2(Hash21(cellId + 17.3), Hash21(cellId + 53.7)) - 0.5) * 0.18;
+                    float2 q = lf - jitter;
+                    float sizeVar = lerp(0.16, 0.23, Hash21(cellId + 91.1));
+                    sizeVar *= lerp(0.90, 1.08, saturate(detailIn));
+
+                    // Несколько округлых верхушек и пологое плоское основание.
+                    float fld = 1.0 - length(q * float2(1.0, 1.16) - float2(0.0, 0.03)) / sizeVar;
+                    fld = max(fld, 1.0 - length(q - float2(-0.38, 0.40) * sizeVar) / (sizeVar * 0.68));
+                    fld = max(fld, 1.0 - length(q - float2(0.34, 0.34) * sizeVar) / (sizeVar * 0.74));
+                    fld = max(fld, 1.0 - length(q - float2(-0.52, -0.10) * sizeVar) / (sizeVar * 0.58));
+                    fld = max(fld, 1.0 - length(q - float2(0.55, -0.14) * sizeVar) / (sizeVar * 0.60));
+                    fld = max(fld, 1.0 - length(q - float2(0.00, 0.66) * sizeVar) / (sizeVar * 0.56));
+                    fld += (shapeNoise - 0.5) * 0.55;
+
+                    float baseY = -sizeVar * 0.46;
+                    float bottomCut = smoothstep(baseY - 0.03, baseY + 0.035, q.y);
+                    float cumulusShape = smoothstep(0.0, 0.24, fld) * bottomCut;
+                    float cumulusAlpha = saturate(cumulusShape * activeCell * cumCluster * saturate(cumulusIn) * saturate(opacityIn)) * horizonFade;
+
+                    float topness = saturate((q.y / max(sizeVar, 0.001)) * 0.55 + 0.52);
+                    float body = smoothstep(0.0, 0.65, fld);
+                    float lit = saturate(0.14 + 0.46 * topness + 0.26 * body + 0.26 * (shapeNoise - 0.5) + 0.14 * topLight + 0.14 * lightGrad);
+                    float3 dayCol = lerp(cloudDark, cloudLight, lit);
+                    float duskLit = saturate(0.02 + 0.26 * body + 0.20 * (shapeNoise - 0.5) + 0.16 * topness + 0.10 * lightGrad);
+                    float3 duskCol = lerp(_SunsetCloudShadowColor.rgb, _SunsetLowCloudColor.rgb, duskLit * duskLit);
+                    duskCol = lerp(duskCol, _SunsetHighCloudColor.rgb, 0.10 * topness);
+                    float3 cumCol = lerp(dayCol, duskCol, sunsetAmount * 0.88);
+                    float rim = cumulusShape * (1.0 - smoothstep(0.30, 0.92, body));
+                    cumCol += _SunsetLowCloudColor.rgb * pow(sunFacing, 2.4) * rim * sunsetAmount * 0.62;
+                    cumCol += sunColor * rim * sunVisible * 0.10;
+                    CompositeCloud(outAlpha, outColor, cumulusAlpha, cumCol);
+                }
+
+                // ============================================================
+                // 5. Пара небольших одиночных дождевых тучек («грибной дождь»).
+                // ============================================================
                 if (puffsIn > 0.001)
                 {
-                    float2 pUV = uv1 * 1.05;
+                    float2 pUV = uv1 * 1.05 + float2(7.1, 2.4);
                     float2 cellId = floor(pUV);
                     float2 lf = frac(pUV) - 0.5;
                     float active = smoothstep(0.30, 0.42, Hash21(cellId));
@@ -244,16 +387,15 @@ Shader "TestIsland/ProceduralSkyClouds"
                     fld += (shapeNoise - 0.5) * 0.55;
                     float puffMask = smoothstep(0.0, 0.24, fld) * active * saturate(puffsIn);
                     float puffAlpha = puffMask * saturate(max(opacityIn, 0.92)) * horizonFade;
-                    float puffLight = saturate(0.10 + shapeNoise * 0.55 + smoothstep(-0.16, 0.18, q.y) * 0.35 + saturate(dot(dir, sunDir)) * 0.20);
+                    float puffLight = saturate(0.08 + shapeNoise * 0.34 + smoothstep(-0.16, 0.18, q.y) * 0.22 + topLight * 0.10);
                     float3 puffCol = lerp(cloudDark, cloudLight, puffLight);
-                    puffCol += sunColor * saturate(dot(dir, sunDir)) * sunIntensity * 0.05;
-                    float outAlpha = puffAlpha + alpha * (1.0 - puffAlpha);
-                    float3 outColor = (puffCol * puffAlpha + cCol * alpha * (1.0 - puffAlpha)) / max(outAlpha, 0.0001);
-                    cCol = outColor;
-                    alpha = outAlpha;
+                    puffCol += sunColor * topLight * sunIntensity * 0.02 * sunVisible;
+                    CompositeCloud(outAlpha, outColor, puffAlpha, puffCol);
                 }
 
-                // Вымеобразные облака (mammatus) как отдельный «узор» банка, сносимый ветром вместе с облаками.
+                // ============================================================
+                // 6. Вымеобразные облака (mammatus) как отдельный узор банка.
+                // ============================================================
                 if (mammatusIn > 0.001)
                 {
                     float2 mp = float2(uv1.x * 1.25, uv1.y * 1.75) * 2.2;
@@ -264,19 +406,15 @@ Shader "TestIsland/ProceduralSkyClouds"
                     lobe = smoothstep(0.06, 0.52, lobe);
                     float mpatch = smoothstep(0.24, 0.58, n1.r * 0.55 + n2.g * 0.45);
                     float mAlpha = saturate(mammatusIn) * lobe * (0.50 + 0.50 * mpatch);
-                    mAlpha *= smoothstep(0.015, 0.12, dir.y) * opacityIn;
+                    mAlpha *= smoothstep(0.015, 0.12, dir.y) * saturate(opacityIn);
                     float shade = saturate(0.18 + 0.72 * lobe + (mcell.y + 0.12) * 0.35 + (shapeNoise - 0.5) * 0.20);
                     float3 mCol = lerp(cloudDark, cloudLight, shade);
-                    mCol += sunsetColor * sunsetAmount * 0.28;
                     mCol += float3(0.75, 0.83, 1.0) * lightning * 2.2;
-                    float outAlpha = mAlpha + alpha * (1.0 - mAlpha);
-                    float3 outColor = (mCol * mAlpha + cCol * alpha * (1.0 - mAlpha)) / max(outAlpha, 0.0001);
-                    cCol = outColor;
-                    alpha = outAlpha;
+                    CompositeCloud(outAlpha, outColor, mAlpha, mCol);
                 }
 
-                res.alpha = saturate(alpha);
-                res.color = cCol;
+                res.alpha = saturate(outAlpha);
+                res.color = outColor;
                 return res;
             }
 
@@ -288,20 +426,47 @@ Shader "TestIsland/ProceduralSkyClouds"
                 float3 moonDir = normalize(_MoonDirection.xyz + float3(0.0, 0.0001, 0.0));
 
                 // --- Базовый градиент неба + закатное свечение у горизонта ---
-                float3 sky = lerp(_HorizonColor.rgb, _ZenithColor.rgb, pow(up, 0.55));
+                // Горизонт тёплый только в узкой приземной полосе, выше — глубокий цвет зенита.
+                float horizonMix = pow(saturate(1.0 - up), 3.6);
+                float3 sky = lerp(_ZenithColor.rgb, _HorizonColor.rgb, horizonMix);
                 float2 dirXZ = normalize(dir.xz + float2(0.00001, 0.00001));
                 float2 sunXZ = normalize(sunDir.xz + float2(0.00001, 0.00001));
                 float sunAlign = saturate(dot(dirXZ, sunXZ));
+                float awayAlign = saturate(dot(dirXZ, -sunXZ));
+
+                // Противосолнечный розово-лиловый пояс на средней высоте.
+                float belt = smoothstep(0.0, 0.08, up) * (1.0 - smoothstep(0.18, 0.48, up));
+                sky = lerp(sky, _SunsetAccentColor.rgb, belt * pow(awayAlign, 1.4) * 0.22 * _SunsetAmount);
+
+                // Тёплое свечение у горизонта и вокруг солнца.
                 float sunsetGlow = pow(sunAlign, 3.0) * pow(1.0 - up, 4.0) * _SunsetAmount;
                 sky += _SunsetColor.rgb * sunsetGlow * 1.15;
+                sky += _SunsetAccentColor.rgb * pow(sunAlign, 2.0) * pow(1.0 - up, 2.5) * _SunsetAmount * 0.12;
 
                 // --- Солнце ---
-                float sunVisible = saturate(sunDir.y * 10.0 + 0.18);
+                float sunVisible = saturate(sunDir.y * 10.0 + 0.18) * saturate(_SunVisibility);
                 float sd = saturate(dot(dir, sunDir));
                 float sunHalo = pow(sd, 48.0) * 0.42 + pow(sd, 8.0) * 0.10;
                 sky += _SunColor.rgb * sunHalo * _SunIntensity * sunVisible;
                 float sunDisk = smoothstep(0.99955, 0.99985, sd) * sunVisible;
                 sky += _SunColor.rgb * sunDisk * _SunIntensity * 3.5;
+
+                // --- Лучи от низкого солнца сквозь разрывы облаков ---
+                if (_SunRayStrength > 0.001 && sunVisible > 0.001)
+                {
+                    float3 sRight = normalize(cross(float3(0.0, 1.0, 0.0), sunDir + float3(0.0001, 0.0, 0.0)));
+                    float3 sUp = cross(sunDir, sRight);
+                    float facing = dot(dir, sunDir);
+                    float2 rUV = float2(dot(dir, sRight), dot(dir, sUp)) / max(facing, 0.18);
+                    float ang = atan2(rUV.y, rUV.x);
+                    float rn = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, float2(ang * 0.15915 + _Time.y * 0.002, 0.137)).r;
+                    float rn2 = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, float2(ang * 0.31830 - _Time.y * 0.001, 0.613)).g;
+                    float rays = pow(saturate(sin(ang * 9.0 + rn * 3.2 + rn2 * 1.4) * 0.5 + 0.5), 5.0);
+                    rays *= smoothstep(0.34, 0.76, rn * 0.60 + rn2 * 0.40);
+                    rays *= smoothstep(0.02, 0.24, facing);
+                    float rayMask = pow(saturate(facing), 7.0);
+                    sky += _SunColor.rgb * rays * rayMask * _SunRayStrength * sunVisible * 0.30;
+                }
 
                 // --- Луна ---
                 float moonVisible = saturate(moonDir.y * 8.0 + 0.25) * saturate(_NightAmount * 1.2);
@@ -352,26 +517,26 @@ Shader "TestIsland/ProceduralSkyClouds"
                     float2 windDir = float2(cos(windRad), sin(windRad));
                     float t = _Time.y * max(_CloudSpeed, 0.0001);
                     float evolve = _CloudEvolution;
-                    // Ветер «приходит» со стороны +windDir: облака сносятся в -windDir.
                     float2 windOffset = windDir * (t * 0.026);
 
                     CloudBankResult bank = EvaluateCloudBank(
-                        dir, baseUV, windOffset, evolve, sunDir, moonDir, _SunColor.rgb, _MoonColor.rgb, _SunsetColor.rgb,
+                        dir, baseUV, windOffset, evolve, sunDir, moonDir, _SunColor.rgb, _MoonColor.rgb,
                         _SunsetAmount, _SunIntensity, _CloudLightning, sunVisible, moonVisible,
                         _A_CloudCoverage, _A_CloudDensity, _A_CloudSoftness, _A_CloudOpacity, _A_CloudScale, _A_CloudDetail,
-                        _A_CirrusAmount, _A_SilverLining, _A_MammatusAmount, _A_PuffAmount, _A_SlotCloudDark.rgb, _A_SlotCloudLight.rgb);
+                        _A_CirrusAmount, _A_SilverLining, _A_MammatusAmount, _A_PuffAmount,
+                        _A_LayerAmount, _A_CumulusAmount, _A_AltocumulusAmount, _A_SlotCloudDark.rgb, _A_SlotCloudLight.rgb);
 
                     if (_BankMix > 0.001)
                     {
                         CloudBankResult nextBank = EvaluateCloudBank(
-                            dir, baseUV, windOffset, evolve, sunDir, moonDir, _SunColor.rgb, _MoonColor.rgb, _SunsetColor.rgb,
+                            dir, baseUV, windOffset, evolve, sunDir, moonDir, _SunColor.rgb, _MoonColor.rgb,
                             _SunsetAmount, _SunIntensity, _CloudLightning, sunVisible, moonVisible,
                             _B_CloudCoverage, _B_CloudDensity, _B_CloudSoftness, _B_CloudOpacity, _B_CloudScale, _B_CloudDetail,
-                            _B_CirrusAmount, _B_SilverLining, _B_MammatusAmount, _B_PuffAmount, _B_SlotCloudDark.rgb, _B_SlotCloudLight.rgb);
+                            _B_CirrusAmount, _B_SilverLining, _B_MammatusAmount, _B_PuffAmount,
+                            _B_LayerAmount, _B_CumulusAmount, _B_AltocumulusAmount, _B_SlotCloudDark.rgb, _B_SlotCloudLight.rgb);
 
                         // Линия смены погоды набегает со стороны горизонта +windDir (откуда дует ветер)
-                        // и проходит через зенит к противоположному горизонту: новые облака появляются
-                        // из-за горизонта с наветренной стороны, старые остаются с подветренной и уходят.
+                        // и проходит через зенит к противоположному горизонту.
                         float front = lerp(1.35, -1.35, _BankMix);
                         float s = dot(normalize(dir.xz + float2(0.00001, 0.00001)), windDir);
                         float maskB = smoothstep(front - 0.20, front + 0.20, s);

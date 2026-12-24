@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 633561358908799665}
+  - component: {fileID: 8052020266921090429}
   - component: {fileID: 5035074655881128045}
   m_Layer: 0
   m_Name: Animal_Bird
@@ -33,6 +34,27 @@ Transform:
   - {fileID: 9151503983633247599}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!135 &8052020266921090429
+SphereCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 798962667936085045}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Radius: 0.27
+  m_Center: {x: 0, y: 0.43, z: 0}
 --- !u!114 &5035074655881128045
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -48,8 +70,13 @@ MonoBehaviour:
   homeCenter: {x: 0, y: 0, z: 0}
   homeRadius: 40
   flySpeed: 5.2
-  perchWait: {x: 2.5, y: 8}
-  minFlightDistance: 6
+  perchWait: {x: 3, y: 9}
+  minFlightDistance: 5
+  soarChance: 0.65
+  soarSpeed: 7.5
+  soarDuration: {x: 7, y: 18}
+  soarAltitude: {x: 14, y: 30}
+  turnRate: 85
 --- !u!1 &952645684824678993
 GameObject:
   m_ObjectHideFlags: 0

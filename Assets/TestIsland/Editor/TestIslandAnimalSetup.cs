@@ -188,6 +188,64 @@ namespace Game.TestIsland.EditorTools
             Debug.Log($"[TestIslandAnimals] Созданы контроллеры ({controllers.Count}), префабы ({prefabs.Count}) и размещены {Placements.Length} объектов.");
         }
 
+        [MenuItem("Tools/TestIsland/Rebuild Birds Only")]
+        public static void RebuildBirdsOnly()
+        {
+            EnsureFolder(AnimalsRoot);
+            EnsureFolder(ControllersFolder);
+            EnsureFolder(PrefabsFolder);
+            EnsureFolder(AnimationsFolder);
+
+            ControllerDef controllerDef = ControllerDefs["Bird"];
+            SpeciesDef birdDef = null;
+            foreach (SpeciesDef def in SpeciesDefs)
+                if (def.Id == "Bird") birdDef = def;
+            if (birdDef == null)
+                throw new InvalidOperationException("[TestIslandAnimals] Не найдено описание вида Bird");
+
+            AnimatorController controller = BuildController(controllerDef);
+            BuildPrefab(birdDef, controller);
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+            string controllerPath = ControllersFolder + "/" + controllerDef.ControllerName + ".controller";
+            string prefabPath = PrefabsFolder + "/" + birdDef.PrefabName + ".prefab";
+            AssetDatabase.ImportAsset(controllerPath, ImportAssetOptions.ForceUpdate);
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+            AssetDatabase.ImportAsset(prefabPath, ImportAssetOptions.ForceUpdate);
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+            Debug.Log("[TestIslandAnimals] Птицы пересобраны: контроллер с Sit, префаб и клип сидения.");
+        }
+
+        /// <summary>
+        /// Добавляет в текущую сцену группу птиц у моста (сидят на перилах моста).
+        /// Не пересобирает остальных животных сцены.
+        /// </summary>
+        [MenuItem("Tools/TestIsland/Add Bridge Birds")]
+        public static void AddBridgeBirdsOnly()
+        {
+            Scene scene = SceneManager.GetActiveScene();
+            GameObject root = GameObject.Find(SceneRootName);
+            if (root == null)
+                throw new InvalidOperationException($"[TestIslandAnimals] В сцене нет {SceneRootName}");
+            if (root.transform.Find("Birds_Bridge") != null)
+                throw new InvalidOperationException("[TestIslandAnimals] Группа Birds_Bridge уже существует");
+
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabsFolder + "/Animal_Bird.prefab");
+            if (prefab == null)
+                throw new InvalidOperationException("[TestIslandAnimals] Не найден префаб Animal_Bird");
+
+            EnsureMaterials();
+            Transform group = CreateChild(root.transform, "Birds_Bridge").transform;
+            var bridgeBirds = new List<Placement>();
+            AddBirds(bridgeBirds, "Birds_Bridge", 383f, 272f, 4, 27f, 383f, 272f, 107);
+            foreach (Placement p in bridgeBirds)
+                PlaceAnimal(prefab, group, p);
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            Debug.Log($"[TestIslandAnimals] Добавлена группа Birds_Bridge ({bridgeBirds.Count} птиц).");
+        }
+
         // =====================================================================
         // Controller definitions (all clips of each species)
         // =====================================================================
@@ -575,13 +633,36 @@ namespace Game.TestIsland.EditorTools
                 AddAnimal(list, "Rabbit", $"Hare_Fields_{i + 1:00}", "Hares_Fields",
                     fieldHares[i].x, fieldHares[i].y, fieldsCenter.x, fieldsCenter.y, 26f, FieldsArea, i * 101f, 70 + i);
 
-            // --- Птицы (40) по лесу и территории, кроме болота ---
+            // --- Холмы за домом Знахаря: олени (4) ---
+            Vector2 healerDeerCenter = new Vector2(232f, 242f);
+            Vector2[] healerDeer =
+            {
+                new Vector2(230f, 228f), new Vector2(244f, 240f),
+                new Vector2(242f, 256f), new Vector2(224f, 252f)
+            };
+            for (int i = 0; i < healerDeer.Length; i++)
+                AddAnimal(list, "Deer", $"Deer_HealerHills_{i + 1:00}", "Deer_HealerHills",
+                    healerDeer[i].x, healerDeer[i].y, healerDeerCenter.x, healerDeerCenter.y, 18f, ForestArea, i * 71f, 34 + i * 2);
+
+            // --- Холмы за домом Знахаря: зайцы (5) ---
+            Vector2 healerHareCenter = new Vector2(230f, 246f);
+            Vector2[] healerHares =
+            {
+                new Vector2(212f, 246f), new Vector2(222f, 258f), new Vector2(248f, 246f),
+                new Vector2(236f, 232f), new Vector2(240f, 256f)
+            };
+            for (int i = 0; i < healerHares.Length; i++)
+                AddAnimal(list, "Rabbit", $"Hare_HealerHills_{i + 1:00}", "Hares_HealerHills",
+                    healerHares[i].x, healerHares[i].y, healerHareCenter.x, healerHareCenter.y, 20f, ForestArea, i * 97f, 72 + i);
+
+            // --- Птицы (44) по лесу и территории, кроме болота, плюс птицы у моста ---
             AddBirds(list, "Birds_Forest", 120f, 225f, 12, 55f, 120f, 225f, 101);
             AddBirds(list, "Birds_Hills", 110f, 400f, 7, 50f, 110f, 400f, 102);
             AddBirds(list, "Birds_Start", 100f, 140f, 6, 42f, 100f, 140f, 103);
             AddBirds(list, "Birds_Central", 255f, 195f, 5, 40f, 255f, 195f, 104);
             AddBirds(list, "Birds_Village", 470f, 250f, 5, 35f, 470f, 250f, 105);
             AddBirds(list, "Birds_Fields", 470f, 370f, 5, 35f, 470f, 370f, 106);
+            AddBirds(list, "Birds_Bridge", 383f, 272f, 4, 27f, 383f, 272f, 107);
 
             return list.ToArray();
         }
@@ -742,6 +823,205 @@ namespace Game.TestIsland.EditorTools
             return copy;
         }
 
+        // Поза сложенных крыльев для сидения: крыло убрано назад вдоль бока и прижато к телу.
+        private static readonly Vector3 BirdFoldWingDir = new Vector3(-0.15f, -0.25f, -0.95f);
+        private static readonly Vector3 BirdFoldTipDir = new Vector3(-0.05f, -0.35f, -0.93f);
+        private const float BirdFoldTwist = -60f;
+
+        /// <summary>
+        /// Создаёт зацикленный клип сидения птицы (сложенные крылья + лёгкие повороты
+        /// головы, покачивание хвоста и редкая чистка крыла). В исходном FBX клипа
+        /// сидения нет, поэтому поза собирается из кадра сложенного полёта.
+        /// </summary>
+        private static AnimationClip CreateBirdSitClip(ControllerDef def)
+        {
+            string fbxPath = AssetRoot + "/MaekoFlock/Starling/Starling.fbx";
+            string sourcePrefabPath = AssetRoot + "/MaekoFlock/Starling/Starling.prefab";
+            AnimationClip flyClip = LoadClip(fbxPath, "Starling Flock Bird_rig|Maeko_Fly");
+            GameObject sourcePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(sourcePrefabPath);
+            if (flyClip == null || sourcePrefab == null)
+                throw new InvalidOperationException("[TestIslandAnimals] Не удалось собрать клип сидения птицы");
+
+            string path = AnimationsFolder + "/" + def.ControllerName + "_Sit_Loop.anim";
+            if (File.Exists(path)) AssetDatabase.DeleteAsset(path);
+
+            GameObject temp = UnityEngine.Object.Instantiate(sourcePrefab);
+            temp.transform.position = Vector3.zero;
+            temp.transform.rotation = Quaternion.identity;
+            Transform root = temp.transform;
+            try
+            {
+                flyClip.SampleAnimation(temp, flyClip.length * 0.999f);
+
+                Transform rig = null, wingL = null, wingR = null, tipL = null, tipR = null;
+                foreach (Transform t in temp.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name == "Starling Flock Bird_rig") rig = t;
+                    else if (t.name == "Wing.L") wingL = t;
+                    else if (t.name == "Wing.R") wingR = t;
+                    else if (t.name == "WingTip.L") tipL = t;
+                    else if (t.name == "WingTip.R") tipR = t;
+                }
+                if (rig == null || wingL == null || wingR == null || tipL == null || tipR == null)
+                    throw new InvalidOperationException("[TestIslandAnimals] Не найдены кости крыльев птицы");
+
+                Quaternion rootRot = root.rotation;
+                Vector3 wl = BirdFoldWingDir.normalized;
+                Vector3 tl = BirdFoldTipDir.normalized;
+                Vector3 wr = new Vector3(-wl.x, wl.y, wl.z);
+                Vector3 tr = new Vector3(-tl.x, tl.y, tl.z);
+
+                wingL.rotation = Quaternion.FromToRotation(wingL.up, rootRot * wl) * wingL.rotation;
+                wingL.rotation = Quaternion.AngleAxis(BirdFoldTwist, rootRot * wl) * wingL.rotation;
+                tipL.rotation = Quaternion.FromToRotation(tipL.up, rootRot * tl) * tipL.rotation;
+                wingR.rotation = Quaternion.FromToRotation(wingR.up, rootRot * wr) * wingR.rotation;
+                wingR.rotation = Quaternion.AngleAxis(-BirdFoldTwist, rootRot * wr) * wingR.rotation;
+                tipR.rotation = Quaternion.FromToRotation(tipR.up, rootRot * tr) * tipR.rotation;
+
+                var bones = new List<Transform>();
+                CollectBoneTransforms(rig, bones);
+                string[] paths = new string[bones.Count];
+                Quaternion[] baseRot = new Quaternion[bones.Count];
+                for (int i = 0; i < bones.Count; i++)
+                {
+                    paths[i] = AnimationUtility.CalculateTransformPath(bones[i], root);
+                    baseRot[i] = bones[i].localRotation;
+                }
+
+                const float duration = 4f;
+                const int fps = 30;
+                int keyCount = Mathf.RoundToInt(duration * fps) + 1;
+                float w = 2f * Mathf.PI / duration;
+
+                var clip = new AnimationClip();
+                clip.name = def.ControllerName + "_Sit_Loop";
+                clip.frameRate = fps;
+                clip.legacy = false;
+                clip.wrapMode = WrapMode.Loop;
+
+                for (int bi = 0; bi < bones.Count; bi++)
+                {
+                    string boneName = bones[bi].name;
+                    var cx = new AnimationCurve();
+                    var cy = new AnimationCurve();
+                    var cz = new AnimationCurve();
+                    var cw = new AnimationCurve();
+                    for (int k = 0; k < keyCount; k++)
+                    {
+                        float t = k / (float)fps;
+                        Quaternion rot = baseRot[bi];
+                        Quaternion delta = Quaternion.identity;
+                        switch (boneName)
+                        {
+                            case "Body":
+                                delta = Quaternion.Euler(
+                                    1.2f * Mathf.Sin(2f * w * t + 0.5f),
+                                    3.2f * Mathf.Sin(w * t + 0.9f),
+                                    1.4f * Mathf.Sin(2f * w * t + 0.2f));
+                                break;
+                            case "Neck":
+                                delta = Quaternion.Euler(
+                                    2.5f * Mathf.Sin(2f * w * t + 0.3f) + 1.2f * Mathf.Sin(3f * w * t),
+                                    6.0f * Mathf.Sin(w * t + 0.4f) + 1.5f * Mathf.Sin(3f * w * t + 1.1f),
+                                    1.5f * Mathf.Sin(w * t + 0.8f));
+                                break;
+                            case "Head":
+                                delta = Quaternion.Euler(
+                                    4.5f * Mathf.Sin(2f * w * t + 0.9f) + 2.0f * Mathf.Sin(4f * w * t + 0.2f)
+                                        + 3f * PeriodicBump(t, 3.1f, 0.18f, duration),
+                                    11f * Mathf.Sin(w * t + 0.6f) + 4f * Mathf.Sin(3f * w * t + 0.4f),
+                                    2.0f * Mathf.Sin(2f * w * t + 1.3f));
+                                break;
+                            case "Tail":
+                                delta = Quaternion.Euler(
+                                    4.5f * Mathf.Sin(w * t + 1.4f) + 2.5f * Mathf.Sin(3f * w * t + 0.3f)
+                                        + 6f * PeriodicBump(t, 2.65f, 0.16f, duration),
+                                    3f * Mathf.Sin(2f * w * t + 0.7f),
+                                    1.5f * Mathf.Sin(2f * w * t));
+                                break;
+                            case "Wing.L":
+                                delta = Quaternion.Euler(
+                                    1.0f * Mathf.Sin(w * t + 0.4f),
+                                    1.0f * Mathf.Sin(2f * w * t),
+                                    1.8f * Mathf.Sin(w * t + 0.8f) + 4f * PeriodicBump(t, 2.2f, 0.3f, duration));
+                                break;
+                            case "Wing.R":
+                                delta = Quaternion.Euler(
+                                    1.0f * Mathf.Sin(w * t + 0.4f),
+                                    -1.0f * Mathf.Sin(2f * w * t),
+                                    -1.8f * Mathf.Sin(w * t + 0.8f) - 4f * PeriodicBump(t, 2.2f, 0.3f, duration));
+                                break;
+                            case "WingTip.L":
+                                delta = Quaternion.Euler(
+                                    1.2f * Mathf.Sin(w * t + 1.1f),
+                                    1.5f * Mathf.Sin(2f * w * t + 0.5f) + 4f * PeriodicBump(t, 2.2f, 0.3f, duration),
+                                    1.2f * Mathf.Sin(w * t + 0.3f));
+                                break;
+                            case "WingTip.R":
+                                delta = Quaternion.Euler(
+                                    1.2f * Mathf.Sin(w * t + 1.1f),
+                                    -1.5f * Mathf.Sin(2f * w * t + 0.5f) - 4f * PeriodicBump(t, 2.2f, 0.3f, duration),
+                                    -1.2f * Mathf.Sin(w * t + 0.3f));
+                                break;
+                        }
+                        rot = rot * delta;
+                        cx.AddKey(t, rot.x);
+                        cy.AddKey(t, rot.y);
+                        cz.AddKey(t, rot.z);
+                        cw.AddKey(t, rot.w);
+                    }
+                    SmoothCurve(cx);
+                    SmoothCurve(cy);
+                    SmoothCurve(cz);
+                    SmoothCurve(cw);
+                    AnimationUtility.SetEditorCurve(clip,
+                        new EditorCurveBinding { path = paths[bi], propertyName = "m_LocalRotation.x", type = typeof(Transform) }, cx);
+                    AnimationUtility.SetEditorCurve(clip,
+                        new EditorCurveBinding { path = paths[bi], propertyName = "m_LocalRotation.y", type = typeof(Transform) }, cy);
+                    AnimationUtility.SetEditorCurve(clip,
+                        new EditorCurveBinding { path = paths[bi], propertyName = "m_LocalRotation.z", type = typeof(Transform) }, cz);
+                    AnimationUtility.SetEditorCurve(clip,
+                        new EditorCurveBinding { path = paths[bi], propertyName = "m_LocalRotation.w", type = typeof(Transform) }, cw);
+                }
+
+                AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
+                settings.loopTime = true;
+                settings.loopBlend = false;
+                settings.startTime = 0f;
+                settings.stopTime = duration;
+                AnimationUtility.SetAnimationClipSettings(clip, settings);
+                clip.wrapMode = WrapMode.Loop;
+
+                AssetDatabase.CreateAsset(clip, path);
+                EditorUtility.SetDirty(clip);
+                return clip;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(temp);
+            }
+        }
+
+        private static void CollectBoneTransforms(Transform t, List<Transform> list)
+        {
+            list.Add(t);
+            for (int i = 0; i < t.childCount; i++)
+                CollectBoneTransforms(t.GetChild(i), list);
+        }
+
+        private static float PeriodicBump(float t, float center, float halfWidth, float period)
+        {
+            float dt = Mathf.Repeat(t - center + period * 0.5f, period) - period * 0.5f;
+            if (Mathf.Abs(dt) >= halfWidth) return 0f;
+            return 0.5f + 0.5f * Mathf.Cos(Mathf.PI * dt / halfWidth);
+        }
+
+        private static void SmoothCurve(AnimationCurve curve)
+        {
+            for (int i = 0; i < curve.length; i++)
+                curve.SmoothTangents(i, 0f);
+        }
+
         private static AnimatorController BuildController(ControllerDef def)
         {
             string path = $"{ControllersFolder}/{def.ControllerName}.controller";
@@ -753,7 +1033,8 @@ namespace Game.TestIsland.EditorTools
                 AnimatorStateMachine sm = controller.layers[0].stateMachine;
                 var flyClip = CreateLoopingClip(def.ControllerName, 0, "Fly", def.Locomotion[0].AssetPath, def.Locomotion[0].ClipName);
                 var glideClip = CreateLoopingClip(def.ControllerName, 1, "Glide", def.Extras[0].AssetPath, def.Extras[0].ClipName);
-                if (flyClip == null || glideClip == null)
+                var sitClip = CreateBirdSitClip(def);
+                if (flyClip == null || glideClip == null || sitClip == null)
                     throw new InvalidOperationException($"[TestIslandAnimals] Не найдены клипы птицы {def.ControllerName}");
 
                 AnimatorState fly = sm.AddState("Fly", new Vector3(300f, 100f, 0f));
@@ -762,9 +1043,13 @@ namespace Game.TestIsland.EditorTools
                 AnimatorState glide = sm.AddState("Glide", new Vector3(300f, 230f, 0f));
                 glide.motion = glideClip;
                 glide.speed = 1f;
+                AnimatorState sit = sm.AddState("Sit", new Vector3(300f, 360f, 0f));
+                sit.motion = sitClip;
+                sit.speed = 1f;
                 sm.defaultState = fly;
                 EditorUtility.SetDirty(fly);
                 EditorUtility.SetDirty(glide);
+                EditorUtility.SetDirty(sit);
             }
             else
             {
@@ -885,29 +1170,29 @@ namespace Game.TestIsland.EditorTools
             if (def.IsBird)
             {
                 root.layer = 0;
+                var birdCollider = root.AddComponent<SphereCollider>();
+                birdCollider.isTrigger = false;
+                birdCollider.center = new Vector3(0f, 0.43f, 0f);
+                birdCollider.radius = 0.27f;
                 var bird = root.AddComponent<BirdFlight>();
                 var so = new SerializedObject(bird);
                 so.FindProperty("homeCenter").vector3Value = Vector3.zero;
                 so.FindProperty("homeRadius").floatValue = def.RoamRadius;
                 so.FindProperty("flySpeed").floatValue = 5.2f;
-                so.FindProperty("perchWait").vector2Value = new Vector2(2.5f, 8f);
-                so.FindProperty("minFlightDistance").floatValue = 6f;
+                so.FindProperty("perchWait").vector2Value = new Vector2(3f, 9f);
+                so.FindProperty("minFlightDistance").floatValue = 5f;
+                so.FindProperty("soarChance").floatValue = 0.65f;
+                so.FindProperty("soarSpeed").floatValue = 7.5f;
+                so.FindProperty("soarDuration").vector2Value = new Vector2(7f, 18f);
+                so.FindProperty("soarAltitude").vector2Value = new Vector2(14f, 30f);
+                so.FindProperty("turnRate").floatValue = 85f;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
             else
             {
                 root.layer = 7;
                 Bounds bounds = ComputeRendererBounds(visual);
-                float maxXZ = Mathf.Max(bounds.size.x, bounds.size.z);
-                float radius = Mathf.Clamp(maxXZ * 0.30f, 0.1f, 0.95f);
-                float height = Mathf.Max(bounds.size.y + 0.05f, radius * 2f);
-
-                var collider = root.AddComponent<CapsuleCollider>();
-                collider.isTrigger = true;
-                collider.direction = 1;
-                collider.center = bounds.center;
-                collider.radius = radius;
-                collider.height = height;
+                AddAnimalBodyCollider(root, def, bounds);
 
                 var health = root.AddComponent<AnimalHealth>();
                 var hso = new SerializedObject(health);
@@ -966,6 +1251,30 @@ namespace Game.TestIsland.EditorTools
             return prefab;
         }
 
+        /// <summary>
+        /// Подбирает коллайдер по силуэту животного: вытянутая горизонтальная капсула вдоль корпуса
+        /// для четвероногих и сфера для компактной курицы.
+        /// </summary>
+        private static void AddAnimalBodyCollider(GameObject root, SpeciesDef def, Bounds bounds)
+        {
+            if (def.SpeciesEnum == AnimalSpecies.Chicken)
+            {
+                var sphere = root.AddComponent<SphereCollider>();
+                sphere.isTrigger = false;
+                sphere.center = bounds.center;
+                sphere.radius = Mathf.Max(0.08f, Mathf.Max(bounds.size.x, bounds.size.z) * 0.42f);
+                return;
+            }
+
+            var capsule = root.AddComponent<CapsuleCollider>();
+            capsule.isTrigger = false;
+            capsule.direction = 2; // вдоль продольной оси тела (Z)
+            float radius = Mathf.Clamp(Mathf.Min(bounds.size.x, bounds.size.y * 0.7f) * 0.5f, 0.05f, 1.2f);
+            capsule.radius = radius;
+            capsule.height = Mathf.Max(bounds.size.z, radius * 2f + 0.01f);
+            capsule.center = bounds.center;
+        }
+
         private static Bounds ComputeRendererBounds(GameObject go)
         {
             Renderer[] renderers = go.GetComponentsInChildren<Renderer>(true);
@@ -1012,6 +1321,7 @@ namespace Game.TestIsland.EditorTools
 
             Transform villageAnchor = CreateAnchor(anchorsRoot, "ZoneAnchor_Village", 472f, 247f);
             Transform forestAnchor = CreateAnchor(anchorsRoot, "ZoneAnchor_Forest", 120f, 225f);
+            Transform healerHillsAnchor = CreateAnchor(anchorsRoot, "ZoneAnchor_HealerHills", 232f, 246f);
             Transform hillsAnchor = CreateAnchor(anchorsRoot, "ZoneAnchor_Hills", 110f, 400f);
             Transform startAnchor = CreateAnchor(anchorsRoot, "ZoneAnchor_StartDescent", 100f, 140f);
             Transform southAnchor = CreateAnchor(anchorsRoot, "ZoneAnchor_SouthHills", 480f, 175f);
@@ -1019,6 +1329,7 @@ namespace Game.TestIsland.EditorTools
 
             CreateNavZone(zonesRoot, "NavMeshZone_AnimalVillage", villageAnchor, 110f, 2.5f, VillageArea);
             CreateNavZone(zonesRoot, "NavMeshZone_AnimalForest", forestAnchor, 120f, 2.5f, ForestArea);
+            CreateNavZone(zonesRoot, "NavMeshZone_AnimalHealerHills", healerHillsAnchor, 120f, 2.5f, ForestArea);
             CreateNavZone(zonesRoot, "NavMeshZone_AnimalHills", hillsAnchor, 120f, 2.5f, HillsArea);
             CreateNavZone(zonesRoot, "NavMeshZone_AnimalStartDescent", startAnchor, 120f, 2.5f, StartDescentArea);
             CreateNavZone(zonesRoot, "NavMeshZone_AnimalSouthHills", southAnchor, 120f, 2.5f, SouthHillsArea);

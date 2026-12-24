@@ -204,6 +204,9 @@ GameObject:
   - component: {fileID: 993290487494469769}
   - component: {fileID: 4987395397000493527}
   - component: {fileID: 4188528199854171737}
+  - component: {fileID: 3145684516378369776}
+  - component: {fileID: 7568649462273007400}
+  - component: {fileID: 8264483886229869238}
   m_Layer: 0
   m_Name: NPC_Gnida
   m_TagString: Untagged
@@ -316,6 +319,7 @@ MonoBehaviour:
   loopStops: []
   routeWaypoints: []
   triggerDistance: 2
+  autoTriggerOnProximity: 1
   walkSpeed: 1.35
   arrivalDistance: 0.3
   rotationSpeed: 300
@@ -324,6 +328,65 @@ MonoBehaviour:
   navAreaIndex: -1
   animator: {fileID: 8810971261765440203}
   agent: {fileID: 993290487494469769}
+--- !u!114 &3145684516378369776
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 955920498059295028}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10fd5771db5f4264ab8df509f178df45, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.RPG::Game.RPG.EnemyHealth
+  data: {fileID: 11400000, guid: 6214f6df9a2e67241b848a6651815495, type: 2}
+--- !u!114 &7568649462273007400
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 955920498059295028}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e2a6123d41687484ba127b92c4528a67, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.RPG::Game.RPG.EnemyAI
+  data: {fileID: 11400000, guid: 6214f6df9a2e67241b848a6651815495, type: 2}
+  healthBarPrefab: {fileID: 7866988249023292689, guid: 395f680ba2fb4514c90e54776af0475d, type: 3}
+--- !u!114 &8264483886229869238
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 955920498059295028}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 54e3f64db58962f48bce62ad0bf854ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.TestIsland.TestIslandNpcCombat
+  npcId: gnida
+  combatTriggerFlags:
+  - gnida_jacket_fight_started
+  - gnida_robe_attack
+  - gnida_caught_off_guard
+  - gnida_attack_started
+  - gnida_fight_started
+  deathFlagBeforeEnlightenment: gnida_dead_before_enlightenment
+  deathFlagAfterEnlightenment: gnida_killed_after_enlightenment
+  defeatFlag: gnida_defeated
+  deathEventId: gnida_defeated
+  health: {fileID: 3145684516378369776}
+  enemyAI: {fileID: 7568649462273007400}
+  imitator: {fileID: 4188528199854171737}
+  interactable: {fileID: 0}
+  dialogueGate: {fileID: 0}
+  agent: {fileID: 993290487494469769}
+  animator: {fileID: 8810971261765440203}
+  hostileOnStart: 0
+  hostileLayer: 7
 --- !u!1 &1017360897450698109
 GameObject:
   m_ObjectHideFlags: 0

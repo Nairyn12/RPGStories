@@ -1,0 +1,98 @@
+FILE: Бланк жюри - Кубок Деда Мороза 24.docx
+page 21.00x29.70 margins 1.50/1.50/0.50/0.50
+Normal style: font=None size=None
+P00 align=CENTER (1) first=None left=None line=1.0 before=None after=None :: «Фестиваль на Кубок Деда Мороза 202»[Times New Roman+16pt+B] | «5»[Times New Roman+16pt+B]
+P01 align=CENTER (1) first=None left=None line=1.0 before=None after=None :: «Гремячей Юниор-лиги КВН г. Пскова»[Times New Roman+16pt+B] | « »[Times New Roman+16pt+B]
+P02 align=CENTER (1) first=None left=None line=1.0 before=None after=None :: «Тема сезона: »[Times New Roman+14pt+B] | ««»[Times New Roman+14pt+B] | «История»[Times New Roman+14pt+B] | «»»[Times New Roman+14pt+B] | « + Новый год»[Times New Roman+14pt+B]
+P03 align=CENTER (1) first=None left=None line=1.0 before=None after=None :: 
+P04 align=None first=None left=None line=None before=None after=None :: «НОМИНАЦИИ»[Times New Roman+12pt]
+P05 align=None first=None left=None line=None before=None after=None :: «Лучший актер__________________________________________________»[Times New Roman+12pt]
+P06 align=None first=None left=None line=None before=None after=None :: «Лучшая актриса________________________________________________»[Times New Roman+12pt]
+P07 align=None first=None left=None line=None before=None after=None :: «Приз симпатий жюри___________________________________________»[Times New Roman+12pt]
+P08 align=None first=None left=None line=None before=None after=None :: «Член жюри »[Times New Roman+14pt+B] | «___________________________________/__________________»[Times New Roman+B]
+TABLE 0 14x2 style=Table Grid
+ R0
+  C0 w=4.94cm
+   P0 align=CENTER (1) first=None line=None :: «Кубок Деда Мороза - команды»[Times New Roman+14pt+B]
+  C1 w=13.75cm
+   P0 align=CENTER (1) first=None line=None :: «Результат»[Times New Roman+14pt+B]
+ R1
+  C0 w=4.94cm
+   P0 align=CENTER (1) first=None line=None :: «Выпускники – Сборная Альтера – вне конкурса»[Times New Roman+14pt]
+  C1 w=13.75cm
+   P0 align=None first=None line=None :: 
+ R2
+  C0 w=4.94cm
+   P0 align=CENTER (1) first=None line=None :: «Выпускники – Дорожножелезники – вне конкурса»[Times New Roman+14pt]
+  C1 w=13.75cm
+   P0 align=None first=None line=None :: 
+ R3
+  C0 w=4.94cm
+   P0 align=CENTER (1) first=None line=None :: «В рамочку и на стеночку»[Times New Roman+13pt] | « –»[Times New Roman+13pt] | « »[Times New Roman+13pt]
+   P1 align=CENTER (1) first=None line=None :: «вне»[Times New Roman+13pt] | « »[Times New Roman+13pt] | «конкурса»[Times New Roman+13pt]
+  C1 w=13.75cm
+   P0 align=None first=None line=None :: 
+ R4
+  C0 w=4.94cm
+   P0 align=CENTER (1) first=None line=None :: ««Биткоины Кикоина» Сборная 1й школы – »[Times New Roman+12pt]
+   P1 align=CENTER (1) first=None line=None :: «в  конкурсе»[Times New Roman+12pt]
+  C1 w=13.75cm
+   P0 align=None first=None line=None :: 
+ R5
+  C0 w=4.94cm
+   P0 align=CENTER (1) first=None line=None :: «Сборная ППК – »[Times New Roman+12pt]
+   P1 align=CENTER (1) first=None line=None :: «в конкурсе»[Times New Roman+12pt]
+   P2 align=CENTER (1) first=None line=None :: 
+  C1 w=13.75cm
+   P0 align=None first=None line=None :: 
+ R6
+  C0 w=4.94cm
+   P0 align=CENTER (1) first=None line=None :: «Сборная 22»[Times New Roman+12pt] | «го»[Times New Roman+12pt] | « Лицея «Фикусы»»[Times New Roman+12pt]
+   P1 align=CENTER (1) first=None line=None :: «(ДЦ «Надежда»)»[Times New Roman+12pt]
+  C1 w=13.75cm
+   P0 align=None first=None line=None :: 
+ R7
+  C0 w=4.94cm
+   P0 align=CENTER (1) first=None line=None :: «Сборная »[Times New Roman+12pt] | «Псковского гуманитарного лицея – »[Times New Roman+12pt]
+   P1 align=CENTER (1) first=None line=None :: «в »[Times New Roman+12pt] | «конкурсе»[Times New Roman+12pt]
+  C1 w=13.75cm
+   P0 align=None first=None line=None :: 
+ R8
+  C0 w=4.94cm
+   P0 align=CENTER (1) first=None line=None :: «Сборная 20го ЕМЛ »[Times New Roman+12pt] | ««Звездный час»»[Times New Roman+12pt] | « - »[Times New Roman+12pt]
+   P1 align=CENTER (1) first=None line=None :: «в»[Times New Roman+12pt] | « »[Times New Roman+12pt] | « конкурсе»[Times New Roman+12pt]
+  C1 w=13.75cm
+   P0 align=None first=None line=None :: 
+ R9
+  C0 w=4.94cm
+   P0 align=CENTER (1) first=None line=None :: «Сборная ПТЛ – »[Times New Roman+12pt]
+   P1 align=CENTER (1) first=None line=None :: «в»[Times New Roman+12pt] | « »[Times New Roman+12pt] | « конкурсе»[Times New Roman+12pt]
+   P2 align=CENTER (1) first=None line=None :: 
+  C1 w=13.75cm
+   P0 align=None first=None line=None :: 
+ R10
+  C0 w=4.94cm
+   P0 align=CENTER (1) first=None line=None :: «Сборная Альтера – в конкурсе»[Times New Roman+12pt]
+   P1 align=CENTER (1) first=None line=None :: 
+  C1 w=13.75cm
+   P0 align=None first=None line=None :: 
+ R11
+  C0 w=4.94cm
+   P0 align=CENTER (1) first=None line=None :: «Сборная Лицея»[Times New Roman+12pt] | « Развития»[Times New Roman+12pt] | « – в конкурсе»[Times New Roman+12pt]
+   P1 align=CENTER (1) first=None line=None :: 
+  C1 w=13.75cm
+   P0 align=None first=None line=None :: 
+ R12
+  C0 w=4.94cm
+   P0 align=CENTER (1) first=None line=None :: «Сборная 10го Лицея – »[Times New Roman+12pt]
+   P1 align=CENTER (1) first=None line=None :: «в конкурсе»[Times New Roman+12pt]
+   P2 align=CENTER (1) first=None line=None :: 
+  C1 w=13.75cm
+   P0 align=None first=None line=None :: 
+ R13
+  C0 w=4.94cm
+   P0 align=CENTER (1) first=None line=None :: «Команда КВН «Вояж» - в конкурсе»[Times New Roman+12pt]
+   P1 align=CENTER (1) first=None line=None :: 
+  C1 w=13.75cm
+   P0 align=None first=None line=None :: 
+

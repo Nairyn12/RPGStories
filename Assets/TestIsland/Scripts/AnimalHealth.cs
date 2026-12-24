@@ -16,6 +16,7 @@ namespace Game.TestIsland
 
         private AnimalWanderer _owner;
         private Collider _hitCollider;
+        private Collider[] _colliders;
         private float _currentHealth;
         private bool _dead;
         private float _deathTime;
@@ -30,6 +31,7 @@ namespace Game.TestIsland
         {
             _owner = GetComponent<AnimalWanderer>();
             _hitCollider = GetComponent<Collider>();
+            _colliders = GetComponentsInChildren<Collider>(true);
             _currentHealth = maxHealth;
         }
 
@@ -60,7 +62,15 @@ namespace Game.TestIsland
             {
                 _dead = true;
                 _deathTime = Time.time;
-                if (_hitCollider != null) _hitCollider.enabled = false;
+                if (_colliders != null)
+                {
+                    for (int i = 0; i < _colliders.Length; i++)
+                        if (_colliders[i] != null) _colliders[i].enabled = false;
+                }
+                else if (_hitCollider != null)
+                {
+                    _hitCollider.enabled = false;
+                }
                 if (_owner != null) _owner.HandleDeath(source);
                 AnimalWorld.NotifyDeath(_owner);
                 return;

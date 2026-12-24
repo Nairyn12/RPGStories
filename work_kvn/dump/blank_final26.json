@@ -1,0 +1,940 @@
+{
+ "sections": [
+  {
+   "page_w": 10692130,
+   "page_h": 7560310,
+   "left": 720090,
+   "right": 720090,
+   "top": 540385,
+   "bottom": 360045,
+   "orientation": "LANDSCAPE (1)",
+   "header": [
+    ""
+   ],
+   "footer": [
+    ""
+   ]
+  }
+ ],
+ "paragraphs": [
+  {
+   "i": 0,
+   "text": "I ПОЛУФИНАЛ ШКОЛЬНОГО СЕЗОНА 2025-2026",
+   "style": "Normal",
+   "align": "CENTER (1)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": null,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "I",
+     "font": "Times New Roman",
+     "size": 16.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 16.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "ПОЛУФИНАЛ",
+     "font": "Times New Roman",
+     "size": 16.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " ШКОЛЬНОГО СЕЗОНА 202",
+     "font": "Times New Roman",
+     "size": 16.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "5",
+     "font": "Times New Roman",
+     "size": 16.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "-202",
+     "font": "Times New Roman",
+     "size": 16.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "6",
+     "font": "Times New Roman",
+     "size": 16.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 1,
+   "text": "«ИСТОРИЯ»",
+   "style": "Normal",
+   "align": "CENTER (1)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": null,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "«",
+     "font": "Times New Roman",
+     "size": 16.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "ИСТОРИЯ",
+     "font": "Times New Roman",
+     "size": 16.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "»",
+     "font": "Times New Roman",
+     "size": 16.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 2,
+   "text": "ГРЕМЯЧАЯ ЛИГА КВН (ПСКОВ)",
+   "style": "Normal",
+   "align": "CENTER (1)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": null,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "ГРЕМЯЧАЯ ЛИГА КВН (ПСКОВ)",
+     "font": "Times New Roman",
+     "size": 16.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 3,
+   "text": "",
+   "style": "Normal",
+   "align": "CENTER (1)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": null,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 4,
+   "text": "",
+   "style": "Normal",
+   "align": null,
+   "before": null,
+   "after": null,
+   "line": null,
+   "first": null,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 5,
+   "text": "Член жюри ___________________________________/__________________",
+   "style": "Normal",
+   "align": null,
+   "before": null,
+   "after": null,
+   "line": null,
+   "first": null,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Член жюри",
+     "font": "Times New Roman",
+     "size": 14.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " ",
+     "font": null,
+     "size": 14.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "___________________________________/__________________",
+     "font": null,
+     "size": null,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  }
+ ],
+ "tables": [
+  {
+   "rows": 5,
+   "cols": 5,
+   "style": "Table Grid",
+   "cells": [
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "Конкурс\\Команда",
+       "width": 1329055,
+       "paras": [
+        {
+         "text": "Конкурс\\Команда",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Конкурс\\Команда",
+           "font": "Times New Roman",
+           "size": 14.0,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "Джекпот, \nСборная Лицея «Развитие» \nи ДЦ «Надежда»",
+       "width": 1890395,
+       "paras": [
+        {
+         "text": "Джекпот, ",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Джекпот, ",
+           "font": "Times New Roman",
+           "size": null,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "Сборная Лицея «Развитие» ",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Сборная Лицея «Развитие» ",
+           "font": "Times New Roman",
+           "size": null,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "и ДЦ «Надежда»",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "и ДЦ «Надежда»",
+           "font": "Times New Roman",
+           "size": null,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "Сборная Альтера, \nСборная ДЦ «Надежда»",
+       "width": 2168525,
+       "paras": [
+        {
+         "text": "Сборная Альтера, ",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Сборная Альтера, ",
+           "font": "Times New Roman",
+           "size": null,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "Сборная ДЦ «Надежда»",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Сборная ДЦ «Надежда»",
+           "font": "Times New Roman",
+           "size": null,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "Фикусы, \nСборная ПТПЛ № 22 \nи ДЦ «Надежда»",
+       "width": 2190115,
+       "paras": [
+        {
+         "text": "Фикусы, ",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Фикусы, ",
+           "font": "Times New Roman",
+           "size": null,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "Сборная ПТПЛ № 22 ",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Сборная ПТПЛ № 22 ",
+           "font": "Times New Roman",
+           "size": null,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "и ДЦ «Надежда»",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "и ДЦ «Надежда»",
+           "font": "Times New Roman",
+           "size": null,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "Вояж,\nСборная ДЦ «Надежда»",
+       "width": 2032000,
+       "paras": [
+        {
+         "text": "Вояж,",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Вояж,",
+           "font": "Times New Roman",
+           "size": null,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "Сборная ДЦ «Надежда»",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Сборная ДЦ «Надежда»",
+           "font": "Times New Roman",
+           "size": null,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": 742950,
+     "cells": [
+      {
+       "text": "\n\n\nПриветствие\n\n\n",
+       "width": 1329055,
+       "paras": [
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        },
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        },
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        },
+        {
+         "text": "Приветствие",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Приветствие",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        },
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        },
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 1890395,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 2168525,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 2190115,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 2032000,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "\nРазминка (с жюри, с залом, с залом статуи)\n",
+       "width": 1329055,
+       "paras": [
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        },
+        {
+         "text": "Разминка (с жюри, с залом, с залом статуи)",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Разминка (с жюри, с залом, с залом статуи)",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 1890395,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 2168525,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 2190115,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 2032000,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": 895985,
+     "cells": [
+      {
+       "text": "\nВидеоклип",
+       "width": 1329055,
+       "paras": [
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        },
+        {
+         "text": "Видеоклип",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Видеоклип",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 1890395,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 2168525,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 2190115,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 2032000,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "\nИтоги:\n",
+       "width": 1329055,
+       "paras": [
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        },
+        {
+         "text": "Итоги:",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Итоги:",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 1890395,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 2168525,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 2190115,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 2032000,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

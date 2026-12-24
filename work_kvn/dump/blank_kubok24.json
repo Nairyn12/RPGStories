@@ -1,0 +1,1256 @@
+{
+ "sections": [
+  {
+   "page_w": 7560310,
+   "page_h": 10692130,
+   "left": 540385,
+   "right": 539750,
+   "top": 180340,
+   "bottom": 180340,
+   "orientation": "PORTRAIT (0)",
+   "header": [
+    ""
+   ],
+   "footer": [
+    ""
+   ]
+  }
+ ],
+ "paragraphs": [
+  {
+   "i": 0,
+   "text": "Фестиваль на Кубок Деда Мороза 2025",
+   "style": "Normal",
+   "align": "CENTER (1)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": null,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Фестиваль на Кубок Деда Мороза 202",
+     "font": "Times New Roman",
+     "size": 16.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "5",
+     "font": "Times New Roman",
+     "size": 16.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 1,
+   "text": "Гремячей Юниор-лиги КВН г. Пскова ",
+   "style": "Normal",
+   "align": "CENTER (1)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": null,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Гремячей Юниор-лиги КВН г. Пскова",
+     "font": "Times New Roman",
+     "size": 16.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 16.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 2,
+   "text": "Тема сезона: «История» + Новый год",
+   "style": "Normal",
+   "align": "CENTER (1)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": null,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Тема сезона: ",
+     "font": "Times New Roman",
+     "size": 14.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "«",
+     "font": "Times New Roman",
+     "size": 14.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "История",
+     "font": "Times New Roman",
+     "size": 14.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "»",
+     "font": "Times New Roman",
+     "size": 14.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " + Новый год",
+     "font": "Times New Roman",
+     "size": 14.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 3,
+   "text": "",
+   "style": "Normal",
+   "align": "CENTER (1)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": null,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 4,
+   "text": "НОМИНАЦИИ",
+   "style": "Normal",
+   "align": null,
+   "before": null,
+   "after": null,
+   "line": null,
+   "first": null,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "НОМИНАЦИИ",
+     "font": "Times New Roman",
+     "size": 12.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 5,
+   "text": "Лучший актер__________________________________________________",
+   "style": "Normal",
+   "align": null,
+   "before": null,
+   "after": null,
+   "line": null,
+   "first": null,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Лучший актер__________________________________________________",
+     "font": "Times New Roman",
+     "size": 12.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 6,
+   "text": "Лучшая актриса________________________________________________",
+   "style": "Normal",
+   "align": null,
+   "before": null,
+   "after": null,
+   "line": null,
+   "first": null,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Лучшая актриса________________________________________________",
+     "font": "Times New Roman",
+     "size": 12.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 7,
+   "text": "Приз симпатий жюри___________________________________________",
+   "style": "Normal",
+   "align": null,
+   "before": null,
+   "after": null,
+   "line": null,
+   "first": null,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Приз симпатий жюри___________________________________________",
+     "font": "Times New Roman",
+     "size": 12.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 8,
+   "text": "Член жюри ___________________________________/__________________",
+   "style": "Normal",
+   "align": null,
+   "before": null,
+   "after": null,
+   "line": null,
+   "first": null,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Член жюри ",
+     "font": "Times New Roman",
+     "size": 14.0,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "___________________________________/__________________",
+     "font": "Times New Roman",
+     "size": null,
+     "bold": true,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  }
+ ],
+ "tables": [
+  {
+   "rows": 14,
+   "cols": 2,
+   "style": "Table Grid",
+   "cells": [
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "Кубок Деда Мороза - команды",
+       "width": 1779270,
+       "paras": [
+        {
+         "text": "Кубок Деда Мороза - команды",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Кубок Деда Мороза - команды",
+           "font": "Times New Roman",
+           "size": 14.0,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "Результат",
+       "width": 4950460,
+       "paras": [
+        {
+         "text": "Результат",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Результат",
+           "font": "Times New Roman",
+           "size": 14.0,
+           "bold": true,
+           "italic": null,
+           "color": null
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "Выпускники – Сборная Альтера – вне конкурса",
+       "width": 1779270,
+       "paras": [
+        {
+         "text": "Выпускники – Сборная Альтера – вне конкурса",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Выпускники – Сборная Альтера – вне конкурса",
+           "font": "Times New Roman",
+           "size": 14.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 4950460,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "Выпускники – Дорожножелезники – вне конкурса",
+       "width": 1779270,
+       "paras": [
+        {
+         "text": "Выпускники – Дорожножелезники – вне конкурса",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Выпускники – Дорожножелезники – вне конкурса",
+           "font": "Times New Roman",
+           "size": 14.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 4950460,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "В рамочку и на стеночку – \nвне конкурса",
+       "width": 1779270,
+       "paras": [
+        {
+         "text": "В рамочку и на стеночку – ",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "В рамочку и на стеночку",
+           "font": "Times New Roman",
+           "size": 13.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          },
+          {
+           "t": " –",
+           "font": "Times New Roman",
+           "size": 13.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          },
+          {
+           "t": " ",
+           "font": "Times New Roman",
+           "size": 13.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "вне конкурса",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "вне",
+           "font": "Times New Roman",
+           "size": 13.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          },
+          {
+           "t": " ",
+           "font": "Times New Roman",
+           "size": 13.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          },
+          {
+           "t": "конкурса",
+           "font": "Times New Roman",
+           "size": 13.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 4950460,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "«Биткоины Кикоина» Сборная 1й школы – \nв  конкурсе",
+       "width": 1779270,
+       "paras": [
+        {
+         "text": "«Биткоины Кикоина» Сборная 1й школы – ",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "«Биткоины Кикоина» Сборная 1й школы – ",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "в  конкурсе",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "в  конкурсе",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 4950460,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "Сборная ППК – \nв конкурсе\n",
+       "width": 1779270,
+       "paras": [
+        {
+         "text": "Сборная ППК – ",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Сборная ППК – ",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "в конкурсе",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "в конкурсе",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 4950460,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "Сборная 22го Лицея «Фикусы»\n(ДЦ «Надежда»)",
+       "width": 1779270,
+       "paras": [
+        {
+         "text": "Сборная 22го Лицея «Фикусы»",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Сборная 22",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          },
+          {
+           "t": "го",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          },
+          {
+           "t": " Лицея «Фикусы»",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "(ДЦ «Надежда»)",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "(ДЦ «Надежда»)",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 4950460,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "Сборная Псковского гуманитарного лицея – \nв конкурсе",
+       "width": 1779270,
+       "paras": [
+        {
+         "text": "Сборная Псковского гуманитарного лицея – ",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Сборная ",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          },
+          {
+           "t": "Псковского гуманитарного лицея – ",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "в конкурсе",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "в ",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          },
+          {
+           "t": "конкурсе",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 4950460,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "Сборная 20го ЕМЛ «Звездный час» - \nв  конкурсе",
+       "width": 1779270,
+       "paras": [
+        {
+         "text": "Сборная 20го ЕМЛ «Звездный час» - ",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Сборная 20го ЕМЛ ",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          },
+          {
+           "t": "«Звездный час»",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          },
+          {
+           "t": " - ",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "в  конкурсе",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "в",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          },
+          {
+           "t": " ",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          },
+          {
+           "t": " конкурсе",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 4950460,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "Сборная ПТЛ – \nв  конкурсе\n",
+       "width": 1779270,
+       "paras": [
+        {
+         "text": "Сборная ПТЛ – ",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Сборная ПТЛ – ",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "в  конкурсе",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "в",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          },
+          {
+           "t": " ",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          },
+          {
+           "t": " конкурсе",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 4950460,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "Сборная Альтера – в конкурсе\n",
+       "width": 1779270,
+       "paras": [
+        {
+         "text": "Сборная Альтера – в конкурсе",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Сборная Альтера – в конкурсе",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 4950460,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "Сборная Лицея Развития – в конкурсе\n",
+       "width": 1779270,
+       "paras": [
+        {
+         "text": "Сборная Лицея Развития – в конкурсе",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Сборная Лицея",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          },
+          {
+           "t": " Развития",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          },
+          {
+           "t": " – в конкурсе",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 4950460,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "Сборная 10го Лицея – \nв конкурсе\n",
+       "width": 1779270,
+       "paras": [
+        {
+         "text": "Сборная 10го Лицея – ",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Сборная 10го Лицея – ",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "в конкурсе",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "в конкурсе",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 4950460,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "h": null,
+     "cells": [
+      {
+       "text": "Команда КВН «Вояж» - в конкурсе\n",
+       "width": 1779270,
+       "paras": [
+        {
+         "text": "Команда КВН «Вояж» - в конкурсе",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": [
+          {
+           "t": "Команда КВН «Вояж» - в конкурсе",
+           "font": "Times New Roman",
+           "size": 12.0,
+           "bold": null,
+           "italic": null,
+           "color": null
+          }
+         ]
+        },
+        {
+         "text": "",
+         "align": "CENTER (1)",
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      },
+      {
+       "text": "",
+       "width": 4950460,
+       "paras": [
+        {
+         "text": "",
+         "align": null,
+         "style": "Normal",
+         "before": null,
+         "after": null,
+         "line": null,
+         "runs": []
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Game.RPG;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -102,6 +103,8 @@ namespace Game.TestIsland
         private Vector3 _fleeFrom;
         private bool _run;
         private bool _targetIsPlayer;
+        private bool _targetIsNpc;
+        private Transform _npcTarget;
         private bool _isPlayChasing;
         private bool _playFlee;
         private bool _avoidingBear;
@@ -115,12 +118,22 @@ namespace Game.TestIsland
         private bool _hitApplied;
         private AnimalWanderer _animalTarget;
 
+        // Волчья стая: персональный приказ (цель, роль, сектор загона/кружения).
+        private bool _followsWolfOrder;
+        private WolfRole _wolfRole = WolfRole.None;
+        private int _wolfSlotIndex;
+        private int _wolfSlotCount = 1;
+        private float _wolfSlotAngle;
+        private float _wolfRingRadius;
+        private float _boarCalmUntil;
+
         public AnimalSpecies Species => species;
         public string DisplayName => displayName;
         public int AreaMask => _areaMask;
         public int NavAreaIndex => navAreaIndex;
         public float WalkSpeed => walkSpeed;
         public float RunSpeed => runSpeed;
+        public Vector3 Velocity => _agent != null ? _agent.velocity : Vector3.zero;
         public bool IsSimulationActive => _ready && _simActive && !_dead && enabled;
         public bool IsDead => _dead;
         public bool IsPlayChasing => _mode == Mode.PlayChasing && _isPlayChasing;
@@ -258,6 +271,7 @@ namespace Game.TestIsland
                 _isPlayChasing = false;
                 _avoidingBear = false;
                 _returnHome = false;
+                ResetWolfOrderState();
                 ClearTarget();
                 if (_animator != null)
                 {
@@ -272,6 +286,7 @@ namespace Game.TestIsland
                 _simActive = false;
                 _mode = Mode.Dormant;
                 _isPlayChasing = false;
+                ResetWolfOrderState();
                 ClearTarget();
                 if (_agent != null && _agent.enabled)
                 {
@@ -356,6 +371,7 @@ namespace Game.TestIsland
             _isPlayChasing = false;
             _avoidingBear = false;
             _overlayActive = false;
+            ResetWolfOrderState();
             ClearTarget();
             _mode = Mode.Dead;
 
@@ -495,39 +511,63 @@ namespace Game.TestIsland
             {
                 case AnimalSpecies.Wolf: SenseWolf(); break;
                 case AnimalSpecies.Bear: SenseBear(); break;
-                case AnimalSpecies.Boar: break;
+                case AnimalSpecies.Boar: SenseBoar(); break;
                 case AnimalSpecies.Dog: SenseDog(); break;
                 case AnimalSpecies.Cat: SenseCat(); break;
                 case AnimalSpecies.Chicken: SenseChicken(); break;
-                case AnimalSpecies.Deer: SensePrey(senseRange, 4.2f); break;
-                case AnimalSpecies.Rabbit: SensePrey(senseRange, 3.2f); break;
-                case AnimalSpecies.Goat: break;
+                case AnimalSpecies.Deer: SensePrey(senseRange, 8f); break;
+                case AnimalSpecies.Rabbit: SensePrey(senseRange, 6.5f); break;
+                case AnimalSpecies.Goat: SensePrey(senseRange, 7.5f); break;
             }
         }
 
         private void SensePrey(float predatorRange, float playerRange)
         {
-            if (_mode == Mode.Fleeing || _mode == Mode.Chasing || _mode == Mode.PlayChasing) return;
+            if (_mode == Mode.Chasing || _mode == Mode.PlayChasing) return;
             var world = AnimalWorld.Instance;
             if (world == null) return;
 
             Vector3 position = transform.position;
+            bool hasThreat = false;
+            Vector3 threatPos = position;
+            float bestDist = float.MaxValue;
+
+            System.Action<Vector3, float> consider = (candidate, range) =>
+            {
+                float d = FlatDistance(position, candidate);
+                if (d <= range && d < bestDist)
+                {
+                    bestDist = d;
+                    threatPos = candidate;
+                    hasThreat = true;
+                }
+            };
+
             AnimalWanderer wolf = world.FindNearest(AnimalSpecies.Wolf, position, predatorRange, _areaMask, this);
-            if (wolf != null)
-            {
-                BeginFleeFrom(wolf.transform.position, 2.4f, false);
-                return;
-            }
+            if (wolf != null) consider(wolf.transform.position, predatorRange);
             AnimalWanderer bear = world.FindNearest(AnimalSpecies.Bear, position, predatorRange, _areaMask, this);
-            if (bear != null)
+            if (bear != null) consider(bear.transform.position, predatorRange);
+            float boarRange = predatorRange * 0.75f;
+            AnimalWanderer boar = world.FindNearest(AnimalSpecies.Boar, position, boarRange, _areaMask, this);
+            if (boar != null) consider(boar.transform.position, boarRange);
+
+            if (world.TryFindNearestNpc(position, 5.5f, out NpcState npc) && npc != null)
+                consider(npc.Transform.position, 5.5f);
+
+            if (world.PlayerAlive && world.PlayerTransform != null)
+                consider(world.PlayerTransform.position, playerRange);
+
+            if (!hasThreat) return;
+
+            if (_mode == Mode.Fleeing)
             {
-                BeginFleeFrom(bear.transform.position, 2.4f, false);
-                return;
+                _fleeFrom = threatPos;
+                _fleeTimer = Mathf.Max(_fleeTimer, 1.25f);
             }
-            if (world.PlayerAlive && world.PlayerTransform != null &&
-                FlatDistance(position, world.PlayerTransform.position) <= playerRange)
+            else
             {
-                BeginFleeFrom(world.PlayerTransform.position, 2f, false);
+                float duration = species == AnimalSpecies.Deer ? 3.6f : (species == AnimalSpecies.Rabbit ? 3.2f : 2.8f);
+                BeginFleeFrom(threatPos, duration, false);
             }
         }
 
@@ -536,43 +576,185 @@ namespace Game.TestIsland
             var world = AnimalWorld.Instance;
             if (world == null) return;
 
-            AnimalWanderer defenseBear = world.WolfBearDefenseTarget;
-            if (defenseBear != null)
+            bool hasOrder = world.TryGetWolfOrder(this, out WolfOrder order);
+            bool orderIsBear = hasOrder && !order.isPlayer && order.animalTarget != null &&
+                               order.animalTarget.Species == AnimalSpecies.Bear;
+
+            if (!orderIsBear)
+            {
+                AnimalWanderer nearBear = world.FindNearest(AnimalSpecies.Bear, transform.position, 16f, _areaMask, this);
+                if (nearBear != null)
+                {
+                    if (_mode != Mode.Fleeing || !_avoidingBear || _fleeTimer <= 0.7f)
+                    {
+                        BeginFleeFrom(nearBear.transform.position, 2.2f, false);
+                        _avoidingBear = true;
+                    }
+                    else
+                    {
+                        _fleeFrom = nearBear.transform.position;
+                    }
+                    return;
+                }
+
+                if (_avoidingBear && _mode == Mode.Fleeing)
+                {
+                    _avoidingBear = false;
+                    if (_fleeTimer > 0.45f) _fleeTimer = 0.45f;
+                }
+            }
+            else
             {
                 _avoidingBear = false;
-                EnsureChase(defenseBear, false, 10f);
+            }
+
+            if (hasOrder)
+            {
+                ApplyWolfOrder(order);
                 return;
             }
 
-            AnimalWanderer nearBear = world.FindNearest(AnimalSpecies.Bear, transform.position, 16f, _areaMask, this);
-            if (nearBear != null)
+            if (_followsWolfOrder)
             {
-                if (_mode != Mode.Fleeing || !_avoidingBear || _fleeTimer <= 0.7f)
+                ResetWolfOrderState();
+                if (_mode == Mode.Chasing || _mode == Mode.Attacking)
+                    EndChase();
+            }
+        }
+
+        private void ApplyWolfOrder(WolfOrder order)
+        {
+            _avoidingBear = false;
+            _npcTarget = null;
+            _targetIsNpc = false;
+            if (order.isPlayer)
+                EnsureChase(null, true, 12f);
+            else if (order.animalTarget != null)
+                EnsureChase(order.animalTarget, false, 12f);
+
+            _followsWolfOrder = true;
+            _wolfRole = order.role;
+            _wolfSlotIndex = order.slotIndex;
+            _wolfSlotCount = Mathf.Max(1, order.slotCount);
+            _wolfSlotAngle = order.slotAngle;
+            _wolfRingRadius = order.ringRadius;
+        }
+
+        /// <summary>
+        /// Кабан атакует волков, медведей, людей-NPC и игрока, если они быстро приближаются к нему.
+        /// </summary>
+        private void SenseBoar()
+        {
+            if (_mode == Mode.Chasing || _mode == Mode.Attacking || Time.time < _boarCalmUntil) return;
+            var world = AnimalWorld.Instance;
+            if (world == null) return;
+
+            const float detectRange = 7.5f;
+            const float playerApproachSpeed = 3.4f;
+            const float predatorApproachSpeed = 2.2f;
+            const float npcApproachSpeed = 0.65f;
+
+            Vector3 position = transform.position;
+            bool hasTarget = false;
+            bool bestIsPlayer = false;
+            Transform bestNpc = null;
+            AnimalWanderer bestAnimal = null;
+            float bestScore = float.MaxValue;
+
+            if (world.PlayerAlive && world.PlayerTransform != null)
+            {
+                Vector3 tp = world.PlayerTransform.position;
+                float d = FlatDistance(position, tp);
+                if (d <= detectRange && IsApproaching(position, tp, world.PlayerVelocity, playerApproachSpeed))
                 {
-                    BeginFleeFrom(nearBear.transform.position, 2.2f, false);
-                    _avoidingBear = true;
+                    bestScore = d;
+                    bestIsPlayer = true;
+                    hasTarget = true;
                 }
-                else
-                {
-                    _fleeFrom = nearBear.transform.position;
-                }
-                return;
             }
 
-            if (_avoidingBear && _mode == Mode.Fleeing)
+            IReadOnlyList<NpcState> npcs = world.Npcs;
+            for (int i = 0; i < npcs.Count; i++)
             {
-                _avoidingBear = false;
-                if (_fleeTimer > 0.45f) _fleeTimer = 0.45f;
+                NpcState npc = npcs[i];
+                if (npc == null || !npc.IsValid) continue;
+                Vector3 tp = npc.Transform.position;
+                float d = FlatDistance(position, tp);
+                if (d > detectRange) continue;
+                if (!IsApproaching(position, tp, npc.Velocity, npcApproachSpeed)) continue;
+                float score = d + 0.4f;
+                if (!hasTarget || score < bestScore)
+                {
+                    bestScore = score;
+                    hasTarget = true;
+                    bestIsPlayer = false;
+                    bestNpc = npc.Transform;
+                    bestAnimal = null;
+                }
             }
 
-            if (world.TryGetWolfPackTarget(_areaMask, out AnimalWanderer target, out bool isPlayer))
+            AnimalWanderer wolf = world.FindNearest(AnimalSpecies.Wolf, position, detectRange, _areaMask, this);
+            if (wolf != null)
             {
-                EnsureChase(target, isPlayer, 12f);
+                float d = FlatDistance(position, wolf.transform.position);
+                if (IsApproaching(position, wolf.transform.position, wolf.Velocity, predatorApproachSpeed))
+                {
+                    float score = d + 0.2f;
+                    if (!hasTarget || score < bestScore)
+                    {
+                        bestScore = score;
+                        hasTarget = true;
+                        bestIsPlayer = false;
+                        bestNpc = null;
+                        bestAnimal = wolf;
+                    }
+                }
             }
-            else if (_mode == Mode.Chasing)
+
+            AnimalWanderer bear = world.FindNearest(AnimalSpecies.Bear, position, detectRange, _areaMask, this);
+            if (bear != null)
             {
-                EndChase();
+                float d = FlatDistance(position, bear.transform.position);
+                if (IsApproaching(position, bear.transform.position, bear.Velocity, predatorApproachSpeed))
+                {
+                    float score = d + 0.2f;
+                    if (!hasTarget || score < bestScore)
+                    {
+                        bestScore = score;
+                        hasTarget = true;
+                        bestIsPlayer = false;
+                        bestNpc = null;
+                        bestAnimal = bear;
+                    }
+                }
             }
+
+            if (!hasTarget) return;
+
+            if (bestIsPlayer)
+            {
+                StartChase(null, true, 8f);
+            }
+            else if (bestNpc != null)
+            {
+                StartChaseNpc(bestNpc, 8f);
+            }
+            else if (bestAnimal != null)
+            {
+                StartChase(bestAnimal, false, 9f);
+            }
+        }
+
+        private static bool IsApproaching(Vector3 boarPos, Vector3 threatPos, Vector3 threatVelocity, float minClosingSpeed)
+        {
+            float dx = boarPos.x - threatPos.x;
+            float dz = boarPos.z - threatPos.z;
+            float distSq = dx * dx + dz * dz;
+            if (distSq < 0.0004f) return false;
+            float inv = 1f / Mathf.Sqrt(distSq);
+            Vector2 toBoar = new Vector2(dx * inv, dz * inv);
+            Vector2 velocity = new Vector2(threatVelocity.x, threatVelocity.z);
+            return Vector2.Dot(velocity, toBoar) >= minClosingSpeed;
         }
 
         private void SenseBear()
@@ -706,15 +888,46 @@ namespace Game.TestIsland
             {
                 var world = AnimalWorld.Instance;
                 if (_targetIsPlayer && (world == null || !world.PlayerAlive)) { EndChase(); return; }
-                if (!_targetIsPlayer && _animalTarget != null && _animalTarget.Species == AnimalSpecies.Bear &&
+                if (_targetIsNpc && _npcTarget == null) { EndChase(); return; }
+                if (!_targetIsPlayer && !_targetIsNpc && _animalTarget != null && _animalTarget.Species == AnimalSpecies.Bear &&
                     (world == null || world.WolfBearDefenseTarget != _animalTarget))
+                {
+                    EndChase();
+                    return;
+                }
+                if (!_followsWolfOrder && now > _aggroUntil)
                 {
                     EndChase();
                     return;
                 }
             }
 
-            if (dist <= attackRange)
+            // Волк-напарник кружит вокруг игрока, ожидая своей очереди на атаку.
+            if (species == AnimalSpecies.Wolf && _followsWolfOrder && _targetIsPlayer && _wolfRole == WolfRole.Circle)
+            {
+                UpdateWolfCircle(dt, rawTarget, navTarget);
+                return;
+            }
+
+            Vector3 moveTarget = navTarget;
+            bool flanking = false;
+            // Коллективная охота: волки сначала выходят на свои сектора вокруг добычи,
+            // загоняя её с разных сторон, и только потом смыкаются для атаки.
+            if (species == AnimalSpecies.Wolf && _followsWolfOrder && _wolfRole == WolfRole.Herd &&
+                !_targetIsPlayer && !_targetIsNpc && _animalTarget != null && _wolfSlotCount > 1)
+            {
+                float radius = Mathf.Max(3f, _wolfRingRadius);
+                Vector3 offset = Quaternion.Euler(0f, _wolfSlotAngle, 0f) * Vector3.forward * radius;
+                Vector3 slot = rawTarget + offset;
+                if (FlatDistance(transform.position, slot) > 2.0f &&
+                    NavMesh.SamplePosition(slot, out NavMeshHit slotHit, 3f, _areaMask))
+                {
+                    moveTarget = slotHit.position;
+                    flanking = true;
+                }
+            }
+
+            if (!flanking && dist <= attackRange)
             {
                 StopAgent();
                 FacePosition(rawTarget, dt);
@@ -726,8 +939,8 @@ namespace Game.TestIsland
             _chaseRepathTimer -= dt;
             if (_chaseRepathTimer <= 0f)
             {
-                _chaseRepathTimer = 0.18f;
-                if (!MoveTo(navTarget, runSpeed))
+                _chaseRepathTimer = flanking ? 0.24f : 0.18f;
+                if (!MoveTo(moveTarget, runSpeed))
                 {
                     EndChase();
                     return;
@@ -749,8 +962,35 @@ namespace Game.TestIsland
                 _pathFailCount = 0;
             }
 
-            if (UpdateStuck(dt, 2.8f))
+            if (UpdateStuck(dt, flanking ? 3.4f : 2.8f))
                 EndChase();
+        }
+
+        private void UpdateWolfCircle(float dt, Vector3 playerPos, Vector3 playerNav)
+        {
+            float angle = _wolfSlotAngle + Time.time * 26f;
+            float radius = Mathf.Max(4.5f, _wolfRingRadius);
+            Vector3 desired = playerPos + Quaternion.Euler(0f, angle, 0f) * Vector3.forward * radius;
+            if (NavMesh.SamplePosition(desired, out NavMeshHit hit, 4f, _areaMask))
+                desired = hit.position;
+            else
+                desired = playerNav;
+
+            _chaseRepathTimer -= dt;
+            if (_chaseRepathTimer <= 0f)
+            {
+                _chaseRepathTimer = 0.28f;
+                MoveTo(desired, runSpeed * 0.85f);
+            }
+
+            if (UpdateStuck(dt, 2.2f))
+            {
+                _wolfSlotAngle += 55f;
+                _stuckTimer = 0f;
+                _lastPosition = transform.position;
+                _chaseRepathTimer = 0f;
+            }
+            _pathFailCount = 0;
         }
 
         private void BeginAttack(Vector3 targetPos)
@@ -811,6 +1051,17 @@ namespace Game.TestIsland
                 return;
             }
 
+            if (_targetIsNpc)
+            {
+                if (_npcTarget != null)
+                {
+                    var damageable = _npcTarget.GetComponentInParent<IDamageable>();
+                    if (damageable != null)
+                        damageable.TakeDamage(attackDamage, gameObject);
+                }
+                return;
+            }
+
             if (_animalTarget != null && !_animalTarget.IsDead && _animalTarget.Health != null)
                 _animalTarget.Health.TakeDamage(attackDamage, gameObject);
         }
@@ -835,6 +1086,7 @@ namespace Game.TestIsland
         private void BeginPlayChase(AnimalWanderer cat)
         {
             if (cat == null || cat.IsDead || !cat.IsSimulationActive || cat.AreaMask != _areaMask) return;
+            ResetWolfOrderState();
             ClearTarget();
             _animalTarget = cat;
             _targetIsPlayer = false;
@@ -923,6 +1175,7 @@ namespace Game.TestIsland
                 return;
             }
 
+            ResetWolfOrderState();
             ClearTarget();
             _animalTarget = isPlayer ? null : target;
             _targetIsPlayer = isPlayer;
@@ -938,12 +1191,39 @@ namespace Game.TestIsland
             CancelOverlay(true);
         }
 
+        private void StartChaseNpc(Transform npc, float duration)
+        {
+            if (npc == null || !npc.gameObject.activeInHierarchy) return;
+            var killable = npc.GetComponentInParent<KillableNpc>();
+            if (killable != null && killable.IsDead) return;
+
+            ResetWolfOrderState();
+            ClearTarget();
+            _npcTarget = npc;
+            _targetIsNpc = true;
+            _targetIsPlayer = false;
+            _animalTarget = null;
+            _mode = Mode.Chasing;
+            _aggroUntil = Time.time + duration;
+            _isPlayChasing = false;
+            _avoidingBear = false;
+            _returnHome = false;
+            _chaseRepathTimer = 0f;
+            _stuckTimer = 0f;
+            _pathFailCount = 0;
+            _lastPosition = transform.position;
+            CancelOverlay(true);
+        }
+
         private void EndChase()
         {
+            ResetWolfOrderState();
             ClearTarget();
             _isPlayChasing = false;
             if (species == AnimalSpecies.Bear)
                 _aggroCooldownUntil = Time.time + 1.2f;
+            if (species == AnimalSpecies.Boar)
+                _boarCalmUntil = Time.time + 2.5f;
 
             bool returnHome = (species == AnimalSpecies.Bear || species == AnimalSpecies.Boar || species == AnimalSpecies.Dog) &&
                               FlatDistance(transform.position, roamCenter) > roamRadius + 1f;
@@ -1003,6 +1283,7 @@ namespace Game.TestIsland
             _avoidingBear = false;
             _returnHome = false;
             _stuckTimer = 0f;
+            ResetWolfOrderState();
             ClearTarget();
 
             if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
@@ -1207,6 +1488,22 @@ namespace Game.TestIsland
                 return true;
             }
 
+            if (_targetIsNpc)
+            {
+                if (_npcTarget == null || !_npcTarget.gameObject.activeInHierarchy) return false;
+                var killable = _npcTarget.GetComponentInParent<KillableNpc>();
+                if (killable != null && killable.IsDead) return false;
+                rawPos = _npcTarget.position;
+                dist = FlatDistance(transform.position, rawPos);
+                if (!NavMesh.SamplePosition(rawPos, out NavMeshHit npcHit, 3f, _areaMask))
+                    return false;
+                Vector3 npcReach = npcHit.position - rawPos;
+                npcReach.y = 0f;
+                if (npcReach.sqrMagnitude > 9f) return false;
+                navPos = npcHit.position;
+                return true;
+            }
+
             if (_animalTarget == null || _animalTarget.IsDead || !_animalTarget.IsSimulationActive ||
                 _animalTarget.AreaMask != _areaMask)
                 return false;
@@ -1250,6 +1547,18 @@ namespace Game.TestIsland
         {
             _animalTarget = null;
             _targetIsPlayer = false;
+            _npcTarget = null;
+            _targetIsNpc = false;
+        }
+
+        private void ResetWolfOrderState()
+        {
+            _followsWolfOrder = false;
+            _wolfRole = WolfRole.None;
+            _wolfSlotIndex = 0;
+            _wolfSlotCount = 1;
+            _wolfSlotAngle = 0f;
+            _wolfRingRadius = 0f;
         }
 
         private void PlayOverlay(string stateName, float duration, float fade)

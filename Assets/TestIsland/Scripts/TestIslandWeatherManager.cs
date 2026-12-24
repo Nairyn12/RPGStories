@@ -834,7 +834,8 @@ namespace Game.TestIsland
         {
             if (m == null || m.shader == null) return false;
             if (m.renderQueue >= 3000) return false;
-            if (m.shader.name != "Universal Render Pipeline/Lit") return false;
+            string shaderName = m.shader.name;
+            if (shaderName != "Universal Render Pipeline/Lit" && shaderName != "TestIsland/VegetationWind") return false;
             return m.HasProperty("_BaseColor") && (m.HasProperty("_Smoothness") || m.HasProperty("_Metallic"));
         }
 

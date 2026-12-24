@@ -1,0 +1,206 @@
+
+==============================================================================================================
+FILE ╨С╨╗╨░╨╜╨║ ╨╢╤О╤А╨╕ - ╨Ъ╤Г╨▒╨╛╨║ ╨Ф╨╡╨┤╨░ ╨Ь╨╛╤А╨╛╨╖╨░ 24.docx
+SECTION 21.0 x 29.7 margins L/R/T/B 1.5 1.5 0.5 0.5 orient PORTRAIT (0)
+  header: [''] footer: ['']
+PARAGRAPHS:
+ P00 align=CENTER (1) style=Normal before=None after=None line=1.0 first=None left=None :: '╨д╨╡╤Б╤В╨╕╨▓╨░╨╗╤М ╨╜╨░ ╨Ъ╤Г╨▒╨╛╨║ ╨Ф╨╡╨┤╨░ ╨Ь╨╛╤А╨╛╨╖╨░ 202'[Times New Roman,16pt,B] | '5'[Times New Roman,16pt,B]
+     pPr: w:jc= ; w:spacing= ; w:rPr=<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="32"/></w:rPr>
+ P01 align=CENTER (1) style=Normal before=None after=None line=1.0 first=None left=None :: '╨У╤А╨╡╨╝╤П╤З╨╡╨╣ ╨о╨╜╨╕╨╛╤А-╨╗╨╕╨│╨╕ ╨Ъ╨Т╨Э ╨│. ╨Я╤Б╨║╨╛╨▓╨░'[Times New Roman,16pt,B] | ' '[Times New Roman,16pt,B]
+     pPr: w:jc= ; w:spacing= ; w:rPr=<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="24"/></w:rPr>
+ P02 align=CENTER (1) style=Normal before=None after=None line=1.0 first=None left=None :: '╨в╨╡╨╝╨░ ╤Б╨╡╨╖╨╛╨╜╨░: '[Times New Roman,14pt,B] | '┬л'[Times New Roman,14pt,B] | '╨Ш╤Б╤В╨╛╤А╨╕╤П'[Times New Roman,14pt,B] | '┬╗'[Times New Roman,14pt,B] | ' + ╨Э╨╛╨▓╤Л╨╣ ╨│╨╛╨┤'[Times New Roman,14pt,B]
+     pPr: w:jc= ; w:spacing= ; w:rPr=<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="18"/></w:rPr>
+ P03 align=CENTER (1) style=Normal before=None after=None line=1.0 first=None left=None :: 
+     pPr: w:jc= ; w:spacing= ; w:rPr=<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>
+ P04 align=None style=Normal before=None after=None line=None first=None left=None :: '╨Э╨Ю╨Ь╨Ш╨Э╨Р╨ж╨Ш╨Ш'[Times New Roman,12pt]
+     pPr: w:rPr=<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>
+ P05 align=None style=Normal before=None after=None line=None first=None left=None :: '╨Ы╤Г╤З╤И╨╕╨╣ ╨░╨║╤В╨╡╤А__________________________________________________'[Times New Roman,12pt]
+     pPr: w:rPr=<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>
+ P06 align=None style=Normal before=None after=None line=None first=None left=None :: '╨Ы╤Г╤З╤И╨░╤П ╨░╨║╤В╤А╨╕╤Б╨░________________________________________________'[Times New Roman,12pt]
+     pPr: w:rPr=<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>
+ P07 align=None style=Normal before=None after=None line=None first=None left=None :: '╨Я╤А╨╕╨╖ ╤Б╨╕╨╝╨┐╨░╤В╨╕╨╣ ╨╢╤О╤А╨╕___________________________________________'[Times New Roman,12pt]
+     pPr: w:rPr=<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>
+ P08 align=None style=Normal before=None after=None line=None first=None left=None :: '╨з╨╗╨╡╨╜ ╨╢╤О╤А╨╕ '[Times New Roman,14pt,B] | '___________________________________/__________________'[Times New Roman,B]
+     pPr: w:rPr=<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/></w:rPr>
+TABLE 0 style Table Grid rows 14 cols 2 alignment None
+  tblPr: <w:tblStyle w:val="a3"/><w:tblpPr w:leftFromText="180" w:rightFromText="180" w:vertAnchor="text" w:horzAnchor="margin" w:tblpY="-40"/><w:tblW w:w="10598" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w
+  grid: ['2802', '7796']
+  ROW 00 height=None trHeight=None rule=None
+    C0 w=4.94cm tcW=2802 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨Ъ╤Г╨▒╨╛╨║ ╨Ф╨╡╨┤╨░ ╨Ь╨╛╤А╨╛╨╖╨░ - ╨║╨╛╨╝╨░╨╜╨┤╤Л'[Times New Roman,14pt,B]
+    C1 w=13.75cm tcW=7796 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨а╨╡╨╖╤Г╨╗╤М╤В╨░╤В'[Times New Roman,14pt,B]
+  ROW 01 height=None trHeight=None rule=None
+    C0 w=4.94cm tcW=2802 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨Т╤Л╨┐╤Г╤Б╨║╨╜╨╕╨║╨╕ тАУ ╨б╨▒╨╛╤А╨╜╨░╤П ╨Р╨╗╤М╤В╨╡╤А╨░ тАУ ╨▓╨╜╨╡ ╨║╨╛╨╜╨║╤Г╤А╤Б╨░'[Times New Roman,14pt]
+    C1 w=13.75cm tcW=7796 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+  ROW 02 height=None trHeight=None rule=None
+    C0 w=4.94cm tcW=2802 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨Т╤Л╨┐╤Г╤Б╨║╨╜╨╕╨║╨╕ тАУ ╨Ф╨╛╤А╨╛╨╢╨╜╨╛╨╢╨╡╨╗╨╡╨╖╨╜╨╕╨║╨╕ тАУ ╨▓╨╜╨╡ ╨║╨╛╨╜╨║╤Г╤А╤Б╨░'[Times New Roman,14pt]
+    C1 w=13.75cm tcW=7796 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+  ROW 03 height=None trHeight=None rule=None
+    C0 w=4.94cm tcW=2802 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨Т ╤А╨░╨╝╨╛╤З╨║╤Г ╨╕ ╨╜╨░ ╤Б╤В╨╡╨╜╨╛╤З╨║╤Г'[Times New Roman,13pt] | ' тАУ'[Times New Roman,13pt] | ' '[Times New Roman,13pt]
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: '╨▓╨╜╨╡'[Times New Roman,13pt] | ' '[Times New Roman,13pt] | '╨║╨╛╨╜╨║╤Г╤А╤Б╨░'[Times New Roman,13pt]
+    C1 w=13.75cm tcW=7796 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+  ROW 04 height=None trHeight=None rule=None
+    C0 w=4.94cm tcW=2802 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '┬л╨С╨╕╤В╨║╨╛╨╕╨╜╤Л ╨Ъ╨╕╨║╨╛╨╕╨╜╨░┬╗ ╨б╨▒╨╛╤А╨╜╨░╤П 1╨╣ ╤И╨║╨╛╨╗╤Л тАУ '[Times New Roman,12pt]
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: '╨▓  ╨║╨╛╨╜╨║╤Г╤А╤Б╨╡'[Times New Roman,12pt]
+    C1 w=13.75cm tcW=7796 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+  ROW 05 height=None trHeight=None rule=None
+    C0 w=4.94cm tcW=2802 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨б╨▒╨╛╤А╨╜╨░╤П ╨Я╨Я╨Ъ тАУ '[Times New Roman,12pt]
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: '╨▓ ╨║╨╛╨╜╨║╤Г╤А╤Б╨╡'[Times New Roman,12pt]
+      P2 align=CENTER (1) style=Normal before=None after=None line=None :: 
+    C1 w=13.75cm tcW=7796 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+  ROW 06 height=None trHeight=None rule=None
+    C0 w=4.94cm tcW=2802 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨б╨▒╨╛╤А╨╜╨░╤П 22'[Times New Roman,12pt] | '╨│╨╛'[Times New Roman,12pt] | ' ╨Ы╨╕╤Ж╨╡╤П ┬л╨д╨╕╨║╤Г╤Б╤Л┬╗'[Times New Roman,12pt]
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: '(╨Ф╨ж ┬л╨Э╨░╨┤╨╡╨╢╨┤╨░┬╗)'[Times New Roman,12pt]
+    C1 w=13.75cm tcW=7796 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+  ROW 07 height=None trHeight=None rule=None
+    C0 w=4.94cm tcW=2802 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨б╨▒╨╛╤А╨╜╨░╤П '[Times New Roman,12pt] | '╨Я╤Б╨║╨╛╨▓╤Б╨║╨╛╨│╨╛ ╨│╤Г╨╝╨░╨╜╨╕╤В╨░╤А╨╜╨╛╨│╨╛ ╨╗╨╕╤Ж╨╡╤П тАУ '[Times New Roman,12pt]
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: '╨▓ '[Times New Roman,12pt] | '╨║╨╛╨╜╨║╤Г╤А╤Б╨╡'[Times New Roman,12pt]
+    C1 w=13.75cm tcW=7796 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+  ROW 08 height=None trHeight=None rule=None
+    C0 w=4.94cm tcW=2802 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨б╨▒╨╛╤А╨╜╨░╤П 20╨│╨╛ ╨Х╨Ь╨Ы '[Times New Roman,12pt] | '┬л╨Ч╨▓╨╡╨╖╨┤╨╜╤Л╨╣ ╤З╨░╤Б┬╗'[Times New Roman,12pt] | ' - '[Times New Roman,12pt]
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: '╨▓'[Times New Roman,12pt] | ' '[Times New Roman,12pt] | ' ╨║╨╛╨╜╨║╤Г╤А╤Б╨╡'[Times New Roman,12pt]
+    C1 w=13.75cm tcW=7796 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+  ROW 09 height=None trHeight=None rule=None
+    C0 w=4.94cm tcW=2802 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨б╨▒╨╛╤А╨╜╨░╤П ╨Я╨в╨Ы тАУ '[Times New Roman,12pt]
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: '╨▓'[Times New Roman,12pt] | ' '[Times New Roman,12pt] | ' ╨║╨╛╨╜╨║╤Г╤А╤Б╨╡'[Times New Roman,12pt]
+      P2 align=CENTER (1) style=Normal before=None after=None line=None :: 
+    C1 w=13.75cm tcW=7796 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+  ROW 10 height=None trHeight=None rule=None
+    C0 w=4.94cm tcW=2802 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨б╨▒╨╛╤А╨╜╨░╤П ╨Р╨╗╤М╤В╨╡╤А╨░ тАУ ╨▓ ╨║╨╛╨╜╨║╤Г╤А╤Б╨╡'[Times New Roman,12pt]
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: 
+    C1 w=13.75cm tcW=7796 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+  ROW 11 height=None trHeight=None rule=None
+    C0 w=4.94cm tcW=2802 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨б╨▒╨╛╤А╨╜╨░╤П ╨Ы╨╕╤Ж╨╡╤П'[Times New Roman,12pt] | ' ╨а╨░╨╖╨▓╨╕╤В╨╕╤П'[Times New Roman,12pt] | ' тАУ ╨▓ ╨║╨╛╨╜╨║╤Г╤А╤Б╨╡'[Times New Roman,12pt]
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: 
+    C1 w=13.75cm tcW=7796 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+  ROW 12 height=None trHeight=None rule=None
+    C0 w=4.94cm tcW=2802 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨б╨▒╨╛╤А╨╜╨░╤П 10╨│╨╛ ╨Ы╨╕╤Ж╨╡╤П тАУ '[Times New Roman,12pt]
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: '╨▓ ╨║╨╛╨╜╨║╤Г╤А╤Б╨╡'[Times New Roman,12pt]
+      P2 align=CENTER (1) style=Normal before=None after=None line=None :: 
+    C1 w=13.75cm tcW=7796 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+  ROW 13 height=None trHeight=None rule=None
+    C0 w=4.94cm tcW=2802 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨Ъ╨╛╨╝╨░╨╜╨┤╨░ ╨Ъ╨Т╨Э ┬л╨Т╨╛╤П╨╢┬╗ - ╨▓ ╨║╨╛╨╜╨║╤Г╤А╤Б╨╡'[Times New Roman,12pt]
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: 
+    C1 w=13.75cm tcW=7796 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+Normal style font: None None None
+
+==============================================================================================================
+FILE ╨С╨╗╨░╨╜╨║ ╨╢╤О╤А╨╕ - ╨д╨╕╨╜╨░╨╗ 26.docx
+SECTION 29.7 x 21.0 margins L/R/T/B 2.0 2.0 1.5 1.0 orient LANDSCAPE (1)
+  header: [''] footer: ['']
+PARAGRAPHS:
+ P00 align=CENTER (1) style=Normal before=None after=None line=1.0 first=None left=None :: 'I'[Times New Roman,16pt,B] | ' '[Times New Roman,16pt,B] | '╨Я╨Ю╨Ы╨г╨д╨Ш╨Э╨Р╨Ы'[Times New Roman,16pt,B] | ' ╨и╨Ъ╨Ю╨Ы╨м╨Э╨Ю╨У╨Ю ╨б╨Х╨Ч╨Ю╨Э╨Р 202'[Times New Roman,16pt,B] | '5'[Times New Roman,16pt,B] | '-202'[Times New Roman,16pt,B] | '6'[Times New Roman,16pt,B]
+     pPr: w:jc= ; w:spacing= ; w:rPr=<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="32"/></w:rPr>
+ P01 align=CENTER (1) style=Normal before=None after=None line=1.0 first=None left=None :: '┬л'[Times New Roman,16pt,B] | '╨Ш╨б╨в╨Ю╨а╨Ш╨п'[Times New Roman,16pt,B] | '┬╗'[Times New Roman,16pt,B]
+     pPr: w:jc= ; w:spacing= ; w:rPr=<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="32"/></w:rPr>
+ P02 align=CENTER (1) style=Normal before=None after=None line=1.0 first=None left=None :: '╨У╨а╨Х╨Ь╨п╨з╨Р╨п ╨Ы╨Ш╨У╨Р ╨Ъ╨Т╨Э (╨Я╨б╨Ъ╨Ю╨Т)'[Times New Roman,16pt,B]
+     pPr: w:jc= ; w:spacing= ; w:rPr=<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="32"/></w:rPr>
+ P03 align=CENTER (1) style=Normal before=None after=None line=1.0 first=None left=None :: 
+     pPr: w:jc= ; w:spacing= ; w:rPr=<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="14"/><w:szCs w:val="20"/></w:rPr>
+ P04 align=None style=Normal before=None after=None line=None first=None left=None :: 
+     pPr: 
+ P05 align=None style=Normal before=None after=None line=None first=None left=None :: '╨з╨╗╨╡╨╜ ╨╢╤О╤А╨╕'[Times New Roman,14pt] | ' '[14pt] | '___________________________________/__________________'[]
+     pPr: 
+TABLE 0 style Table Grid rows 5 cols 5 alignment None
+  tblPr: <w:tblStyle w:val="a3"/><w:tblpPr w:leftFromText="180" w:rightFromText="180" w:vertAnchor="text" w:horzAnchor="margin" w:tblpXSpec="center" w:tblpY="115"/><w:tblW w:w="15134" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColum
+  grid: ['2093', '2977', '3415', '3449', '3200']
+  ROW 00 height=None trHeight=None rule=None
+    C0 w=3.69cm tcW=2093 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨Ъ╨╛╨╜╨║╤Г╤А╤Б\╨Ъ╨╛╨╝╨░╨╜╨┤╨░'[Times New Roman,14pt,B]
+    C1 w=5.25cm tcW=2977 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨Ф╨╢╨╡╨║╨┐╨╛╤В, '[Times New Roman,B]
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: '╨б╨▒╨╛╤А╨╜╨░╤П ╨Ы╨╕╤Ж╨╡╤П ┬л╨а╨░╨╖╨▓╨╕╤В╨╕╨╡┬╗ '[Times New Roman,B]
+      P2 align=CENTER (1) style=Normal before=None after=None line=None :: '╨╕ ╨Ф╨ж ┬л╨Э╨░╨┤╨╡╨╢╨┤╨░┬╗'[Times New Roman,B]
+    C2 w=6.02cm tcW=3415 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨б╨▒╨╛╤А╨╜╨░╤П ╨Р╨╗╤М╤В╨╡╤А╨░, '[Times New Roman,B]
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: '╨б╨▒╨╛╤А╨╜╨░╤П ╨Ф╨ж ┬л╨Э╨░╨┤╨╡╨╢╨┤╨░┬╗'[Times New Roman,B]
+    C3 w=6.08cm tcW=3449 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨д╨╕╨║╤Г╤Б╤Л, '[Times New Roman,B]
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: '╨б╨▒╨╛╤А╨╜╨░╤П ╨Я╨в╨Я╨Ы тДЦ 22 '[Times New Roman,B]
+      P2 align=CENTER (1) style=Normal before=None after=None line=None :: '╨╕ ╨Ф╨ж ┬л╨Э╨░╨┤╨╡╨╢╨┤╨░┬╗'[Times New Roman,B]
+    C4 w=5.64cm tcW=3200 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: '╨Т╨╛╤П╨╢,'[Times New Roman,B]
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: '╨б╨▒╨╛╤А╨╜╨░╤П ╨Ф╨ж ┬л╨Э╨░╨┤╨╡╨╢╨┤╨░┬╗'[Times New Roman,B]
+  ROW 01 height=742950 trHeight=1170 rule=None
+    C0 w=3.69cm tcW=2093 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: 
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: 
+      P2 align=CENTER (1) style=Normal before=None after=None line=None :: 
+      P3 align=CENTER (1) style=Normal before=None after=None line=None :: '╨Я╤А╨╕╨▓╨╡╤В╤Б╤В╨▓╨╕╨╡'[Times New Roman,12pt,B]
+      P4 align=CENTER (1) style=Normal before=None after=None line=None :: 
+      P5 align=CENTER (1) style=Normal before=None after=None line=None :: 
+      P6 align=CENTER (1) style=Normal before=None after=None line=None :: 
+    C1 w=5.25cm tcW=2977 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+    C2 w=6.02cm tcW=3415 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+    C3 w=6.08cm tcW=3449 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+    C4 w=5.64cm tcW=3200 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+  ROW 02 height=None trHeight=None rule=None
+    C0 w=3.69cm tcW=2093 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: 
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: '╨а╨░╨╖╨╝╨╕╨╜╨║╨░ (╤Б ╨╢╤О╤А╨╕, ╤Б ╨╖╨░╨╗╨╛╨╝, ╤Б ╨╖╨░╨╗╨╛╨╝ ╤Б╤В╨░╤В╤Г╨╕)'[Times New Roman,12pt,B]
+      P2 align=CENTER (1) style=Normal before=None after=None line=None :: 
+    C1 w=5.25cm tcW=2977 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+    C2 w=6.02cm tcW=3415 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+    C3 w=6.08cm tcW=3449 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+    C4 w=5.64cm tcW=3200 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+  ROW 03 height=895985 trHeight=1411 rule=None
+    C0 w=3.69cm tcW=2093 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: 
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: '╨Т╨╕╨┤╨╡╨╛╨║╨╗╨╕╨┐'[Times New Roman,12pt,B]
+    C1 w=5.25cm tcW=2977 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+    C2 w=6.02cm tcW=3415 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+    C3 w=6.08cm tcW=3449 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+    C4 w=5.64cm tcW=3200 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+  ROW 04 height=None trHeight=None rule=None
+    C0 w=3.69cm tcW=2093 shd=None vAlign=None mar=None
+      P0 align=CENTER (1) style=Normal before=None after=None line=None :: 
+      P1 align=CENTER (1) style=Normal before=None after=None line=None :: '╨Ш╤В╨╛╨│╨╕:'[Times New Roman,12pt,B]
+      P2 align=CENTER (1) style=Normal before=None after=None line=None :: 
+    C1 w=5.25cm tcW=2977 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+    C2 w=6.02cm tcW=3415 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+    C3 w=6.08cm tcW=3449 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+    C4 w=5.64cm tcW=3200 shd=None vAlign=None mar=None
+      P0 align=None style=Normal before=None after=None line=None :: 
+Normal style font: None None None

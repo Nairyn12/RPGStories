@@ -1,0 +1,83 @@
+FILE: Бланк жюри - Финал 26.docx
+page 29.70x21.00 margins 2.00/2.00/1.50/1.00
+Normal style: font=None size=None
+P00 align=CENTER (1) first=None left=None line=1.0 before=None after=None :: «I»[Times New Roman+16pt+B] | « »[Times New Roman+16pt+B] | «ПОЛУФИНАЛ»[Times New Roman+16pt+B] | « ШКОЛЬНОГО СЕЗОНА 202»[Times New Roman+16pt+B] | «5»[Times New Roman+16pt+B] | «-202»[Times New Roman+16pt+B] | «6»[Times New Roman+16pt+B]
+P01 align=CENTER (1) first=None left=None line=1.0 before=None after=None :: ««»[Times New Roman+16pt+B] | «ИСТОРИЯ»[Times New Roman+16pt+B] | «»»[Times New Roman+16pt+B]
+P02 align=CENTER (1) first=None left=None line=1.0 before=None after=None :: «ГРЕМЯЧАЯ ЛИГА КВН (ПСКОВ)»[Times New Roman+16pt+B]
+P03 align=CENTER (1) first=None left=None line=1.0 before=None after=None :: 
+P04 align=None first=None left=None line=None before=None after=None :: 
+P05 align=None first=None left=None line=None before=None after=None :: «Член жюри»[Times New Roman+14pt] | « »[14pt] | «___________________________________/__________________»[inherit]
+TABLE 0 5x5 style=Table Grid
+ R0
+  C0 w=3.69cm
+   P0 align=CENTER (1) first=None line=None :: «Конкурс\Команда»[Times New Roman+14pt+B]
+  C1 w=5.25cm
+   P0 align=CENTER (1) first=None line=None :: «Джекпот, »[Times New Roman+B]
+   P1 align=CENTER (1) first=None line=None :: «Сборная Лицея «Развитие» »[Times New Roman+B]
+   P2 align=CENTER (1) first=None line=None :: «и ДЦ «Надежда»»[Times New Roman+B]
+  C2 w=6.02cm
+   P0 align=CENTER (1) first=None line=None :: «Сборная Альтера, »[Times New Roman+B]
+   P1 align=CENTER (1) first=None line=None :: «Сборная ДЦ «Надежда»»[Times New Roman+B]
+  C3 w=6.08cm
+   P0 align=CENTER (1) first=None line=None :: «Фикусы, »[Times New Roman+B]
+   P1 align=CENTER (1) first=None line=None :: «Сборная ПТПЛ № 22 »[Times New Roman+B]
+   P2 align=CENTER (1) first=None line=None :: «и ДЦ «Надежда»»[Times New Roman+B]
+  C4 w=5.64cm
+   P0 align=CENTER (1) first=None line=None :: «Вояж,»[Times New Roman+B]
+   P1 align=CENTER (1) first=None line=None :: «Сборная ДЦ «Надежда»»[Times New Roman+B]
+ R1 trHeight=1170/None
+  C0 w=3.69cm
+   P0 align=CENTER (1) first=None line=None :: 
+   P1 align=CENTER (1) first=None line=None :: 
+   P2 align=CENTER (1) first=None line=None :: 
+   P3 align=CENTER (1) first=None line=None :: «Приветствие»[Times New Roman+12pt+B]
+   P4 align=CENTER (1) first=None line=None :: 
+   P5 align=CENTER (1) first=None line=None :: 
+   P6 align=CENTER (1) first=None line=None :: 
+  C1 w=5.25cm
+   P0 align=None first=None line=None :: 
+  C2 w=6.02cm
+   P0 align=None first=None line=None :: 
+  C3 w=6.08cm
+   P0 align=None first=None line=None :: 
+  C4 w=5.64cm
+   P0 align=None first=None line=None :: 
+ R2
+  C0 w=3.69cm
+   P0 align=CENTER (1) first=None line=None :: 
+   P1 align=CENTER (1) first=None line=None :: «Разминка (с жюри, с залом, с залом статуи)»[Times New Roman+12pt+B]
+   P2 align=CENTER (1) first=None line=None :: 
+  C1 w=5.25cm
+   P0 align=None first=None line=None :: 
+  C2 w=6.02cm
+   P0 align=None first=None line=None :: 
+  C3 w=6.08cm
+   P0 align=None first=None line=None :: 
+  C4 w=5.64cm
+   P0 align=None first=None line=None :: 
+ R3 trHeight=1411/None
+  C0 w=3.69cm
+   P0 align=CENTER (1) first=None line=None :: 
+   P1 align=CENTER (1) first=None line=None :: «Видеоклип»[Times New Roman+12pt+B]
+  C1 w=5.25cm
+   P0 align=None first=None line=None :: 
+  C2 w=6.02cm
+   P0 align=None first=None line=None :: 
+  C3 w=6.08cm
+   P0 align=None first=None line=None :: 
+  C4 w=5.64cm
+   P0 align=None first=None line=None :: 
+ R4
+  C0 w=3.69cm
+   P0 align=CENTER (1) first=None line=None :: 
+   P1 align=CENTER (1) first=None line=None :: «Итоги:»[Times New Roman+12pt+B]
+   P2 align=CENTER (1) first=None line=None :: 
+  C1 w=5.25cm
+   P0 align=None first=None line=None :: 
+  C2 w=6.02cm
+   P0 align=None first=None line=None :: 
+  C3 w=6.08cm
+   P0 align=None first=None line=None :: 
+  C4 w=5.64cm
+   P0 align=None first=None line=None :: 
+

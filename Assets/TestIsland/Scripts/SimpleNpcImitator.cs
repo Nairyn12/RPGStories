@@ -210,7 +210,10 @@ namespace Game.TestIsland
             {
                 float speed = 0f;
                 if (agent != null && agent.enabled && agent.isOnNavMesh && IsWalkingNow)
+                {
+                    agent.speed = Mathf.Max(0.1f, walkSpeed * MudFootprintSystem.GetSpeedMultiplier(transform.position));
                     speed = agent.velocity.magnitude / Mathf.Max(0.1f, walkSpeed);
+                }
                 animator.SetFloat(SpeedHash, Mathf.Clamp01(speed), 0.08f, Time.deltaTime);
             }
 
@@ -441,7 +444,7 @@ namespace Game.TestIsland
             if (!NavMesh.SamplePosition(destination, out NavMeshHit hit, 2.5f, agent.areaMask))
                 return false;
             agent.isStopped = false;
-            agent.speed = Mathf.Max(0.1f, walkSpeed);
+            agent.speed = Mathf.Max(0.1f, walkSpeed * MudFootprintSystem.GetSpeedMultiplier(transform.position));
             agent.stoppingDistance = Mathf.Max(0.05f, arrivalDistance);
             bool ok = agent.SetDestination(hit.position);
             if (!ok) return false;

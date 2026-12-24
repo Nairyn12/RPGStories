@@ -126,6 +126,8 @@ namespace Game.TestIsland
         {
             if (t == null) return true;
             if (t.GetComponentInParent<SimpleNpcImitator>() != null) return true;
+            if (t.GetComponentInParent<AnimalWanderer>() != null) return true;
+            if (t.GetComponentInParent<BirdFlight>() != null) return true;
             string rootName = t.root != null ? t.root.name : string.Empty;
             if (rootName == "Player") return true;
             Transform tr = t;

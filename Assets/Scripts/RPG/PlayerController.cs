@@ -283,6 +283,11 @@ namespace Game.RPG
             CheckGround();
             HandleFallTracking();
             HandleDoubleTapRoll();
+
+            // Если игрок уже держит направление (ходьбу/спринт) во время посадочного лока —
+            // снимаем лок сразу, чтобы не терять скорость и не ждать конца анимации приземления.
+            if (IsLanding && _isGrounded && _moveInput.sqrMagnitude > 0.01f)
+                CancelLandingLock();
         }
 
         private void FixedUpdate()
@@ -410,6 +415,9 @@ namespace Game.RPG
                 return;
             }
 
+            if (IsLanding && _isGrounded && _moveInput.sqrMagnitude > 0.01f)
+                CancelLandingLock();
+
             if ((playerCombat != null && playerCombat.IsAttacking) || IsLanding || _isRecovering || _isStunned)
             {
                 IsSprinting = false;
@@ -446,6 +454,7 @@ namespace Game.RPG
 
                 if (isBlocking) targetSpeed *= blockMoveSpeedMultiplier;
                 targetSpeed *= _speedStatMultiplier;
+                if (_isGrounded) targetSpeed *= MudFootprintSystem.GetSpeedMultiplier(transform.position);
             }
 
             IsSprinting = sprinting;
@@ -615,10 +624,31 @@ namespace Game.RPG
                 }
             }
 
+            // Если в момент касания земли игрок удерживает направление/спринт —
+            // не включаем посадочный лок и не гасим горизонтальную скорость:
+            // продолжаем бежать/спринтевать в ту же сторону без задержки.
+            if (_moveInput.sqrMagnitude > 0.01f)
+            {
+                CancelLandingLock();
+                return;
+            }
+
             // Обычное приземление
             if (playerAnimator != null) playerAnimator.PlayLanding();
             if (_landingRoutine != null) StopCoroutine(_landingRoutine);
             _landingRoutine = StartCoroutine(LandingRoutine());
+        }
+
+        private void CancelLandingLock()
+        {
+            IsLanding = false;
+            if (_landingRoutine != null)
+            {
+                StopCoroutine(_landingRoutine);
+                _landingRoutine = null;
+            }
+            if (playerAnimator != null)
+                playerAnimator.CancelLanding();
         }
 
         private System.Collections.IEnumerator LandingRoutine()

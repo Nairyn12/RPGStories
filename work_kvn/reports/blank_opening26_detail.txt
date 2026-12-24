@@ -1,0 +1,134 @@
+FILE: Бланк жюри - открытие сезона 26.docx
+page 21.00x29.70 margins 0.75/0.75/0.75/0.75
+Normal style: font=None size=None
+P00 align=CENTER (1) first=None left=None line=1.0 before=None after=None :: «Открытие»[Times New Roman+18pt+B] | « школьного сезона 202»[Times New Roman+18pt+B] | «6»[Times New Roman+18pt+B] | «-202»[Times New Roman+18pt+B] | «7»[Times New Roman+18pt+B]
+P01 align=CENTER (1) first=None left=None line=1.0 before=None after=None :: ««»[Times New Roman+18pt+B] | «Молодо-зелено»[Times New Roman+18pt+B] | «»»[Times New Roman+18pt+B]
+P02 align=CENTER (1) first=None left=None line=1.0 before=None after=None :: «Г»[Times New Roman+18pt+B] | «ремячая»[Times New Roman+18pt+B] | « лига »[Times New Roman+18pt+B] | «КВН»[Times New Roman+18pt+B] | « (»[Times New Roman+18pt+B] | «П»[Times New Roman+18pt+B] | «сков)»[Times New Roman+18pt+B]
+P03 align=CENTER (1) first=None left=None line=1.0 before=None after=None :: 
+P04 align=JUSTIFY (3) first=None left=None line=1.0 before=None after=None :: «Так же: Лучший актер, Лучшая актриса, Лучшая шутка, Симпатии жюри»[Times New Roman+B]
+P05 align=JUSTIFY (3) first=None left=None line=1.0 before=None after=None :: «Вояж – точно диплом за участие, всем, кто не занял призовых »[Times New Roman+B] | «мест»[Times New Roman+B] | « и симпатии жюри не взял – за участие. При этом у них может быть актер, актриса и шутка.»[Times New Roman+B]
+P06 align=JUSTIFY (3) first=None left=None line=1.0 before=None after=None :: 
+P07 align=JUSTIFY (3) first=None left=None line=1.0 before=None after=None :: 
+P08 align=None first=None left=None line=None before=None after=None :: «Член жюри»[Times New Roman+14pt] | « »[14pt] | «___________________________________/__________________»[inherit]
+TABLE 0 10x4 style=Table Grid
+ R0
+  C0 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: «Команда\Конкурсы»[Times New Roman+14pt+B]
+  C1 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: «Приветствие»[Times New Roman+14pt+B]
+  C2 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: «Разминка»[Times New Roman+14pt+B]
+  C3 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: «Видео - реклама»[Times New Roman+14pt+B]
+ R1
+  C0 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+   P1 align=CENTER (1) first=None line=None :: 
+   P2 align=CENTER (1) first=None line=None :: «Сборная – »[Times New Roman+12pt+B] | ««»[Times New Roman+12pt+B] | «Вояж»[Times New Roman+12pt+B] | «»»[Times New Roman+12pt+B]
+   P3 align=CENTER (1) first=None line=None :: 
+   P4 align=CENTER (1) first=None line=None :: 
+  C1 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C2 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C3 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+ R2
+  C0 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+   P1 align=CENTER (1) first=None line=None :: «Сборная 22й  - »[Times New Roman+12pt+B] | ««»[Times New Roman+12pt+B] | «Фикусы»[Times New Roman+12pt+B] | «»»[Times New Roman+12pt+B]
+   P2 align=CENTER (1) first=None line=None :: 
+   P3 align=CENTER (1) first=None line=None :: 
+  C1 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C2 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C3 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+ R3
+  C0 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: « »[Times New Roman+12pt+B]
+   P1 align=CENTER (1) first=None line=None :: 
+   P2 align=CENTER (1) first=None line=None :: «Сборная – ООО «СПС»»[Times New Roman+12pt+B]
+   P3 align=CENTER (1) first=None line=None :: 
+   P4 align=CENTER (1) first=None line=None :: 
+  C1 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C2 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C3 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+ R4
+  C0 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+   P1 align=CENTER (1) first=None line=None :: «Сборная 19й »[Times New Roman+12pt+B] | «–»[Times New Roman+12pt+B] | « »[Times New Roman+12pt+B] | ««»[Times New Roman+12pt+B] | «Джекпот»[Times New Roman+12pt+B] | «»»[Times New Roman+12pt+B]
+   P2 align=CENTER (1) first=None line=None :: 
+   P3 align=CENTER (1) first=None line=None :: 
+  C1 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C2 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C3 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+ R5
+  C0 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+   P1 align=CENTER (1) first=None line=None :: «Сборная 12й – «А можно заново»»[Times New Roman+12pt+B]
+   P2 align=CENTER (1) first=None line=None :: 
+   P3 align=CENTER (1) first=None line=None :: 
+  C1 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C2 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C3 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+ R6
+  C0 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+   P1 align=CENTER (1) first=None line=None :: «Сборная 20й – «Звёздный час»»[Times New Roman+12pt+B]
+   P2 align=CENTER (1) first=None line=None :: 
+   P3 align=CENTER (1) first=None line=None :: 
+  C1 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C2 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C3 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+ R7
+  C0 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+   P1 align=CENTER (1) first=None line=None :: «Сборная 21й – «»[Times New Roman+12pt+B] | «Иришкины»[Times New Roman+12pt+B] | « дети»»[Times New Roman+12pt+B]
+   P2 align=CENTER (1) first=None line=None :: 
+   P3 align=CENTER (1) first=None line=None :: 
+  C1 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C2 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C3 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+ R8
+  C0 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+   P1 align=CENTER (1) first=None line=None :: «Сборная – «Не »[Times New Roman+12pt+B] | «бывшие»[Times New Roman+12pt+B] | «»»[Times New Roman+12pt+B]
+   P2 align=CENTER (1) first=None line=None :: 
+   P3 align=CENTER (1) first=None line=None :: 
+  C1 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C2 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C3 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+ R9
+  C0 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+   P1 align=CENTER (1) first=None line=None :: 
+   P2 align=CENTER (1) first=None line=None :: «ИТОГО»[Times New Roman+12pt+B]
+   P3 align=CENTER (1) first=None line=None :: 
+   P4 align=CENTER (1) first=None line=None :: 
+  C1 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C2 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+  C3 w=4.97cm
+   P0 align=CENTER (1) first=None line=None :: 
+

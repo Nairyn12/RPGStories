@@ -693,6 +693,8 @@ namespace Game.TestIsland.EditorTools
             CreateSwampAtmosphere(_scene);
             // --- Процедурное небо, погода/облака и день-ночь ---
             CreateSkyAndWeather(_scene);
+            // --- Отражение неба в воде и тонировка воды под атмосферу ---
+            CreateWaterAtmosphere(_scene);
 
             EditorSceneManager.MarkSceneDirty(_scene);
             EditorSceneManager.SaveScene(_scene, ScenePath);
@@ -828,7 +830,7 @@ namespace Game.TestIsland.EditorTools
             // --- Текстуры и материалы частиц ---
             Texture2D fogTex = CreateSoftTexture(AtmosphereFolder + "/T_FogPuff.asset", 128, true);
             Texture2D midgeTex = CreateSoftTexture(AtmosphereFolder + "/T_MidgeDot.asset", 16, false);
-            Material fogMat = CreateParticleMaterial(AtmosphereFolder + "/M_SwampFogPuff.mat", fogTex);
+            Material fogMat = CreateFogMaterial(AtmosphereFolder + "/M_SwampFogPuff.mat", fogTex);
             Material midgeMat = CreateParticleMaterial(AtmosphereFolder + "/M_SwampMidge.mat", midgeTex);
 
             // --- Туман (облегчён для GPU: меньше и компактнее билборды, ощутимо меньше overdraw) ---
@@ -845,8 +847,8 @@ namespace Game.TestIsland.EditorTools
             fogMain.startSize = new ParticleSystem.MinMaxCurve(12f, 22f);
             fogMain.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             fogMain.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(0.66f, 0.76f, 0.72f, 0.16f),
-                new Color(0.74f, 0.82f, 0.78f, 0.26f));
+                new Color(0.92f, 0.96f, 0.95f, 0.18f),
+                new Color(0.98f, 1.00f, 0.99f, 0.29f));
             fogMain.maxParticles = 40;
             var fogEm = fog.emission;
             fogEm.enabled = true;
@@ -890,8 +892,8 @@ namespace Game.TestIsland.EditorTools
             aMain.startSize = new ParticleSystem.MinMaxCurve(16f, 24f);
             aMain.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             aMain.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(0.70f, 0.78f, 0.75f, 0.52f),
-                new Color(0.82f, 0.88f, 0.85f, 0.76f));
+                new Color(0.90f, 0.95f, 0.94f, 0.70f),
+                new Color(0.97f, 1.00f, 0.98f, 0.94f));
             aMain.maxParticles = 60;
             var aEm = anomalyFog.emission;
             aEm.enabled = true;
@@ -1014,6 +1016,7 @@ namespace Game.TestIsland.EditorTools
             controller.cloudSpeed = 1f;
             controller.cloudEvolution = 1f;
             controller.windDirection = 25f;
+            controller.windStrengthMultiplier = 5f;
             controller.cloudScaleMultiplier = 1f;
             controller.skyExposure = 1f;
             controller.milkyWayIntensity = 0.24f;
@@ -1045,6 +1048,58 @@ namespace Game.TestIsland.EditorTools
             EditorUtility.SetDirty(skyMat);
 
             CreateWeatherRainAndManager(skyRoot, controller);
+        }
+
+        private static void CreateWaterAtmosphere(Scene scene)
+        {
+            TestIslandSkyWeather controller = UnityEngine.Object.FindFirstObjectByType<TestIslandSkyWeather>();
+            Transform atmoRoot = null;
+            foreach (var r in scene.GetRootGameObjects())
+            {
+                if (r.name == "TestIsland_Atmosphere") { atmoRoot = r.transform; break; }
+            }
+            if (atmoRoot == null)
+                atmoRoot = NewSceneObject("TestIsland_Atmosphere").transform;
+
+            GameObject oldProbe = GameObject.Find("Water_SkyReflectionProbe");
+            if (oldProbe != null) UnityEngine.Object.DestroyImmediate(oldProbe);
+            var probeGo = NewSceneObject("Water_SkyReflectionProbe", atmoRoot);
+            probeGo.transform.position = new Vector3(0f, 20f, 0f);
+            var probe = probeGo.AddComponent<ReflectionProbe>();
+            probe.mode = ReflectionProbeMode.Realtime;
+            probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+            probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.AllFacesAtOnce;
+            probe.clearFlags = ReflectionProbeClearFlags.Skybox;
+            probe.cullingMask = 0; // только небо, без геометрии сцены
+            probe.hdr = false;
+            probe.boxProjection = false;
+            probe.importance = 1;
+            probe.intensity = 1f;
+            probe.blendDistance = 0f;
+            probe.resolution = 128;
+            probe.size = new Vector3(4000f, 4000f, 4000f);
+            probe.nearClipPlane = 0.3f;
+            probe.farClipPlane = 1000f;
+
+            GameObject oldWaterAtmo = GameObject.Find("Water_Atmosphere");
+            if (oldWaterAtmo != null) UnityEngine.Object.DestroyImmediate(oldWaterAtmo);
+            var waterGo = NewSceneObject("Water_Atmosphere", atmoRoot);
+            waterGo.transform.position = Vector3.zero;
+            var waterAtmosphere = waterGo.AddComponent<TestIslandWaterAtmosphere>();
+            waterAtmosphere.skyWeather = controller;
+            waterAtmosphere.skyProbe = probe;
+
+            var waterRenderers = new List<Renderer>();
+            GameObject riverGo = GameObject.Find("Water_River");
+            GameObject swampGo = GameObject.Find("Water_Swamp");
+            Renderer river = riverGo != null ? riverGo.GetComponent<Renderer>() : null;
+            Renderer swamp = swampGo != null ? swampGo.GetComponent<Renderer>() : null;
+            if (river != null) waterRenderers.Add(river);
+            if (swamp != null) waterRenderers.Add(swamp);
+            waterAtmosphere.waterRenderers = waterRenderers.ToArray();
+
+            EditorUtility.SetDirty(probe);
+            EditorUtility.SetDirty(waterAtmosphere);
         }
 
         private static void CreateWeatherRainAndManager(GameObject skyRoot, TestIslandSkyWeather controller)
@@ -1293,6 +1348,28 @@ namespace Game.TestIsland.EditorTools
             tex.wrapMode = TextureWrapMode.Clamp;
             AssetDatabase.CreateAsset(tex, assetPath);
             return tex;
+        }
+
+        private static Material CreateFogMaterial(string assetPath, Texture2D tex)
+        {
+            if (AssetDatabase.LoadAssetAtPath<Material>(assetPath) != null)
+                AssetDatabase.DeleteAsset(assetPath);
+            Shader shader = Shader.Find("TestIsland/AtmosphericFogPuff");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            var mat = new Material(shader);
+            mat.name = Path.GetFileNameWithoutExtension(assetPath);
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (mat.HasProperty("_Opacity")) mat.SetFloat("_Opacity", 1f);
+            if (mat.HasProperty("_ScatterStrength")) mat.SetFloat("_ScatterStrength", 0.55f);
+            if (mat.HasProperty("_EdgeScatter")) mat.SetFloat("_EdgeScatter", 0.45f);
+            if (mat.HasProperty("_SoftFadeDistance")) mat.SetFloat("_SoftFadeDistance", 0.8f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.renderQueue = 3000;
+            AssetDatabase.CreateAsset(mat, assetPath);
+            return mat;
         }
 
         private static Material CreateParticleMaterial(string assetPath, Texture2D tex)

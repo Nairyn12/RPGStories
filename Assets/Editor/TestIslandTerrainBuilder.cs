@@ -17,6 +17,7 @@ public static class TestIslandTerrainBuilder
 {
     public const string ScenePath = "Assets/Scenes/TestIsland_Terrain.unity";
     public const string OutputFolder = "Assets/Generated/TestIsland";
+    private const string VegetationWindShaderName = "TestIsland/VegetationWind";
     public const string TestCoreScenePath = "Assets/Scenes/TestScene/TestCore.unity";
 
     public const float DesignSize = 700f;
@@ -2134,6 +2135,12 @@ public static class TestIslandTerrainBuilder
         if (_urpMaterialCache.TryGetValue(id, out cached) && cached != null) return cached;
 
         Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+        bool vegetationWind = IsVegetationWindMaterialName(src.name);
+        if (vegetationWind)
+        {
+            Shader wind = Shader.Find(VegetationWindShaderName);
+            if (wind != null) lit = wind;
+        }
         if (lit == null) lit = Shader.Find("Standard");
         var mat = new Material(lit);
         mat.name = "URP_" + src.name;
@@ -2169,6 +2176,8 @@ public static class TestIslandTerrainBuilder
             if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 2f);
         }
         mat.enableInstancing = true;
+        if (vegetationWind && lit != null && lit.name == VegetationWindShaderName)
+            ConfigureWindSettingsForMaterialName(mat, src.name);
 
         string safeName = src.name.Replace(" ", "_").Replace("/", "_");
         string path = OutputFolder + "/M_URP_" + safeName + ".mat";
@@ -2177,6 +2186,79 @@ public static class TestIslandTerrainBuilder
         AssetDatabase.CreateAsset(mat, path);
         _urpMaterialCache[id] = mat;
         return mat;
+    }
+
+    private static bool IsVegetationWindMaterialName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return false;
+        string lower = name.ToLowerInvariant();
+        if (lower.Contains("mushroom")) return false;
+        return lower.Contains("tree") || lower.Contains("pine") || lower.Contains("fruit")
+            || lower.Contains("leaves") || lower.Contains("foliage") || lower.Contains("shrub")
+            || lower.Contains("grass") || lower.Contains("flower") || lower.Contains("poppy")
+            || lower.Contains("reed") || lower.Contains("plant") || lower.Contains("bush");
+    }
+
+    private static void ApplyVegetationWindSettings(Material m, float height, float amplitude, float flutter, float frequency, bool vertexWeight)
+    {
+        if (m == null) return;
+        if (m.HasProperty("_WindHeight")) m.SetFloat("_WindHeight", height);
+        if (m.HasProperty("_WindAmplitude")) m.SetFloat("_WindAmplitude", amplitude);
+        if (m.HasProperty("_WindFlutter")) m.SetFloat("_WindFlutter", flutter);
+        if (m.HasProperty("_WindFrequency")) m.SetFloat("_WindFrequency", frequency);
+        if (m.HasProperty("_WindVertexWeight")) m.SetFloat("_WindVertexWeight", vertexWeight ? 1f : 0f);
+    }
+
+    private static bool ApplyGrassMeshWindData(Mesh mesh)
+    {
+        if (mesh == null) return false;
+        int vertexCount = mesh.vertexCount;
+        if (vertexCount == 0 || vertexCount % 4 != 0) return false;
+        Vector3[] verts = mesh.vertices;
+        Vector4[] wind = new Vector4[vertexCount];
+        for (int i = 0; i < vertexCount; i += 4)
+        {
+            Vector3 v0 = verts[i];
+            Vector3 v1 = verts[i + 1];
+            Vector3 v2 = verts[i + 2];
+            Vector3 v3 = verts[i + 3];
+            float baseY = Mathf.Min(Mathf.Min(v0.y, v1.y), Mathf.Min(v2.y, v3.y));
+            float topY = Mathf.Max(Mathf.Max(v0.y, v1.y), Mathf.Max(v2.y, v3.y));
+            float invSpan = 1f / Mathf.Max(0.0001f, topY - baseY);
+            float h = Mathf.Sin(v0.x * 12.9898f + v0.z * 78.233f) * 43758.5453f;
+            float phase = h - Mathf.Floor(h);
+            wind[i] = new Vector4(Mathf.Clamp01((v0.y - baseY) * invSpan), phase, 0f, 0f);
+            wind[i + 1] = new Vector4(Mathf.Clamp01((v1.y - baseY) * invSpan), phase, 0f, 0f);
+            wind[i + 2] = new Vector4(Mathf.Clamp01((v2.y - baseY) * invSpan), phase, 0f, 0f);
+            wind[i + 3] = new Vector4(Mathf.Clamp01((v3.y - baseY) * invSpan), phase, 0f, 0f);
+        }
+        mesh.SetUVs(3, wind);
+        return true;
+    }
+
+    private static void ConfigureWindSettingsForMaterialName(Material mat, string name)
+    {
+        string lower = name != null ? name.ToLowerInvariant() : "";
+        if (lower.Contains("poppy") || lower.Contains("flower"))
+        {
+            ApplyVegetationWindSettings(mat, 1.1f, 0.24f, 0.72f, 1.3f, false);
+        }
+        else if (lower.Contains("shrub") || lower.Contains("generic_tree"))
+        {
+            ApplyVegetationWindSettings(mat, 4.0f, 0.34f, 0.58f, 1.05f, false);
+        }
+        else if (lower.Contains("pine"))
+        {
+            ApplyVegetationWindSettings(mat, 10.5f, 0.52f, 0.34f, 0.85f, false);
+        }
+        else if (lower.Contains("fruit"))
+        {
+            ApplyVegetationWindSettings(mat, 6.5f, 0.46f, 0.44f, 0.95f, false);
+        }
+        else
+        {
+            ApplyVegetationWindSettings(mat, 8.5f, 0.50f, 0.40f, 0.90f, false);
+        }
     }
 
     private static void ConvertInstanceMaterials(GameObject go)
@@ -3334,7 +3416,8 @@ public static class TestIslandTerrainBuilder
 
     private static Material CreateFoliageBillboardMaterial(string name, Texture2D tex, Color color)
     {
-        Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+        Shader lit = Shader.Find(VegetationWindShaderName);
+        if (lit == null) lit = Shader.Find("Universal Render Pipeline/Lit");
         if (lit == null) lit = Shader.Find("Standard");
         var mat = new Material(lit) { name = name };
         if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
@@ -3348,6 +3431,14 @@ public static class TestIslandTerrainBuilder
         if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
         mat.renderQueue = (int)RenderQueue.AlphaTest;
         mat.enableInstancing = true;
+        if (lit != null && lit.name == VegetationWindShaderName)
+        {
+            float amplitude = name.IndexOf("Wheat", StringComparison.OrdinalIgnoreCase) >= 0 ? 0.27f
+                : (name.IndexOf("Dark", StringComparison.OrdinalIgnoreCase) >= 0 ? 0.15f : 0.20f);
+            float flutter = name.IndexOf("Wheat", StringComparison.OrdinalIgnoreCase) >= 0 ? 0.65f : 0.55f;
+            float freq = name.IndexOf("Wheat", StringComparison.OrdinalIgnoreCase) >= 0 ? 1.20f : 1.15f;
+            ApplyVegetationWindSettings(mat, 1f, amplitude, flutter, freq, true);
+        }
         AssetDatabase.CreateAsset(mat, OutputFolder + "/" + name + ".mat");
         return mat;
     }
@@ -3384,6 +3475,7 @@ public static class TestIslandTerrainBuilder
         mesh.SetUVs(0, uvs);
         mesh.SetNormals(norms);
         mesh.SetTriangles(tris, 0);
+        ApplyGrassMeshWindData(mesh);
         mesh.RecalculateBounds();
         AssetDatabase.CreateAsset(mesh, OutputFolder + "/Grass/" + name + ".asset");
         var go = new GameObject(name);
@@ -3591,6 +3683,18 @@ public static class TestIslandTerrainBuilder
             {
                 var m = new Material(flowerSrc);
                 m.name = "M_Flower_" + names[i];
+                Shader flowerWind = Shader.Find(VegetationWindShaderName);
+                if (flowerWind != null)
+                {
+                    bool wasAlpha = m.IsKeywordEnabled("_ALPHATEST_ON");
+                    m.shader = flowerWind;
+                    if (wasAlpha)
+                    {
+                        m.EnableKeyword("_ALPHATEST_ON");
+                        m.SetFloat("_AlphaClip", 1f);
+                    }
+                    ApplyVegetationWindSettings(m, 1.1f, 0.24f, 0.72f, 1.3f, false);
+                }
                 if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tints[i]);
                 string path = OutputFolder + "/M_Flower_" + names[i] + ".mat";
                 if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) AssetDatabase.DeleteAsset(path);

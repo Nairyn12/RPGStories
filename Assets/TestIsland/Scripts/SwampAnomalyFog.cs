@@ -50,6 +50,7 @@ namespace Game.TestIsland
 
         private Texture2D _mistTex;
         private Texture2D _pixel;
+        private TestIslandSkyWeather _skyWeather;
 
         private bool _frozen;
         private bool _savedControllerEnabled;
@@ -96,6 +97,24 @@ namespace Game.TestIsland
             }
             if (_camInput == null) _camInput = FindFirstObjectByType<CinemachineInputAxisController>();
             if (_orbit == null) _orbit = FindFirstObjectByType<CinemachineOrbitalFollow>();
+            if (_skyWeather == null) _skyWeather = FindFirstObjectByType<TestIslandSkyWeather>();
+        }
+
+        private Color GetFogTint()
+        {
+            if (_skyWeather == null) _skyWeather = FindFirstObjectByType<TestIslandSkyWeather>();
+            if (_skyWeather != null && _skyWeather.HasAtmosphere)
+            {
+                Color c = _skyWeather.CurrentAtmosphere.fogColor;
+                // Немного поднимаем яркость экранной мглы, чтобы она читалась поверх сцены,
+                // но сохраняла тон и яркость текущего времени суток/погоды.
+                return new Color(
+                    Mathf.Clamp01(c.r * 1f + 0.02f),
+                    Mathf.Clamp01(c.g * 1f + 0.022f),
+                    Mathf.Clamp01(c.b * 1f + 0.025f),
+                    1f);
+            }
+            return new Color(0.46f, 0.52f, 0.51f, 1f);
         }
 
         private void Update()
@@ -385,8 +404,8 @@ namespace Game.TestIsland
             _mistTex.wrapMode = TextureWrapMode.Repeat;
             _mistTex.filterMode = FilterMode.Bilinear;
             var pixels = new Color[size * size];
-            Color dark = new Color(0.60f, 0.67f, 0.64f, 1f);
-            Color light = new Color(0.86f, 0.90f, 0.87f, 1f);
+            Color dark = new Color(0.56f, 0.56f, 0.56f, 1f);
+            Color light = new Color(1.00f, 1.00f, 1.00f, 1f);
             for (int y = 0; y < size; y++)
             {
                 float fy = y / (float)size;
@@ -430,7 +449,9 @@ namespace Game.TestIsland
                 float t = Time.unscaledTime;
                 const float scale = 1.25f;
                 Rect uv = new Rect(t * 0.018f, t * 0.009f, aspect * scale, scale);
-                GUI.color = new Color(1f, 1f, 1f, _mistAlpha);
+                Color tint = GetFogTint();
+                tint.a = Mathf.Clamp01(_mistAlpha);
+                GUI.color = tint;
                 GUI.DrawTextureWithTexCoords(full, _mistTex, uv, true);
             }
             if (_blackAlpha > 0.001f)

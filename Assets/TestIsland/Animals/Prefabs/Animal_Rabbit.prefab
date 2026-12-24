@@ -1070,13 +1070,13 @@ CapsuleCollider:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 1
+  m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.1
-  m_Height: 0.3199063
-  m_Direction: 1
+  m_Radius: 0.0944672
+  m_Height: 0.3153099
+  m_Direction: 2
   m_Center: {x: 0.0030384958, y: 0.1045318, z: 0.017990842}
 --- !u!114 &3337490065760162415
 MonoBehaviour:

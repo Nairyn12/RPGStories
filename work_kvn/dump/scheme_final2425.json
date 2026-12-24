@@ -1,0 +1,3349 @@
+{
+ "sections": [
+  {
+   "page_w": 7560310,
+   "page_h": 10692130,
+   "left": 180340,
+   "right": 179070,
+   "top": 180340,
+   "bottom": 270510,
+   "orientation": "PORTRAIT (0)",
+   "header": [
+    ""
+   ],
+   "footer": [
+    ""
+   ]
+  }
+ ],
+ "paragraphs": [
+  {
+   "i": 0,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 1,
+   "text": "Приветствие зала",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Приветствие зала",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 2,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 3,
+   "text": "(выход ведущего, музыка) Выходят Даша и Катя, красивые, как всегда, улыбаются, кланяются залу",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "(выход ведущего, музыка)",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " Выходят Даша и Катя, красивые, как всегда, улыбаются, кланяются залу",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 4,
+   "text": "Даша: Добрые, уважаемые зрители, члены жюри, болельщики и все-все-все, кто сегодня пришел в этот майский вечер к нам на игру! ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: Добрые, уважаемые зрители, члены жюри, болельщики и все-все-все, кто сегодня пришел в этот майский вечер к нам на игру! ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 5,
+   "text": "Катя: Мы рады приветствовать вас! И да, как вы поняли, сегодня, команда КВН Каша участвует в финале сезона Гремячей Юниор-лиги КВН, но в виде ведущих. ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: Мы рады приветствовать вас! И да, как вы поняли, сегодня, команда КВН Каша участвует в финале сезона ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Гремячей",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " Юниор-лиги КВН, но в виде ведущих. ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 6,
+   "text": "Даша: И сегодня под нашим руководством мы узнаем самую сильную команду этого сезона! Но помимо борьбы за победу в финале, сегодня участвуют команды и вне конкурса. ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: И сегодня под нашим руководством мы узнаем самую сильную команду этого сезона! Но помимо борьбы за победу в финале, сегодня участвуют команды и вне конкурса. ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 7,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 8,
+   "text": "Вне конкурса: ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Вне конкурса: ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 9,
+   "text": "Катя: Приглашаем на эту сцену команду КВН Сборная лицея № 22 «Фикусы»! ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: Приглашаем на эту сцену команду КВН Сборная лицея № 22 «Фикусы»! ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 10,
+   "text": "Даша: А за ними поднимается команда Сборная Лицея №21 «Иришкины дети»! ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: А за ними поднимается команда Сборная Лицея №21 «",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Иришкины",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " дети»! ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 11,
+   "text": "Катя: Далее встречаем команду Сборной 29й Гимназии «Соточка»",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: Далее встречаем команду Сборной 29й Гимназии «",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Соточка",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "»",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 12,
+   "text": "Даша: Сборная команда КВН «Юмор.net»",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: Сборная команда КВН «Юмор.net»",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 13,
+   "text": "Катя: и заключает команды вне конкурса «КУШ» -  Академия туризма! ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: и заключает команды вне конкурса «КУШ» -  Академия туризма! ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 14,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 15,
+   "text": "А теперь главные этого вечера - Финалисты! ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "А теперь главные этого вечера - Финалисты! ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 16,
+   "text": "Даша: 1. ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: 1. ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 17,
+   "text": "Катя: 2.",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: 2.",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 18,
+   "text": "Даша: 3.",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: 3.",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 19,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 20,
+   "text": "Катя: Ну что, все участники на сцене. Мы предлагаем проверить, готовы ли болельщики поддержать их.",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: Ну что, все участники на сцене. Мы предлагаем проверить, готовы ли болельщики поддержать их.",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 21,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 22,
+   "text": "(в том же порядке)",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "(в том же порядке)",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 23,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 24,
+   "text": "Даша: Судя по всему, болельщик готов. Ну что ж, ни пуха, ни пера!....",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: Судя по всему, болельщик готов. Ну что ж, ни пуха, ни пера!....",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 25,
+   "text": "(Команды уходят под музыку)",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "(Команды уходят под музыку)",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 26,
+   "text": "Катя: а пока команды готовятся к выступлению, немного расскажем про игру. ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: а пока команды готовятся к выступлению",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": ", ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "немного расскажем про игру. ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 27,
+   "text": "Даша: Команды вне конкурса участвуют в приветствии и в разминке, которые не будет оцениваться.",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: Команды вне конкурса участвуют в приветствии и в разминке, которые не будет оцениваться.",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 28,
+   "text": "Катя: финалисты же примут участие в трех конкурсах: приветствие, разминка с жюри и залом и видеоклип. ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: финалисты же примут участие в трех конкурсах: приветствие, разминка с жюри и залом и видеоклип. ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 29,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 30,
+   "text": "Даша: а сейчас мы встречаем команду КВН 22 лицея «Фикусы»! ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: а сейчас мы встречаем команду КВН 22 лицея «Фикусы»! ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 31,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 32,
+   "text": "Выступление ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Выступление ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 33,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 34,
+   "text": "Даша: сезон начали, теперь пора познакомимся с нашим судейским составом:",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: сезон начали, теперь пора познакомимся с нашим судейским составом:",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 35,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 36,
+   "text": "Даша: Исаков Иван – играл за 20ю школу в командах «Кирпичный завод», «Бровь», а теперь участник команды КВН «Камбаламба», которая покоряет вершины юмора в официальных лигах КВН!",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: Исаков Иван – играл за 20ю школу в командах «Кирпичный завод», «Бровь», а теперь участник команды КВН «",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Камбаламба",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "», которая покоряет вершины юмора в официальных лигах КВН!",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 37,
+   "text": "Катя: Михайлова Александра, играла за 22ю школу в составе команды КВН «Камбаламба» с самого основания Гремячей лиги КВН, и сейчас является ее участником!",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: Михайлова Александра, играла за 22ю школу в составе команды КВН «",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Камбаламба",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "» с самого основания ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Гремячей",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " лиги КВН, и сейчас является ее участником!",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 38,
+   "text": "Даша: ОстровЕрхова Галина Люсьеновна, представитель Детского центра «Надежда»!",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "ОстровЕрхова",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " Галина ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Люсьеновна",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": ", представитель Детского центра «Надежда»!",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 39,
+   "text": "Катя: Морякова Елена Сергеевна, руководитель Творческой компании «Астра Видео»!",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Морякова",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " Елена Сергеевна, руководитель Творческой компании «Астра Видео»!",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 40,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 41,
+   "text": "Даша: а за кулисами уже готова вторая команда - Сборная Лицея №21 «Иришкины дети»!",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: а за кулисами уже готова вторая команда - Сборная Лицея №21 «",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Иришкины",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " дети»!",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 42,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 43,
+   "text": "Выступление",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Выступление",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 44,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 45,
+   "text": "Катя: А перед тем, как мы двинемся дальше,  просим вас, уважаемый зритель, оставить зал в порядке и чистоте, в котором он был до начала мероприятия. Благодарим за понимание! ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: А перед тем, как мы двинемся дальше,  просим вас, уважаемый зритель, оставить зал в порядке и чистоте, в котором он был до начала мероприятия. Благодарим за понимание! ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 46,
+   "text": "Даша: А теперь встречаем команду Сборной 29й Гимназии «Соточка»",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: А теперь встречаем команду Сборной 29й Гимназии «",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Соточка",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "»",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 47,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 48,
+   "text": "Выступление",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Выступление",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 49,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 50,
+   "text": "Катя: а пока готовиться следующая команда ознакомим вас с небольшой информацией. ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: а пока готовиться следующая команда ознакомим вас с небольшой информацией. ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 51,
+   "text": "Даша: После Финала Гремячая лига уходит на каникулы. Игр летом не будет, зато будут мероприятия, в которых могут принять участия совместно с командами и их болельщики. Следите за новостями в сообществе Гремячей лиги КВН в социальной сети Вконтакте. ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: После Финала ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Гремячая",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " лига уходит на каникулы. Игр летом не будет, зато будут мероприятия, в которых могут принять участия совместно с командами и их болельщики. Следите за новостями в сообществе ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Гремячей",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " лиги КВН в социальной сети ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Вконтакте",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": ". ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 52,
+   "text": "Катя: а теперь пора встретить Сборную команду КВН «Юмор.net»! ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: а теперь пора встретить Сборную команду КВН «Юмор.net»! ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 53,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 54,
+   "text": "Выступление",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Выступление",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 55,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 56,
+   "text": "Даша: Перед выступлением следующей команды хотим сказать, что все команды, которые участвуют в финале, готовились на базе Детского центра Надежда под руководством педагога Козлова Сергея Владимировича. ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: Перед выступлением следующей команды хотим сказать, что все команды, которые участвуют в финале, готовились на базе Детского центра Надежда под руководством педагога Козлова Сергея Владимировича. ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 57,
+   "text": "Катя: Он же выступает основным организатором Гремячей лиги и всех игр под кураторством лиги. Аплодисменты Сергею Владимировичу! ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: Он же выступает основным организатором ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Гремячей",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " лиги и всех игр под кураторством лиги. Аплодисменты Сергею Владимировичу! ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 58,
+   "text": "Катя: Но а теперь  переходим к заключению команд вне конкурса, встречаем - «КУШ» - Академия туризма! ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: Но а теперь  переходим к заключению команд вне конкурса, встречаем - «КУШ» - Академия туризма! ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 59,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 60,
+   "text": "Выступление",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Выступление",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 61,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 62,
+   "text": "Даша: Для тех, кому интересен КВН не только в качестве зрителя, но и в качестве участника мы хотим сказать, что в сентябре можно будет попасть в нашу творческую тусовку, подав заявку об участии в группе Гремячей лиги КВН в соц. сети Вконтакте, там будет либо закрепленный пост о новом наборе команд в сезон, либо в сообщениях группы можно будет написать.",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: Для тех, кому интересен КВН не только в качестве зрителя, но и в качестве участника мы хотим сказать, что в сентябре можно будет попасть в нашу творческую тусовку, подав заявку об участии в группе ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Гремячей",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " лиги КВН в соц. сети ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Вконтакте",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": ", там будет либо закрепленный пост о новом наборе команд в сезон, либо в сообщениях группы можно будет написать.",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 63,
+   "text": "Катя: Подавать заявку можно как уже готовой командой, так и индивидуально. Важно, чтобы желающим играть на момент начала сезона было меньше 18 лет. Это же Юниор-лига! Мы набираем участников с 5го класса.",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: Подавать заявку можно как уже готовой командой, так и индивидуально. Важно, чтобы желающим играть на момент начала сезона было меньше 18 лет. Это же Юниор-лига! Мы набираем участников с 5го класса.",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 64,
+   "text": "Даша: возвращаемся к нашему финалу, а точнее к долгожданным финалистам! Уважаемые члены жюри, просим обратить внимание, эти выступления уже оцениваются!",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: возвращаемся к нашему финалу, а точнее к долгожданным финалистам! Уважаемые члены жюри, просим обратить внимание, эти выступления уже оцениваются!",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 65,
+   "text": "Катя: встречаем команду КВН ___",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: встречаем команду КВН ___",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 66,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 67,
+   "text": "Выступление",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Выступление",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 68,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 69,
+   "text": "Катя: От лица организаторов хотим сказать спасибо за помощь в организации игры Моряковой Елене Сергеевне, Дому молодежи, Детскому центру Надежда и Комитету по физической культуре, спорту и делам молодежи Администрации города Пскова.",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: От лица организаторов хотим сказать спасибо за помощь в организации игры ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Моряковой",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " Елене Сергеевне, Дому молодежи, Детскому центру Надежда и Комитету по физической культуре, спорту и делам молодежи Администрации города Пскова.",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 70,
+   "text": "Даша: а теперь приступаем ко второй команде финалистов ____! ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: а теперь приступаем ко второй команде финалистов ____! ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 71,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 72,
+   "text": "Выступление",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Выступление",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 73,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 74,
+   "text": "Даша: и завершает конкурс приветствие команда ____",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: и завершает конкурс приветствие команда ____",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 75,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 76,
+   "text": "Выступление",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Выступление",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 77,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 78,
+   "text": "Катя: все команды показали свои приветствия и теперь они приглашаются на сцену",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: все команды показали свои приветствия и теперь они приглашаются на сцену",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 79,
+   "text": "Даша: поддержим их аплодисментами! ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: поддержим их аплодисментами! ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 80,
+   "text": "(музыка)",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "(музыка)",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 81,
+   "text": "Катя: Ну что же, пора подвести итоги первого конкурса. Уважаемые жюри, просим вас подготовить свои оценки, первые в конкурсе выступали ___",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: Ну что же, пора подвести итоги первого конкурса. Уважаемые жюри, просим вас подготовить свои оценки, первые в конкурсе выступали ___",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 82,
+   "text": "ОЦЕНКИ ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "ОЦЕНКИ ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 83,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 84,
+   "text": "Даша: а далее второй конкурс! Разминка с жюри и залом, сейчас жюри зададут командам несколько вопрос, а задача команд ответить на них шуткой. После Даша и Настя будут ходить по залу с микрофонами и вы зрители можете готовить свои вопросы, потому что вас мы тоже спросим! ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: а далее второй конкурс! Разминка с жюри и залом, сейчас жюри зададут командам несколько вопрос, а задача команд ответить на них шуткой. После Даша и Настя будут ходить по залу с микрофонами и вы зрители можете готовить свои вопросы, потому что вас мы тоже спросим! ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 85,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 86,
+   "text": "Разминка с жюри и залом",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Разминка с жюри и залом",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 87,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 88,
+   "text": "Катя: разминку отшутили, пора ставить баллы",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: разминку ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "отшутили",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": ", пора ставить баллы",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 89,
+   "text": "ЖЮРИ-ОЦЕНКИ, ОБЩИЙ БАЛЛ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "ЖЮРИ-ОЦЕНКИ, ОБЩИЙ БАЛЛ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 90,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 91,
+   "text": "Даша: А сейчас мы попросим команд расположиться в зрительном зале, а болельщиков и жюри обратить внимание на экран. ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: А сейчас мы попросим команд расположиться в зрительном зале, а болельщиков и жюри обратить внимание на экран. ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 92,
+   "text": "Катя: сейчас будет Конкурс видеоклипов",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: сейчас будет Конкурс видеоклипов",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 93,
+   "text": "Командам нужно было выбрать песню и отснять свой вариант смешного видеоклипа на эту песню, давайте посмотрим, как команды с этим справились.",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Командам нужно было выбрать песню и отснять свой вариант смешного видеоклипа на эту песню, давайте посмотрим, как команды с этим справились.",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 94,
+   "text": "Смотрим первый клип от команды __",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Смотрим первый клип от команды __",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 95,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 96,
+   "text": "Даша: мы посмотрели все видеоролики и попросим команд снова подняться на сцену! ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Даша: мы посмотрели все видеоролики и попросим команд снова подняться на сцену! ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 97,
+   "text": "(музыка)",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "(музыка)",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 98,
+   "text": "Катя: Ну что же, все конкурсы отыграны, пора переходить к итогам игры!",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: Ну что же, все конкурсы отыграны, пора переходить к итогам игры!",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 99,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 100,
+   "text": "ЖЮРИ-ОЦЕНКИ, ОБЩИЙ БАЛЛ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "ЖЮРИ-ОЦЕНКИ, ОБЩИЙ БАЛЛ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 101,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 102,
+   "text": "Последнее слово от членов жюри. Дипломы подписывают и складывают вместе – Морякова Елена Сергеевна, Михайлова Александра и Козлов Сергей.",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Последнее слово от членов жюри. Дипломы подписывают и складывают вместе – ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Морякова",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " Елена Сергеевна, Михайлова Александра и Козлов Сергей.",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 103,
+   "text": " ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": " ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 104,
+   "text": "Катя: На сцену приглашается Морякова Елена Сергеевна, чтобы озвучить итоговые места! ",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Катя: На сцену приглашается ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Морякова",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " Елена Сергеевна, чтобы озвучить итоговые места! ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": null,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 105,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 106,
+   "text": "Тут нужна будет музыка под выход жюри на сцену",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Тут нужна будет музыка под выход жюри на сцену",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 107,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 108,
+   "text": "ОБЩЕЕ ФОТО",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "ОБЩЕЕ ФОТО",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 109,
+   "text": "Просим зрителей уйти, небольшой сбор после",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Просим зрителей уйти, небольшой сбор после",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 110,
+   "text": "",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": []
+  },
+  {
+   "i": 111,
+   "text": "Список команд с ПРАВИЛЬНЫМ названием:",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Список команд с ПРАВИЛЬНЫМ названием:",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 112,
+   "text": "За участие (они вне конкурса)",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "За участие (они вне конкурса)",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 113,
+   "text": "- «Юмора.net» (ДЦ «Надежда»)",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "- ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "«Юмора.",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "net",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "»",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " (",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "ДЦ «Надежда»",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": ")",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 114,
+   "text": "- «Фикусы», ДЦ «Надежда» и ПТПЛ № 22",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "- «Фикусы», ДЦ «Надежда» и ПТПЛ № 22",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 115,
+   "text": "- «Иришкины дети», СЭЛ № 21 и  ДЦ «Надежда»",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "- «",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Иришкины",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " дети», СЭЛ № 21 и  ДЦ «Надежда»",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 116,
+   "text": "- «Соточка», Гимназия  № 29",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "- «",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Соточка",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "», Гимназия  № 29",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 117,
+   "text": "Финалисты (в конкурсе – у кого-то может быть диплом за участие, у остальных – призовые места)",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "Финалисты (в конкурсе – у кого-то может быть диплом за участие, у остальных – призовые места)",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 118,
+   "text": "- «Вечер добрый» (МПЛ № 8 и ДЦ «Надежда»)",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "- ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "«Вечер добрый»",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " (МПЛ № 8 и ДЦ «Надежда»)",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 119,
+   "text": "- Дорожножелезники (СОШ № 47 и ДЦ «Надежда»)",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "- ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Дорожножелезники",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " (СОШ № 47 и ДЦ «Надежда»)",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  },
+  {
+   "i": 120,
+   "text": "- Сборная Альтера (ДЦ «Надежда»)",
+   "style": "Normal",
+   "align": "JUSTIFY (3)",
+   "before": null,
+   "after": null,
+   "line": 1.0,
+   "first": 360045,
+   "left": null,
+   "right": null,
+   "runs": [
+    {
+     "t": "- ",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": "Сборная Альтера",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    },
+    {
+     "t": " (ДЦ «Надежда»)",
+     "font": "Times New Roman",
+     "size": 10.0,
+     "bold": null,
+     "italic": true,
+     "underline": null,
+     "color": null,
+     "allcaps": null
+    }
+   ]
+  }
+ ],
+ "tables": []
+}
