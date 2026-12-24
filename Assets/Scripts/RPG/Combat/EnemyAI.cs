@@ -139,7 +139,8 @@ namespace Game.RPG
             float stopDistance = Mathf.Max(0.5f, data.AttackRange - 0.35f);
             if (distanceToPlayer <= stopDistance) return;
 
-            float mudFactor = MudFootprintSystem.GetSpeedMultiplier(transform.position);
+            float mudFactor = MudFootprintSystem.GetSpeedMultiplier(transform.position)
+                              * WorldMovementModifier.GetWaterSpeedMultiplier(transform.position);
             float step = Mathf.Min(data.MovementSpeed * mudFactor * Time.deltaTime, distanceToPlayer - stopDistance);
             transform.position = ResolveDirectMovePosition(transform.position + dir * step);
         }
@@ -151,7 +152,8 @@ namespace Game.RPG
             if (_playerTransform == null) return;
             if (data == null) return;
             bool agentReady = EnsureAgentReady();
-            float mudFactor = MudFootprintSystem.GetSpeedMultiplier(transform.position);
+            float mudFactor = MudFootprintSystem.GetSpeedMultiplier(transform.position)
+                              * WorldMovementModifier.GetWaterSpeedMultiplier(transform.position);
             if (agentReady)
                 _agent.speed = Mathf.Max(0.1f, data.MovementSpeed * mudFactor);
 

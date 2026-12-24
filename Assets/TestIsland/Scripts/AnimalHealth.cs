@@ -62,6 +62,7 @@ namespace Game.TestIsland
             {
                 _dead = true;
                 _deathTime = Time.time;
+                TestIslandAudioManager.PlayDeath(transform.position);
                 if (_colliders != null)
                 {
                     for (int i = 0; i < _colliders.Length; i++)

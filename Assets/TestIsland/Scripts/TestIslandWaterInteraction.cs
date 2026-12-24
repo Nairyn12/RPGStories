@@ -35,6 +35,8 @@ namespace Game.TestIsland
             Animal
         }
 
+        public static TestIslandWaterInteraction Instance { get; private set; }
+
         private sealed class Ripple
         {
             public Vector2 position;
@@ -53,6 +55,7 @@ namespace Game.TestIsland
         private sealed class WaterBody
         {
             public string name;
+            public bool isSwamp;
             public Renderer source;
             public Renderer overlay;
             public MaterialPropertyBlock propertyBlock;
@@ -92,6 +95,10 @@ namespace Game.TestIsland
         private readonly List<Material> _runtimeMaterials = new List<Material>();
         private readonly List<GameObject> _runtimeOverlays = new List<GameObject>();
 
+        private ParticleSystem _splashParticles;
+        private Material _splashMaterial;
+        private Texture2D _splashTexture;
+
         private Terrain _terrain;
         private TestIslandWeatherManager _weatherManager;
         private float _rainVisual;
@@ -104,11 +111,15 @@ namespace Game.TestIsland
         public int ActiveRiverFoam => _bodies.Count > 0 ? _bodies[0].foamCount : 0;
         public int ActiveSwampFoam => _bodies.Count > 1 ? _bodies[1].foamCount : 0;
         public float RainVisualValue => _rainVisual;
+        public int SplashEmissions { get; private set; }
 
         private void Awake()
         {
+            Instance = this;
+            WorldMovementModifier.WaterSpeedMultiplierProvider = GetSpeedMultiplier;
             ResolveReferences();
             BuildBodies();
+            CreateSplashSystem();
             RefreshEntities();
         }
 
@@ -122,6 +133,14 @@ namespace Game.TestIsland
 
         private void OnDestroy()
         {
+            if (Instance == this)
+            {
+                Instance = null;
+                WorldMovementModifier.ClearProvider();
+            }
+            if (_splashParticles != null) Destroy(_splashParticles.gameObject);
+            if (_splashMaterial != null) Destroy(_splashMaterial);
+            if (_splashTexture != null) Destroy(_splashTexture);
             for (int i = 0; i < _runtimeOverlays.Count; i++)
             {
                 if (_runtimeOverlays[i] != null) Destroy(_runtimeOverlays[i]);
@@ -156,19 +175,19 @@ namespace Game.TestIsland
         private void BuildBodies()
         {
             if (_bodies.Count > 0) return;
-            AddBody("River", riverRenderer, riverOverlayMaterial, riverWaterYOverride,
+            AddBody("River", riverRenderer, riverOverlayMaterial, false, riverWaterYOverride,
                 new Color(0.68f, 0.80f, 0.88f, 1f),
                 new Color(0.86f, 0.92f, 0.96f, 1f),
                 new Color(0.04f, 0.08f, 0.10f, 1f),
                 0.50f, 0.70f, 0.85f, 0.32f);
-            AddBody("Swamp", swampRenderer, swampOverlayMaterial, swampWaterYOverride,
+            AddBody("Swamp", swampRenderer, swampOverlayMaterial, true, swampWaterYOverride,
                 new Color(0.46f, 0.53f, 0.50f, 1f),
                 new Color(0.60f, 0.65f, 0.60f, 1f),
                 new Color(0.03f, 0.045f, 0.035f, 1f),
                 0.38f, 0.50f, 0.70f, 0.26f);
         }
 
-        private void AddBody(string bodyName, Renderer source, Material overlayMaterial, float yOverride,
+        private void AddBody(string bodyName, Renderer source, Material overlayMaterial, bool isSwamp, float yOverride,
             Color waveColor, Color foamColor, Color darkColor,
             float waveIntensity, float foamIntensity, float rainMul, float troughIntensity)
         {
@@ -219,6 +238,7 @@ namespace Game.TestIsland
             WaterBody body = new WaterBody
             {
                 name = bodyName,
+                isSwamp = isSwamp,
                 source = source,
                 overlay = meshRenderer,
                 propertyBlock = new MaterialPropertyBlock(),
@@ -294,6 +314,138 @@ namespace Game.TestIsland
             Shader.SetGlobalColor("_TI_WaterLight", light);
             Shader.SetGlobalVector("_TI_WaterLightDir", new Vector4(lightDir.x, lightDir.y, 0f, 0f));
             Shader.SetGlobalFloat("_TI_WaterRain", _rainVisual);
+
+            if (_splashMaterial != null)
+            {
+                float brightness = Mathf.Clamp(light.r * 0.35f + light.g * 0.4f + light.b * 0.25f, 0.38f, 1f);
+                _splashMaterial.SetColor("_Color", new Color(brightness, brightness, brightness, 1f));
+            }
+        }
+
+        // ============================================================
+        // Splash particles
+        // ============================================================
+
+        private void CreateSplashSystem()
+        {
+            if (_splashParticles != null) return;
+
+            _splashTexture = BuildDropletTexture(32);
+            Shader shader = Resources.Load<Shader>("Shaders/TestIslandMudParticle");
+            if (shader == null) shader = Shader.Find("TestIsland/MudParticle");
+            if (shader != null)
+            {
+                _splashMaterial = new Material(shader);
+                _splashMaterial.SetTexture("_MainTex", _splashTexture);
+                _splashMaterial.SetColor("_Color", Color.white);
+            }
+
+            GameObject go = new GameObject("WaterSplashParticles");
+            go.transform.SetParent(transform, false);
+            _splashParticles = go.AddComponent<ParticleSystem>();
+
+            var main = _splashParticles.main;
+            main.loop = true;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 280;
+            main.startSpeed = 0f;
+            main.startLifetime = 0.5f;
+            main.startSize = 0.05f;
+            main.startColor = new Color(0.84f, 0.92f, 0.98f, 0.9f);
+            main.gravityModifier = 1.5f;
+            main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+
+            var emission = _splashParticles.emission;
+            emission.enabled = false;
+            var shape = _splashParticles.shape;
+            shape.enabled = false;
+
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            if (renderer != null)
+            {
+                if (_splashMaterial != null) renderer.sharedMaterial = _splashMaterial;
+                renderer.renderMode = ParticleSystemRenderMode.Billboard;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+            _splashParticles.Play();
+        }
+
+        private static Texture2D BuildDropletTexture(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "WaterDropletParticle",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color[size * size];
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float alpha = Mathf.Clamp01(1f - d);
+                    alpha = alpha * alpha * (3f - 2f * alpha);
+                    // Brighter core for a wet highlight feel.
+                    float core = Mathf.Clamp01(1f - d * 1.7f);
+                    float c = Mathf.Lerp(0.82f, 1f, core);
+                    pixels[y * size + x] = new Color(c, c, c, alpha);
+                }
+            }
+            tex.SetPixels(pixels);
+            tex.Apply(false, true);
+            return tex;
+        }
+
+        private void EmitSplashParticles(WaterBody body, Vector3 footPosition, Vector2 moveDirection,
+            float speed, float radius, float strength, bool entry)
+        {
+            if (_splashParticles == null) return;
+
+            strength = Mathf.Clamp01(strength);
+            float sizeScale = Mathf.Clamp(radius / 0.42f, 0.6f, 1.5f);
+            int count = entry
+                ? Mathf.RoundToInt(Mathf.Lerp(8f, 20f, strength) * sizeScale)
+                : Mathf.RoundToInt(Mathf.Lerp(4f, 9f, strength) * Mathf.Clamp(sizeScale, 0.7f, 1.2f));
+            if (count <= 0) return;
+
+            Vector3 dir = new Vector3(moveDirection.x, 0f, moveDirection.y);
+            if (dir.sqrMagnitude > 0.0001f) dir.Normalize();
+            else dir = Vector3.forward;
+
+            float power = Mathf.Lerp(0.75f, 1.4f, strength) * (entry ? 1.1f : 1f);
+            Color baseColor = body.isSwamp
+                ? new Color(0.58f, 0.64f, 0.57f, 1f)
+                : new Color(0.86f, 0.93f, 0.99f, 1f);
+            Vector3 center = new Vector3(footPosition.x, body.waterY + 0.02f, footPosition.z);
+
+            for (int i = 0; i < count; i++)
+            {
+                float ang = Random.Range(0f, Mathf.PI * 2f);
+                Vector3 radial = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+                Vector3 velocity = (Vector3.up * Random.Range(0.95f, 2.25f) +
+                                    radial * Random.Range(0.2f, 0.95f) +
+                                    dir * Random.Range(0.1f, 0.6f)) * power;
+
+                Color c = baseColor * Random.Range(0.86f, 1f);
+                c.a = Random.Range(0.65f, 0.95f);
+
+                var ep = new ParticleSystem.EmitParams
+                {
+                    position = center + radial * Random.Range(0f, radius * 0.45f) + Vector3.up * Random.Range(0f, 0.05f),
+                    velocity = velocity,
+                    startLifetime = Random.Range(0.34f, 0.68f) * (entry ? 1.1f : 0.92f),
+                    startSize = Random.Range(0.032f, 0.078f) * sizeScale,
+                    startColor = c
+                };
+                _splashParticles.Emit(ep, 1);
+            }
+            SplashEmissions++;
         }
 
         private void RefreshEntities()
@@ -447,6 +599,12 @@ namespace Game.TestIsland
                         0.05f, 0.95f, 0.45f, 1.60f, entity.seed);
                     AddRipple(body, new Vector2(position.x, position.z), entity.radius * 0.24f, 0.64f,
                         0.04f, 0.58f, 0.22f, 1.80f, entity.seed + 5.1f);
+
+                    float entryStrength = Mathf.Clamp01(0.34f + entity.radius * 0.5f + Mathf.Clamp01(entity.speed / 5f) * 0.3f);
+                    Vector3 entrySurface = new Vector3(position.x, body.waterY, position.z);
+                    TestIslandAudioManager.PlayWaterEntry(entrySurface, body.isSwamp, entryStrength);
+                    EmitSplashParticles(body, position, stepDelta, entity.speed, entity.radius, entryStrength, true);
+
                     entity.inWater = true;
                     entity.bodyIndex = bodyIndex;
                     entity.idleTimer = 0f;
@@ -481,6 +639,15 @@ namespace Game.TestIsland
                             * (entity.kind == EntityKind.Animal ? 0.8f : 1f);
                         AddRipple(body, new Vector2(position.x, position.z), entity.radius * 0.55f, waveSpeed,
                             width, amp, foamStrength, life, entity.seed, stepDelta, 0.78f);
+
+                        Vector3 stepSurface = new Vector3(position.x, body.waterY, position.z);
+                        TestIslandAudioManager.PlayWaterStep(stepSurface, body.isSwamp, speedNorm, entity.radius);
+                        if (entity.speed > 2.1f)
+                        {
+                            float splashStrength = Mathf.Clamp01(speedNorm * 0.85f * (0.65f + clampedSubmersion * 0.5f));
+                            EmitSplashParticles(body, position, stepDelta, entity.speed, entity.radius, splashStrength, false);
+                        }
+
                         entity.emitCooldown = 0.16f;
                     }
                     entity.idleTimer = Mathf.Min(entity.idleTimer, entity.idleInterval * 0.5f);
@@ -500,6 +667,70 @@ namespace Game.TestIsland
                 }
             }
             ActiveWadingEntities = wading;
+        }
+
+        // ============================================================
+        // Static water queries (used for wading slowdown, audio zones, swamp reaction)
+        // ============================================================
+
+        public static bool TrySampleWater(Vector3 worldPosition, out float depth, out bool isSwamp)
+        {
+            depth = 0f;
+            isSwamp = false;
+            TestIslandWaterInteraction instance = Instance;
+            if (instance == null) return false;
+            return instance.TrySampleWaterInternal(worldPosition, out depth, out isSwamp);
+        }
+
+        /// <summary>
+        /// 1 outside the water; drops with depth so chest-deep water is noticeably slower than ankle-deep.
+        /// </summary>
+        public static float GetSpeedMultiplier(Vector3 worldPosition)
+        {
+            TestIslandWaterInteraction instance = Instance;
+            if (instance == null) return 1f;
+            if (!instance.TrySampleWaterInternal(worldPosition, out float depth, out _)) return 1f;
+            if (depth <= 0.05f) return 1f;
+            return Mathf.Lerp(0.93f, 0.45f, Mathf.InverseLerp(0.08f, 1.05f, depth));
+        }
+
+        private bool TrySampleWaterInternal(Vector3 worldPosition, out float depth, out bool isSwamp)
+        {
+            depth = 0f;
+            isSwamp = false;
+            if (_bodies.Count == 0)
+            {
+                ResolveReferences();
+                BuildBodies();
+            }
+            if (_bodies.Count == 0) return false;
+            if (_terrain == null)
+                _terrain = Terrain.activeTerrain != null ? Terrain.activeTerrain : FindFirstObjectByType<Terrain>();
+
+            for (int i = 0; i < _bodies.Count; i++)
+            {
+                WaterBody body = _bodies[i];
+                Bounds b = body.bounds;
+                if (worldPosition.x < b.min.x || worldPosition.x > b.max.x ||
+                    worldPosition.z < b.min.z || worldPosition.z > b.max.z)
+                    continue;
+
+                if (_terrain != null)
+                {
+                    float groundY = _terrain.SampleHeight(worldPosition) + _terrain.transform.position.y;
+                    if (groundY > body.waterY - 0.03f)
+                        continue;
+                }
+
+                float d = body.waterY - worldPosition.y;
+                if (d < 0.02f || d > 4.5f)
+                    continue;
+
+                depth = d;
+                isSwamp = body.isSwamp;
+                return true;
+            }
+            return false;
         }
 
         private int FindWaterBody(Vector3 footPosition, out float submersion)

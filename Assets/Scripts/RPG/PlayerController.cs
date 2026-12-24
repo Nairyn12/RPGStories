@@ -454,7 +454,12 @@ namespace Game.RPG
 
                 if (isBlocking) targetSpeed *= blockMoveSpeedMultiplier;
                 targetSpeed *= _speedStatMultiplier;
-                if (_isGrounded) targetSpeed *= MudFootprintSystem.GetSpeedMultiplier(transform.position);
+                if (_isGrounded)
+                {
+                    Vector3 movementPos = transform.position;
+                    targetSpeed *= MudFootprintSystem.GetSpeedMultiplier(movementPos);
+                    targetSpeed *= WorldMovementModifier.GetWaterSpeedMultiplier(movementPos);
+                }
             }
 
             IsSprinting = sprinting;

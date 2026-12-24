@@ -57,9 +57,17 @@ namespace Game.TestIsland
         private bool _savedInputEnabled;
         private bool _bypassToastShown;
 
+        private Vector3 _lastPlayerPosition;
+        private bool _hasLastPlayerPosition;
+        private float _waterDisturbance;
+        private float _waterMistAlpha;
+        private float _nextWaterWhisperTime;
+
         public bool IsAnomalyActive => _phase != Phase.Idle;
         public float MistOverlayAlpha => _mistAlpha;
         public float BlackOverlayAlpha => _blackAlpha;
+        public float WaterDisturbance => _waterDisturbance;
+        public float WaterMistAlpha => _waterMistAlpha;
 
         private void Awake()
         {
@@ -123,6 +131,7 @@ namespace Game.TestIsland
             {
                 ResolveRefs();
                 if (_player == null) return;
+                UpdateWaterReaction();
                 float dx = _player.position.x - fogCenter.x;
                 float dz = _player.position.z - fogCenter.z;
                 if (dx * dx + dz * dz <= fogRadius * fogRadius)
@@ -234,9 +243,65 @@ namespace Game.TestIsland
             _phaseTime = 0f;
             _mistAlpha = 0f;
             _blackAlpha = 0f;
+            _waterMistAlpha = 0f;
+            Vector3 soundPos = _player != null
+                ? new Vector3(_player.position.x, 7.15f, _player.position.z)
+                : new Vector3(fogCenter.x, 7.15f, fogCenter.z);
+            TestIslandAudioManager.PlayBarrier(soundPos);
             if (ModalManager.Instance != null)
                 ModalManager.Instance.ShowToast("Воздух дрожит. Шаг вперёд — и меня словно отбрасывает обратно, в грязь и туман.", ToastKind.Info);
             FreezeControls();
+        }
+
+        // Deep or fast wading in the swamp stirs the anomaly: its mist pulses at the screen edges
+        // and faint whispers follow the player, warning that the centre of the swamp is dangerous.
+        private void UpdateWaterReaction()
+        {
+            if (_player == null) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.1f);
+            if (dt <= 0f) return;
+
+            Vector3 position = _player.position;
+            float moveSpeed = 0f;
+            if (_hasLastPlayerPosition)
+            {
+                Vector3 delta = position - _lastPlayerPosition;
+                delta.y = 0f;
+                float moved = delta.magnitude;
+                if (moved < 6f) moveSpeed = moved / dt;
+            }
+            _lastPlayerPosition = position;
+            _hasLastPlayerPosition = true;
+
+            float depth = 0f;
+            bool inSwampWater = false;
+            if (TestIslandWaterInteraction.TrySampleWater(position, out float waterDepth, out bool isSwamp))
+            {
+                if (isSwamp && waterDepth > 0.08f)
+                {
+                    inSwampWater = true;
+                    depth = waterDepth;
+                }
+            }
+
+            float target = 0f;
+            if (inSwampWater)
+            {
+                float depthT = Mathf.InverseLerp(0.08f, 0.75f, depth);
+                float motionT = Mathf.Clamp01(moveSpeed / 3.5f);
+                target = Mathf.Clamp01(0.2f + 0.4f * depthT + 0.4f * motionT);
+            }
+
+            _waterDisturbance = Mathf.MoveTowards(_waterDisturbance, target, dt * 1.1f);
+            float pulse = 0.62f + 0.38f * Mathf.Sin(Time.unscaledTime * 1.7f + depth * 4f);
+            float mistTarget = _waterDisturbance * 0.24f * pulse;
+            _waterMistAlpha = Mathf.MoveTowards(_waterMistAlpha, mistTarget, dt * 0.7f);
+
+            if (_waterDisturbance > 0.55f && Time.time >= _nextWaterWhisperTime)
+            {
+                _nextWaterWhisperTime = Time.time + Random.Range(6f, 11f);
+                TestIslandAudioManager.PlayAnomalyWhisper(new Vector3(position.x, 7.15f, position.z));
+            }
         }
 
         private void FreezeControls()
@@ -439,18 +504,19 @@ namespace Game.TestIsland
 
         private void OnGUI()
         {
-            if (_mistAlpha <= 0.001f && _blackAlpha <= 0.001f) return;
+            if (_mistAlpha <= 0.001f && _waterMistAlpha <= 0.001f && _blackAlpha <= 0.001f) return;
             EnsureOverlayTextures();
             GUI.depth = -1000;
             Rect full = new Rect(0f, 0f, Screen.width, Screen.height);
-            if (_mistAlpha > 0.001f)
+            float mistAlpha = Mathf.Clamp01(Mathf.Max(_mistAlpha, _waterMistAlpha));
+            if (mistAlpha > 0.001f)
             {
                 float aspect = Screen.height > 0 ? (float)Screen.width / Screen.height : 1.777f;
                 float t = Time.unscaledTime;
                 const float scale = 1.25f;
                 Rect uv = new Rect(t * 0.018f, t * 0.009f, aspect * scale, scale);
                 Color tint = GetFogTint();
-                tint.a = Mathf.Clamp01(_mistAlpha);
+                tint.a = mistAlpha;
                 GUI.color = tint;
                 GUI.DrawTextureWithTexCoords(full, _mistTex, uv, true);
             }

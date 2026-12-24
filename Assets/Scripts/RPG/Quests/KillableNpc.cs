@@ -31,6 +31,7 @@ namespace Game.RPG
         {
             IsDead = true;
             _health = 0f;
+            RpgAudio.PlayDeath(transform.position);
 
             string eventId = !string.IsNullOrWhiteSpace(killEventId)
                 ? killEventId

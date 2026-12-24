@@ -151,6 +151,7 @@ namespace Game.RPG
             _comboQueued = false;
             _attackTimer = 0f;
             _hitboxTriggered = false;
+            RpgAudio.PlaySwing(transform.position);
             _lastAttackTime = Time.time;
             _attackDuration = playerAnimator != null ? playerAnimator.GetAttackDuration(comboIndex) : 0.9f;
             if (_attackDuration <= 0.05f) _attackDuration = 0.9f;

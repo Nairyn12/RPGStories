@@ -32,6 +32,7 @@ namespace Game.RPG
                 (inventory = FindFirstObjectByType<PlayerInventory>()) != null)
             {
                 inventory.AddItem(itemData, amount);
+                RpgAudio.PlayPickup(transform.position);
 
                 // Отключаем коллайдер, чтобы луч больше не видел этот объект в этом кадре
                 if (TryGetComponent(out Collider col)) col.enabled = false;

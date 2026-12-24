@@ -47,6 +47,7 @@ namespace Game.RPG
 
         private void Die()
         {
+            RpgAudio.PlayDeath(transform.position);
             Debug.Log($"[Враг] {gameObject.name} погиб!");
 
             // 1. Начисляем опыт

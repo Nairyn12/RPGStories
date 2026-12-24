@@ -104,6 +104,13 @@ namespace Game.TestIsland
             }
 
             _used = true;
+            if (grantItemIds != null && grantItemIds.Length > 0)
+                TestIslandAudioManager.PlayPickup(transform.position);
+            else if (name.IndexOf("passage", StringComparison.OrdinalIgnoreCase) >= 0)
+                TestIslandAudioManager.PlayBarrier(transform.position);
+            else
+                TestIslandAudioManager.PlayWorldInteract(transform.position);
+
             PlayerInventory inventory = interactor != null ? interactor.GetComponent<PlayerInventory>() : null;
             if (inventory == null) inventory = FindFirstObjectByType<PlayerInventory>();
 

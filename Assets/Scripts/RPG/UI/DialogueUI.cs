@@ -40,6 +40,7 @@ namespace Game.RPG
 
         private readonly List<Button> _spawnedButtons = new();
         private bool _refreshFocus;
+        private string _lastSpokenText;
 
         private void Awake()
         {
@@ -66,7 +67,9 @@ namespace Game.RPG
         public void OnModalShow()
         {
             IsOpen = true;
+            _lastSpokenText = null;
             if (dialoguePanel != null) dialoguePanel.SetActive(true);
+            RpgAudio.PlayDialogueOpen();
         }
 
         public void OnModalHide()
@@ -168,6 +171,11 @@ namespace Game.RPG
         public void SetText(string text)
         {
             if (dialogueText != null) dialogueText.text = text;
+            if (!string.IsNullOrEmpty(text) && text != _lastSpokenText)
+            {
+                _lastSpokenText = text;
+                RpgAudio.PlayDialogueBlip();
+            }
         }
 
         public void ClearChoices()

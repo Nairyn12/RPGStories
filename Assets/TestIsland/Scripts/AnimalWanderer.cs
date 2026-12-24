@@ -109,6 +109,7 @@ namespace Game.TestIsland
         private bool _playFlee;
         private bool _avoidingBear;
         private bool _returnHome;
+        private float _currentMoveSpeed;
         private bool _overlayActive;
         private int _overlayHash;
         private float _overlayUntil;
@@ -457,6 +458,9 @@ namespace Game.TestIsland
 
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
+
+            if (_currentMoveSpeed > 0f)
+                _agent.speed = Mathf.Max(0.1f, _currentMoveSpeed * TestIslandWaterInteraction.GetSpeedMultiplier(transform.position));
 
             if (_overlayActive && Time.time >= _overlayUntil && _mode != Mode.Attacking)
             {
@@ -1434,7 +1438,8 @@ namespace Game.TestIsland
         {
             if (_agent == null || !_agent.enabled || !_agent.isOnNavMesh) return false;
             _agent.isStopped = false;
-            _agent.speed = speed;
+            _currentMoveSpeed = speed;
+            _agent.speed = Mathf.Max(0.1f, speed * TestIslandWaterInteraction.GetSpeedMultiplier(transform.position));
             return _agent.SetDestination(target);
         }
 

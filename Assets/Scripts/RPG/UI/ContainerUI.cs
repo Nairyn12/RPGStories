@@ -93,6 +93,11 @@ namespace Game.RPG
             _currentContainer = container;
             _currentContainer.OnChanged += HandleContainerChanged;
 
+            if (container is Chest)
+                RpgAudio.PlayChestOpen(container.transform.position);
+            else
+                RpgAudio.PlayWorldInteract(container.transform.position);
+
             ModalManager.Instance.OpenModal(this);
         }
 
@@ -241,6 +246,9 @@ namespace Game.RPG
             }
 
             RefreshUI();
+
+            if (takenAmount > 0)
+                RpgAudio.PlayPickup(inventory.transform.position);
 
             if (takenAmount > 0 && ModalManager.Instance != null)
                 ModalManager.Instance.ShowToast($"Забрано предметов: {takenAmount}");

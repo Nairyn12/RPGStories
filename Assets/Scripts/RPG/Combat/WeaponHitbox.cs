@@ -66,6 +66,8 @@ namespace Game.RPG
                 {
                     _hitTargets.Add(damageable);
                     damageable.TakeDamage(_damage, _owner);
+                    float hitStrength = Mathf.Clamp(0.62f + _damage / 120f, 0.62f, 1f);
+                    RpgAudio.PlayHit(other.transform.position, hitStrength);
                     Debug.Log($"[Hitbox] Попадание по {other.name}! Урон: {_damage:F1}");
                 }
             }

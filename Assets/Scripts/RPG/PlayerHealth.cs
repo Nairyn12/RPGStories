@@ -90,6 +90,7 @@ namespace Game.RPG
             currentHealth = Mathf.Max(currentHealth - amount, 0);
             NotifyHealthChanged();
             OnDamaged?.Invoke();
+            RpgAudio.PlayHit(transform.position, 0.72f);
 
             if (IsDead)
             {
@@ -99,6 +100,7 @@ namespace Game.RPG
                     _healCoroutine = null;
                 }
 
+                RpgAudio.PlayDeath(transform.position);
                 OnDeath?.Invoke();
             }
         }

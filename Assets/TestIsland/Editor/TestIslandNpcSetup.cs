@@ -1116,6 +1116,11 @@ namespace Game.TestIsland.EditorTools
             interactionSo.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(interaction);
 
+            GameObject audioGo = GameObject.Find("TestIsland_Audio");
+            if (audioGo == null) audioGo = NewSceneObject("TestIsland_Audio", atmoRoot);
+            if (audioGo.GetComponent<TestIslandAudioManager>() == null)
+                audioGo.AddComponent<TestIslandAudioManager>();
+
             EditorUtility.SetDirty(probe);
             EditorUtility.SetDirty(waterAtmosphere);
         }

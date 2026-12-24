@@ -50,6 +50,7 @@ namespace Game.RPG
             if (inventory != null)
             {
                 inventory.AddItem(Slot.Item, Slot.Amount);
+                RpgAudio.PlayPickup(inventory.transform.position);
                 _container.RemoveItem(Slot, Slot.Amount);
             }
         }
@@ -108,6 +109,7 @@ namespace Game.RPG
                     if (inventory != null)
                     {
                         inventory.AddItem(Slot.Item, Slot.Amount);
+                        RpgAudio.PlayPickup(inventory.transform.position);
                         _container.RemoveItem(Slot, Slot.Amount);
                     }
                 }
