@@ -88,7 +88,7 @@ namespace Game.RPG
                 PlayerLevel = stats.Level
             };
 
-            MonoBehaviour[] allScripts = FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
+            MonoBehaviour[] allScripts = FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             foreach (var script in allScripts)
             {
                 if (script is ISaveable saveable)
@@ -170,7 +170,7 @@ namespace Game.RPG
                 player.transform.SetPositionAndRotation(data.PlayerPosition, data.PlayerRotation);
             }
 
-            MonoBehaviour[] allScripts = FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
+            MonoBehaviour[] allScripts = FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             foreach (var script in allScripts)
             {
                 if (script is ISaveable saveable)

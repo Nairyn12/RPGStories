@@ -121,6 +121,27 @@ namespace Game.TestIsland
                 StartTriggeredRoute();
         }
 
+        /// <summary>
+        /// Мгновенно ставит NPC в конец триггерного маршрута (используется при загрузке сейва,
+        /// если по флагу маршрут уже завершён).
+        /// </summary>
+        public bool SnapToTriggeredRouteEnd()
+        {
+            if (startMode != NpcStartMode.TriggeredRoute || routeWaypoints == null || routeWaypoints.Length == 0)
+                return false;
+
+            Transform last = routeWaypoints[routeWaypoints.Length - 1];
+            DisableAgent();
+            _inDialogue = false;
+            _dialogueTarget = null;
+            _hasDestination = false;
+            SetAnimSpeed(0f);
+            _state = State.Finished;
+            if (last != null)
+                transform.SetPositionAndRotation(last.position, last.rotation);
+            return true;
+        }
+
         public void SetDialoguePaused(bool paused)
         {
             if (paused)

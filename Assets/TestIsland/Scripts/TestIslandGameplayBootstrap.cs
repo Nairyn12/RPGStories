@@ -36,6 +36,7 @@ namespace Game.TestIsland
 
         private bool _initialQuestStarted;
         private float _elderRouteStartAllowedAt;
+        private bool _elderAtVillagePlaced;
 
         private bool _healerHomePlaced;
         private bool _healerAtVillagePlaced;
@@ -116,7 +117,13 @@ namespace Game.TestIsland
             if (qm.GetFlag("elder_at_village"))
             {
                 if (qm.GetFlag("elder_on_way")) qm.ClearFlag("elder_on_way");
-                    return;
+                if (!_elderAtVillagePlaced)
+                {
+                    var elderImitator = elderNpc.GetComponent<SimpleNpcImitator>();
+                    if (elderImitator != null && elderImitator.SnapToTriggeredRouteEnd())
+                        _elderAtVillagePlaced = true;
+                }
+                return;
             }
 
             if (!qm.GetFlag("elder_on_way"))
