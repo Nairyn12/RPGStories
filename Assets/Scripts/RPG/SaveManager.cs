@@ -50,8 +50,10 @@ namespace Game.RPG
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             if (keyboard == null) return;
 
-            if (keyboard.f5Key.wasPressedThisFrame) SaveGame();
-            if (keyboard.f9Key.wasPressedThisFrame && !IsLoading) LoadGame();
+            // F5/F9 перехватываются ОС/браузером/редактором, поэтому быстрые
+            // сохранение и загрузка вынесены на свободные клавиши K и L.
+            if (keyboard.kKey.wasPressedThisFrame) SaveGame();
+            if (keyboard.lKey.wasPressedThisFrame && !IsLoading) LoadGame();
         }
 
         private IEnumerator AutoSaveAtStartRoutine()
