@@ -35,6 +35,7 @@ namespace Game.TestIsland.EditorTools
         private const int StartDescentArea = 8;
         private const int SouthHillsArea = 9;
         private const int FieldsArea = 10;
+        private const int CentralArea = 11;
 
         private const string IthappyAnim = AssetRoot + "/ithappy/Animals_FREE/Animations/Other_Animations/";
         private const string GoatAnim = AssetRoot + "/Goat/Animals/Goat/Animations/";
@@ -537,16 +538,26 @@ namespace Game.TestIsland.EditorTools
             AddAnimal(list, "Cat", "Cat_03", "Cats", 504f, 259f, 505f, 260f, 8f, VillageArea, 250f, 66);
             AddAnimal(list, "Cat", "Cat_04", "Cats", 467f, 269f, 466f, 270f, 9f, VillageArea, 315f, 73);
 
-            // --- Лес: олени (5) ---
-            Vector2 forestDeerCenter = new Vector2(120f, 225f);
+            // --- Лес (южная часть): олени (4) ---
+            Vector2 forestDeerCenter = new Vector2(110f, 210f);
             Vector2[] forestDeer =
             {
-                new Vector2(103f, 214f), new Vector2(119f, 205f), new Vector2(136f, 219f),
-                new Vector2(141f, 233f), new Vector2(112f, 240f)
+                new Vector2(98f, 198f), new Vector2(118f, 202f),
+                new Vector2(132f, 212f), new Vector2(108f, 224f)
             };
             for (int i = 0; i < forestDeer.Length; i++)
                 AddAnimal(list, "Deer", $"Deer_Forest_{i + 1:00}", "Deer_Forest",
                     forestDeer[i].x, forestDeer[i].y, forestDeerCenter.x, forestDeerCenter.y, 29f, ForestArea, i * 67f, 30 + i * 2);
+
+            // --- Северный угол леса (у пруда и ручья): олени (3) ---
+            Vector2 forestNorthDeerCenter = new Vector2(108f, 324f);
+            Vector2[] forestNorthDeer =
+            {
+                new Vector2(96f, 316f), new Vector2(108f, 334f), new Vector2(121f, 326f)
+            };
+            for (int i = 0; i < forestNorthDeer.Length; i++)
+                AddAnimal(list, "Deer", $"Deer_ForestNorth_{i + 1:00}", "Deer_ForestNorth",
+                    forestNorthDeer[i].x, forestNorthDeer[i].y, forestNorthDeerCenter.x, forestNorthDeerCenter.y, 20f, ForestArea, 45f + i * 67f, 33 + i * 2);
 
             // --- Северные холмы: олени (5) ---
             Vector2 northDeerCenter = new Vector2(108f, 400f);
@@ -559,43 +570,62 @@ namespace Game.TestIsland.EditorTools
                 AddAnimal(list, "Deer", $"Deer_Hills_{i + 1:00}", "Deer_Hills",
                     northDeer[i].x, northDeer[i].y, northDeerCenter.x, northDeerCenter.y, 30f, HillsArea, 25f + i * 61f, 40 + i * 2);
 
-            // --- Юг у спуска стартовой площадки: ещё 7 оленей ---
+            // --- Юг у спуска стартовой площадки: олени (5) ---
             Vector2 southDeerCenter = new Vector2(102f, 140f);
             Vector2[] southDeer =
             {
-                new Vector2(80f, 130f), new Vector2(97f, 125f), new Vector2(115f, 135f),
-                new Vector2(84f, 145f), new Vector2(104f, 150f), new Vector2(122f, 152f), new Vector2(92f, 160f)
+                new Vector2(82f, 132f), new Vector2(100f, 128f), new Vector2(118f, 143f),
+                new Vector2(90f, 150f), new Vector2(108f, 152f)
             };
             for (int i = 0; i < southDeer.Length; i++)
                 AddAnimal(list, "Deer", $"Deer_South_{i + 1:00}", "Deer_South",
                     southDeer[i].x, southDeer[i].y, southDeerCenter.x, southDeerCenter.y, 26f, StartDescentArea, 15f + i * 52f, 25 + i * 2);
 
-            // --- Лес: волки (5), стая ---
-            Vector2 wolfCenter = new Vector2(120f, 225f);
-            Vector2[] wolfPositions =
-            {
-                new Vector2(92f, 204f), new Vector2(100f, 212f), new Vector2(108f, 206f),
-                new Vector2(97f, 218f), new Vector2(110f, 216f)
-            };
-            for (int i = 0; i < wolfPositions.Length; i++)
-                AddAnimal(list, "Wolf", $"Wolf_{i + 1:00}", "Wolves_Forest",
-                    wolfPositions[i].x, wolfPositions[i].y, wolfCenter.x, wolfCenter.y, 55f, ForestArea, 20f + i * 72f, 15 + i * 2);
+            // --- Волки (5): раскиданы по центру острова ---
+            AddAnimal(list, "Wolf", "Wolf_01", "Wolves_Center", 232f, 204f, 236f, 202f, 24f, CentralArea, 20f, 15);
+            AddAnimal(list, "Wolf", "Wolf_02", "Wolves_Center", 246f, 193f, 248f, 196f, 26f, CentralArea, 110f, 17);
+            AddAnimal(list, "Wolf", "Wolf_03", "Wolves_Center", 260f, 207f, 258f, 206f, 25f, CentralArea, 200f, 19);
+            AddAnimal(list, "Wolf", "Wolf_04", "Wolves_Center", 274f, 198f, 272f, 200f, 26f, CentralArea, 290f, 21);
+            AddAnimal(list, "Wolf", "Wolf_05", "Wolves_Center", 287f, 214f, 282f, 212f, 24f, CentralArea, 60f, 23);
 
-            // --- Лес: медведь (1) в чаще ---
-            AddAnimal(list, "Bear", "Bear_01", "Bear_Forest", 136f, 246f, 136f, 246f, 20f, ForestArea, 180f, 10);
+            // --- Медведь (1): в низине под стартовым плато ---
+            AddAnimal(list, "Bear", "Bear_01", "Bear_Lowland", 96f, 166f, 96f, 166f, 18f, StartDescentArea, 180f, 10);
 
-            // --- Лес: кабаны (6) ---
-            Vector2 boarCenter = new Vector2(128f, 208f);
+            // --- Кабаны: лес и северный угол леса ---
+            Vector2 boarCenter = new Vector2(130f, 206f);
             Vector2[] boarPositions =
             {
-                new Vector2(113f, 196f), new Vector2(126f, 195f), new Vector2(139f, 202f),
-                new Vector2(116f, 211f), new Vector2(130f, 215f), new Vector2(143f, 219f)
+                new Vector2(115f, 198f), new Vector2(132f, 204f), new Vector2(142f, 212f)
             };
             for (int i = 0; i < boarPositions.Length; i++)
-                AddAnimal(list, "Boar", $"Boar_{i + 1:00}", "Boars_Forest",
+                AddAnimal(list, "Boar", $"Boar_Forest_{i + 1:00}", "Boars_Forest",
                     boarPositions[i].x, boarPositions[i].y, boarCenter.x, boarCenter.y, 26f, ForestArea, i * 61f, 45 + i * 2);
 
-            // --- Южные холмы у деревни: козы (8) ---
+            AddAnimal(list, "Boar", "Boar_North_01", "Boars_ForestNorth", 105f, 332f, 109f, 333f, 15f, ForestArea, 30f, 46);
+            AddAnimal(list, "Boar", "Boar_North_02", "Boars_ForestNorth", 116f, 339f, 109f, 333f, 15f, ForestArea, 160f, 48);
+
+            // --- Кабаны: холмы знахаря, северные холмы, южные холмы и поля ---
+            AddAnimal(list, "Boar", "Boar_HealerHills_01", "Boars_HealerHills", 238f, 258f, 245f, 250f, 18f, ForestArea, 40f, 50);
+            AddAnimal(list, "Boar", "Boar_HealerHills_02", "Boars_HealerHills", 250f, 244f, 245f, 250f, 18f, ForestArea, 210f, 52);
+            AddAnimal(list, "Boar", "Boar_Hills_01", "Boars_Hills", 92f, 382f, 106f, 396f, 25f, HillsArea, 80f, 51);
+            AddAnimal(list, "Boar", "Boar_Hills_02", "Boars_Hills", 120f, 410f, 106f, 396f, 25f, HillsArea, 260f, 53);
+            AddAnimal(list, "Boar", "Boar_SouthHills_01", "Boars_SouthHills", 492f, 190f, 476f, 185f, 22f, SouthHillsArea, 150f, 54);
+            AddAnimal(list, "Boar", "Boar_SouthHills_02", "Boars_SouthHills", 460f, 180f, 476f, 185f, 22f, SouthHillsArea, 330f, 56);
+            AddAnimal(list, "Boar", "Boar_Fields_01", "Boars_Fields", 440f, 350f, 472f, 358f, 34f, FieldsArea, 70f, 55);
+            AddAnimal(list, "Boar", "Boar_Fields_02", "Boars_Fields", 505f, 365f, 472f, 358f, 34f, FieldsArea, 230f, 57);
+            AddAnimal(list, "Boar", "Boar_CentralEdge_01", "Boars_CentralEdge", 222f, 225f, 222f, 225f, 14f, ForestArea, 120f, 58);
+
+            // --- Южные холмы у деревни: олени (4) и козы (8) ---
+            Vector2 southHillsDeerCenter = new Vector2(475f, 165f);
+            Vector2[] southHillsDeer =
+            {
+                new Vector2(455f, 150f), new Vector2(480f, 160f),
+                new Vector2(500f, 178f), new Vector2(465f, 185f)
+            };
+            for (int i = 0; i < southHillsDeer.Length; i++)
+                AddAnimal(list, "Deer", $"Deer_SouthHills_{i + 1:00}", "Deer_SouthHills",
+                    southHillsDeer[i].x, southHillsDeer[i].y, southHillsDeerCenter.x, southHillsDeerCenter.y, 28f, SouthHillsArea, 30f + i * 65f, 38 + i * 2);
+
             Vector2 goatCenter = new Vector2(480f, 175f);
             Vector2[] goatPositions =
             {
@@ -606,11 +636,27 @@ namespace Game.TestIsland.EditorTools
                 AddAnimal(list, "Goat", $"Goat_{i + 1:00}", "Goats_SouthHills",
                     goatPositions[i].x, goatPositions[i].y, goatCenter.x, goatCenter.y, 28f, SouthHillsArea, i * 47f, 60 + i);
 
-            // --- Зайцы (15): лес, северные холмы, старт, южные холмы, поля ---
+            // --- Поля и опушки: олени (3) ---
+            Vector2 fieldsDeerCenter = new Vector2(462f, 368f);
+            Vector2[] fieldsDeer =
+            {
+                new Vector2(430f, 355f), new Vector2(498f, 372f), new Vector2(470f, 400f)
+            };
+            for (int i = 0; i < fieldsDeer.Length; i++)
+                AddAnimal(list, "Deer", $"Deer_Fields_{i + 1:00}", "Deer_Fields",
+                    fieldsDeer[i].x, fieldsDeer[i].y, fieldsDeerCenter.x, fieldsDeerCenter.y, 35f, FieldsArea, 55f + i * 70f, 42 + i * 2);
+
+            // --- Зайцы: лес, север леса, северные холмы, старт, южные холмы, поля, центр ---
             Vector2[] forestHares = { new Vector2(96f, 228f), new Vector2(138f, 238f), new Vector2(132f, 208f), new Vector2(112f, 252f) };
             for (int i = 0; i < forestHares.Length; i++)
                 AddAnimal(list, "Rabbit", $"Hare_Forest_{i + 1:00}", "Hares_Forest",
                     forestHares[i].x, forestHares[i].y, forestDeerCenter.x, forestDeerCenter.y, 29f, ForestArea, i * 83f, 70 + i);
+
+            Vector2 forestHareNorthCenter = new Vector2(108f, 324f);
+            Vector2[] forestNorthHares = { new Vector2(100f, 312f), new Vector2(122f, 336f), new Vector2(96f, 328f) };
+            for (int i = 0; i < forestNorthHares.Length; i++)
+                AddAnimal(list, "Rabbit", $"Hare_ForestNorth_{i + 1:00}", "Hares_ForestNorth",
+                    forestNorthHares[i].x, forestNorthHares[i].y, forestHareNorthCenter.x, forestHareNorthCenter.y, 20f, ForestArea, 40f + i * 83f, 70 + i);
 
             Vector2[] hillHares = { new Vector2(94f, 394f), new Vector2(120f, 386f), new Vector2(101f, 420f) };
             for (int i = 0; i < hillHares.Length; i++)
@@ -622,7 +668,7 @@ namespace Game.TestIsland.EditorTools
                 AddAnimal(list, "Rabbit", $"Hare_Start_{i + 1:00}", "Hares_Start",
                     startHares[i].x, startHares[i].y, southDeerCenter.x, southDeerCenter.y, 26f, StartDescentArea, i * 109f, 70 + i);
 
-            Vector2[] southHares = { new Vector2(485f, 170f), new Vector2(475f, 187f) };
+            Vector2[] southHares = { new Vector2(485f, 170f), new Vector2(475f, 187f), new Vector2(460f, 155f) };
             for (int i = 0; i < southHares.Length; i++)
                 AddAnimal(list, "Rabbit", $"Hare_South_{i + 1:00}", "Hares_SouthHills",
                     southHares[i].x, southHares[i].y, goatCenter.x, goatCenter.y, 28f, SouthHillsArea, i * 113f, 70 + i);
@@ -632,6 +678,12 @@ namespace Game.TestIsland.EditorTools
             for (int i = 0; i < fieldHares.Length; i++)
                 AddAnimal(list, "Rabbit", $"Hare_Fields_{i + 1:00}", "Hares_Fields",
                     fieldHares[i].x, fieldHares[i].y, fieldsCenter.x, fieldsCenter.y, 26f, FieldsArea, i * 101f, 70 + i);
+
+            Vector2 centralHareCenter = new Vector2(260f, 208f);
+            Vector2[] centralHares = { new Vector2(238f, 210f), new Vector2(262f, 190f), new Vector2(280f, 220f) };
+            for (int i = 0; i < centralHares.Length; i++)
+                AddAnimal(list, "Rabbit", $"Hare_Central_{i + 1:00}", "Hares_Central",
+                    centralHares[i].x, centralHares[i].y, centralHareCenter.x, centralHareCenter.y, 26f, CentralArea, 50f + i * 101f, 70 + i);
 
             // --- Холмы за домом Знахаря: олени (4) ---
             Vector2 healerDeerCenter = new Vector2(232f, 242f);
@@ -663,6 +715,7 @@ namespace Game.TestIsland.EditorTools
             AddBirds(list, "Birds_Village", 470f, 250f, 5, 35f, 470f, 250f, 105);
             AddBirds(list, "Birds_Fields", 470f, 370f, 5, 35f, 470f, 370f, 106);
             AddBirds(list, "Birds_Bridge", 383f, 272f, 4, 27f, 383f, 272f, 107);
+            AddBirds(list, "Birds_Pond", 122f, 301f, 4, 24f, 122f, 301f, 108);
 
             return list.ToArray();
         }
@@ -1326,6 +1379,8 @@ namespace Game.TestIsland.EditorTools
             Transform startAnchor = CreateAnchor(anchorsRoot, "ZoneAnchor_StartDescent", 100f, 140f);
             Transform southAnchor = CreateAnchor(anchorsRoot, "ZoneAnchor_SouthHills", 480f, 175f);
             Transform fieldsAnchor = CreateAnchor(anchorsRoot, "ZoneAnchor_Fields", 470f, 370f);
+            Transform forestNorthAnchor = CreateAnchor(anchorsRoot, "ZoneAnchor_ForestNorth", 130f, 305f);
+            Transform centralAnchor = CreateAnchor(anchorsRoot, "ZoneAnchor_Center", 258f, 202f);
 
             CreateNavZone(zonesRoot, "NavMeshZone_AnimalVillage", villageAnchor, 110f, 2.5f, VillageArea);
             CreateNavZone(zonesRoot, "NavMeshZone_AnimalForest", forestAnchor, 120f, 2.5f, ForestArea);
@@ -1334,6 +1389,8 @@ namespace Game.TestIsland.EditorTools
             CreateNavZone(zonesRoot, "NavMeshZone_AnimalStartDescent", startAnchor, 120f, 2.5f, StartDescentArea);
             CreateNavZone(zonesRoot, "NavMeshZone_AnimalSouthHills", southAnchor, 120f, 2.5f, SouthHillsArea);
             CreateNavZone(zonesRoot, "NavMeshZone_AnimalFields", fieldsAnchor, 120f, 2.5f, FieldsArea);
+            CreateNavZone(zonesRoot, "NavMeshZone_AnimalForestNorth", forestNorthAnchor, 120f, 2.5f, ForestArea);
+            CreateNavZone(zonesRoot, "NavMeshZone_AnimalCenter", centralAnchor, 120f, 2.5f, CentralArea);
 
             var groups = new Dictionary<string, Transform>();
             foreach (Placement p in Placements)

@@ -655,8 +655,8 @@ namespace Game.TestIsland.EditorTools
                 "Мальчик Охотника 1 слаб от рождения, такие зимы для него — что лёд для стекла. Пусть берегут.\n" +
                 "Ушконг, дай мне сил не ошибиться в лечении. И прости, что беру у земли больше, чем она даёт сама».");
 
-            // --- Глухой/тёмный лес ---
-            var grave = CreateProp(world, "paskuda_grave", PrimitiveType.Cube, 96.0f, 184.6f,
+            // --- Глухой/тёмный лес: северный угол (поляна у пруда и ручья) ---
+            var grave = CreateProp(world, "paskuda_grave", PrimitiveType.Cube, 132.6f, 328.0f,
                 new Vector3(0.8f, 0.5f, 0.7f), "Stone", 0.25f);
             SetupWorldAction(grave, "interactionText", "Осмотреть могилу");
             SetupWorldAction(grave, "labelText", "Могила на склоне");
@@ -669,8 +669,8 @@ namespace Game.TestIsland.EditorTools
             SetupWorldAction(grave, "grantItemIds", new[] { "paskuda_jacket" });
             SetupWorldAction(grave, "grantItemCounts", new[] { 1 });
 
-            var ruinedHouse = CreateProp(world, "ruined_house", PrimitiveType.Cube, 110.0f, 170.0f,
-                new Vector3(2.6f, 1.8f, 2.2f), "DarkStone", 0.9f);
+            var ruinedHouse = CreateProp(world, "ruined_house", PrimitiveType.Cube, 143.6f, 321.4f,
+                new Vector3(1.2f, 0.8f, 0.8f), "DarkStone", 0.4f);
             SetupWorldAction(ruinedHouse, "interactionText", "Осмотреть разрушенный дом");
             SetupWorldAction(ruinedHouse, "labelText", "Разрушенный дом");
             SetupWorldAction(ruinedHouse, "labelHeight", 1.7f);
@@ -814,8 +814,8 @@ namespace Game.TestIsland.EditorTools
             ConfigureStealthPoint(gateComp, TestIslandStealthPoint.PointMode.GateSneak, "Пройти мимо Гниды",
                 "Тропа к вратам", 1.2f, 3f, pGateGrove, gnidaGo);
 
-            // --- Логово волков ---
-            var wolfDen = CreateProp(world, "wolf_den_encounter", PrimitiveType.Cube, 104.0f, 158.0f,
+            // --- Логово волков (в центре острова, рядом с новой территорией волков) ---
+            var wolfDen = CreateProp(world, "wolf_den_encounter", PrimitiveType.Cube, 254.0f, 211.0f,
                 new Vector3(2.4f, 1.2f, 2.0f), "DarkWood", 0.6f);
             var denComp = wolfDen.AddComponent<TestIslandWolfDen>();
             var denSo = new SerializedObject(denComp);

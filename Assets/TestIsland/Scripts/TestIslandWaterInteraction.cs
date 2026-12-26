@@ -56,6 +56,8 @@ namespace Game.TestIsland
         {
             public string name;
             public bool isSwamp;
+            public TestIslandWaterKind kind;
+            public TestIslandWaterBodyTag tag;
             public Renderer source;
             public Renderer overlay;
             public MaterialPropertyBlock propertyBlock;
@@ -110,6 +112,9 @@ namespace Game.TestIsland
         public int ActiveSwampRipples => _bodies.Count > 1 ? _bodies[1].rippleCount : 0;
         public int ActiveRiverFoam => _bodies.Count > 0 ? _bodies[0].foamCount : 0;
         public int ActiveSwampFoam => _bodies.Count > 1 ? _bodies[1].foamCount : 0;
+        public int BodyCount => _bodies.Count;
+        public int ActivePondRipples => GetRipplesOfKind(TestIslandWaterKind.Pond);
+        public int ActiveStreamRipples => GetRipplesOfKind(TestIslandWaterKind.Stream);
         public float RainVisualValue => _rainVisual;
         public int SplashEmissions { get; private set; }
 
@@ -126,9 +131,16 @@ namespace Game.TestIsland
         private void OnEnable()
         {
             ResolveReferences();
-            if (_bodies.Count == 0 && (riverRenderer != null || swampRenderer != null))
+            if (_bodies.Count == 0)
                 BuildBodies();
             _nextEntityRefresh = 0f;
+        }
+
+        private int GetRipplesOfKind(TestIslandWaterKind kind)
+        {
+            for (int i = 0; i < _bodies.Count; i++)
+                if (_bodies[i].kind == kind) return _bodies[i].rippleCount;
+            return 0;
         }
 
         private void OnDestroy()
@@ -176,18 +188,60 @@ namespace Game.TestIsland
         {
             if (_bodies.Count > 0) return;
             AddBody("River", riverRenderer, riverOverlayMaterial, false, riverWaterYOverride,
+                TestIslandWaterKind.River, null,
                 new Color(0.68f, 0.80f, 0.88f, 1f),
                 new Color(0.86f, 0.92f, 0.96f, 1f),
                 new Color(0.04f, 0.08f, 0.10f, 1f),
                 0.50f, 0.70f, 0.85f, 0.32f);
             AddBody("Swamp", swampRenderer, swampOverlayMaterial, true, swampWaterYOverride,
+                TestIslandWaterKind.Swamp, null,
                 new Color(0.46f, 0.53f, 0.50f, 1f),
                 new Color(0.60f, 0.65f, 0.60f, 1f),
                 new Color(0.03f, 0.045f, 0.035f, 1f),
                 0.38f, 0.50f, 0.70f, 0.26f);
+            AddTaggedBodies();
+        }
+
+        private void AddTaggedBodies()
+        {
+            TestIslandWaterBodyTag[] tags =
+                FindObjectsByType<TestIslandWaterBodyTag>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < tags.Length; i++)
+            {
+                TestIslandWaterBodyTag tag = tags[i];
+                if (tag == null) continue;
+                Renderer source = tag.GetComponent<Renderer>();
+                if (source == null) continue;
+                bool alreadyAdded = false;
+                for (int b = 0; b < _bodies.Count; b++)
+                {
+                    if (_bodies[b].source == source) { alreadyAdded = true; break; }
+                }
+                if (alreadyAdded) continue;
+
+                if (tag.kind == TestIslandWaterKind.Pond)
+                {
+                    AddBody("Pond", source, tag.overlayMaterial, false, tag.waterY,
+                        TestIslandWaterKind.Pond, tag,
+                        new Color(0.58f, 0.78f, 0.80f, 1f),
+                        new Color(0.86f, 0.94f, 0.96f, 1f),
+                        new Color(0.035f, 0.085f, 0.075f, 1f),
+                        0.44f, 0.62f, 0.80f, 0.40f);
+                }
+                else
+                {
+                    AddBody("Stream", source, tag.overlayMaterial, false, tag.waterY,
+                        TestIslandWaterKind.Stream, tag,
+                        new Color(0.72f, 0.86f, 0.92f, 1f),
+                        new Color(0.90f, 0.96f, 0.99f, 1f),
+                        new Color(0.04f, 0.09f, 0.11f, 1f),
+                        0.42f, 0.55f, 0.60f, 0.36f);
+                }
+            }
         }
 
         private void AddBody(string bodyName, Renderer source, Material overlayMaterial, bool isSwamp, float yOverride,
+            TestIslandWaterKind kind, TestIslandWaterBodyTag tag,
             Color waveColor, Color foamColor, Color darkColor,
             float waveIntensity, float foamIntensity, float rainMul, float troughIntensity)
         {
@@ -239,6 +293,8 @@ namespace Game.TestIsland
             {
                 name = bodyName,
                 isSwamp = isSwamp,
+                kind = kind,
+                tag = tag,
                 source = source,
                 overlay = meshRenderer,
                 propertyBlock = new MaterialPropertyBlock(),
@@ -402,7 +458,7 @@ namespace Game.TestIsland
             return tex;
         }
 
-        private void EmitSplashParticles(WaterBody body, Vector3 footPosition, Vector2 moveDirection,
+        private void EmitSplashParticles(WaterBody body, float surfaceY, Vector3 footPosition, Vector2 moveDirection,
             float speed, float radius, float strength, bool entry)
         {
             if (_splashParticles == null) return;
@@ -422,7 +478,7 @@ namespace Game.TestIsland
             Color baseColor = body.isSwamp
                 ? new Color(0.58f, 0.64f, 0.57f, 1f)
                 : new Color(0.86f, 0.93f, 0.99f, 1f);
-            Vector3 center = new Vector3(footPosition.x, body.waterY + 0.02f, footPosition.z);
+            Vector3 center = new Vector3(footPosition.x, surfaceY + 0.02f, footPosition.z);
 
             for (int i = 0; i < count; i++)
             {
@@ -577,7 +633,7 @@ namespace Game.TestIsland
                 float instantSpeed = dt > 0.0001f ? Mathf.Clamp(stepDistance / dt, 0f, 12f) : 0f;
                 entity.speed = Mathf.Lerp(entity.speed, instantSpeed, 1f - Mathf.Exp(-12f * dt));
 
-                int bodyIndex = FindWaterBody(position, out float submersion);
+                int bodyIndex = FindWaterBody(position, out float submersion, out float surfaceY);
                 bool inWater = bodyIndex >= 0 && submersion > 0.02f;
                 if (!inWater)
                 {
@@ -601,9 +657,9 @@ namespace Game.TestIsland
                         0.04f, 0.58f, 0.22f, 1.80f, entity.seed + 5.1f);
 
                     float entryStrength = Mathf.Clamp01(0.34f + entity.radius * 0.5f + Mathf.Clamp01(entity.speed / 5f) * 0.3f);
-                    Vector3 entrySurface = new Vector3(position.x, body.waterY, position.z);
-                    TestIslandAudioManager.PlayWaterEntry(entrySurface, body.isSwamp, entryStrength);
-                    EmitSplashParticles(body, position, stepDelta, entity.speed, entity.radius, entryStrength, true);
+                    Vector3 entrySurface = new Vector3(position.x, surfaceY, position.z);
+                    TestIslandAudioManager.PlayWaterEntry(entrySurface, body.kind, entryStrength);
+                    EmitSplashParticles(body, surfaceY, position, stepDelta, entity.speed, entity.radius, entryStrength, true);
 
                     entity.inWater = true;
                     entity.bodyIndex = bodyIndex;
@@ -640,12 +696,12 @@ namespace Game.TestIsland
                         AddRipple(body, new Vector2(position.x, position.z), entity.radius * 0.55f, waveSpeed,
                             width, amp, foamStrength, life, entity.seed, stepDelta, 0.78f);
 
-                        Vector3 stepSurface = new Vector3(position.x, body.waterY, position.z);
-                        TestIslandAudioManager.PlayWaterStep(stepSurface, body.isSwamp, speedNorm, entity.radius);
+                        Vector3 stepSurface = new Vector3(position.x, surfaceY, position.z);
+                        TestIslandAudioManager.PlayWaterStep(stepSurface, body.kind, speedNorm, entity.radius);
                         if (entity.speed > 2.1f)
                         {
                             float splashStrength = Mathf.Clamp01(speedNorm * 0.85f * (0.65f + clampedSubmersion * 0.5f));
-                            EmitSplashParticles(body, position, stepDelta, entity.speed, entity.radius, splashStrength, false);
+                            EmitSplashParticles(body, surfaceY, position, stepDelta, entity.speed, entity.radius, splashStrength, false);
                         }
 
                         entity.emitCooldown = 0.16f;
@@ -675,11 +731,18 @@ namespace Game.TestIsland
 
         public static bool TrySampleWater(Vector3 worldPosition, out float depth, out bool isSwamp)
         {
+            bool found = TrySampleWaterKind(worldPosition, out depth, out TestIslandWaterKind kind);
+            isSwamp = found && kind == TestIslandWaterKind.Swamp;
+            return found;
+        }
+
+        public static bool TrySampleWaterKind(Vector3 worldPosition, out float depth, out TestIslandWaterKind kind)
+        {
             depth = 0f;
-            isSwamp = false;
+            kind = TestIslandWaterKind.River;
             TestIslandWaterInteraction instance = Instance;
             if (instance == null) return false;
-            return instance.TrySampleWaterInternal(worldPosition, out depth, out isSwamp);
+            return instance.TrySampleWaterInternal(worldPosition, out depth, out kind);
         }
 
         /// <summary>
@@ -694,10 +757,10 @@ namespace Game.TestIsland
             return Mathf.Lerp(0.93f, 0.45f, Mathf.InverseLerp(0.08f, 1.05f, depth));
         }
 
-        private bool TrySampleWaterInternal(Vector3 worldPosition, out float depth, out bool isSwamp)
+        private bool TrySampleWaterInternal(Vector3 worldPosition, out float depth, out TestIslandWaterKind kind)
         {
             depth = 0f;
-            isSwamp = false;
+            kind = TestIslandWaterKind.River;
             if (_bodies.Count == 0)
             {
                 ResolveReferences();
@@ -710,55 +773,73 @@ namespace Game.TestIsland
             for (int i = 0; i < _bodies.Count; i++)
             {
                 WaterBody body = _bodies[i];
-                Bounds b = body.bounds;
-                if (worldPosition.x < b.min.x || worldPosition.x > b.max.x ||
-                    worldPosition.z < b.min.z || worldPosition.z > b.max.z)
+                if (!TryResolveBodySurface(body, worldPosition, out float surfaceY, out bool checkTerrain))
                     continue;
 
-                if (_terrain != null)
+                if (checkTerrain && _terrain != null)
                 {
                     float groundY = _terrain.SampleHeight(worldPosition) + _terrain.transform.position.y;
-                    if (groundY > body.waterY - 0.03f)
+                    if (groundY > surfaceY - 0.03f)
                         continue;
                 }
 
-                float d = body.waterY - worldPosition.y;
+                float d = surfaceY - worldPosition.y;
                 if (d < 0.02f || d > 4.5f)
                     continue;
 
                 depth = d;
-                isSwamp = body.isSwamp;
+                kind = body.kind;
                 return true;
             }
             return false;
         }
 
-        private int FindWaterBody(Vector3 footPosition, out float submersion)
+        private bool TryResolveBodySurface(WaterBody body, Vector3 worldPosition, out float surfaceY, out bool checkTerrain)
+        {
+            surfaceY = body.waterY;
+            checkTerrain = true;
+            if (body.tag != null &&
+                (body.kind == TestIslandWaterKind.Pond || body.kind == TestIslandWaterKind.Stream))
+            {
+                if (!body.tag.TryGetSurface(worldPosition.x, worldPosition.z, out surfaceY, out _))
+                    return false;
+                checkTerrain = false;
+                return true;
+            }
+
+            Bounds b = body.bounds;
+            if (worldPosition.x < b.min.x || worldPosition.x > b.max.x ||
+                worldPosition.z < b.min.z || worldPosition.z > b.max.z)
+                return false;
+            return true;
+        }
+
+        private int FindWaterBody(Vector3 footPosition, out float submersion, out float surfaceY)
         {
             submersion = 0f;
+            surfaceY = 0f;
             if (_terrain == null)
                 _terrain = Terrain.activeTerrain != null ? Terrain.activeTerrain : FindFirstObjectByType<Terrain>();
 
             for (int i = 0; i < _bodies.Count; i++)
             {
                 WaterBody body = _bodies[i];
-                Bounds b = body.bounds;
-                if (footPosition.x < b.min.x || footPosition.x > b.max.x ||
-                    footPosition.z < b.min.z || footPosition.z > b.max.z)
+                if (!TryResolveBodySurface(body, footPosition, out float bodySurfaceY, out bool checkTerrain))
                     continue;
 
-                if (_terrain != null)
+                if (checkTerrain && _terrain != null)
                 {
                     float groundY = _terrain.SampleHeight(footPosition) + _terrain.transform.position.y;
-                    if (groundY > body.waterY - 0.03f)
+                    if (groundY > bodySurfaceY - 0.03f)
                         continue;
                 }
 
-                float depth = body.waterY - footPosition.y;
+                float depth = bodySurfaceY - footPosition.y;
                 if (depth < 0.02f || depth > 4.5f)
                     continue;
 
                 submersion = depth;
+                surfaceY = bodySurfaceY;
                 return i;
             }
             return -1;

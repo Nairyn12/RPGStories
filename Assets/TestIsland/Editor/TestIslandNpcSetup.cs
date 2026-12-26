@@ -1092,10 +1092,13 @@ namespace Game.TestIsland.EditorTools
             var waterRenderers = new List<Renderer>();
             GameObject riverGo = GameObject.Find("Water_River");
             GameObject swampGo = GameObject.Find("Water_Swamp");
+            GameObject pondGo = GameObject.Find("Water_Pond");
             Renderer river = riverGo != null ? riverGo.GetComponent<Renderer>() : null;
             Renderer swamp = swampGo != null ? swampGo.GetComponent<Renderer>() : null;
+            Renderer pond = pondGo != null ? pondGo.GetComponent<Renderer>() : null;
             if (river != null) waterRenderers.Add(river);
             if (swamp != null) waterRenderers.Add(swamp);
+            if (pond != null) waterRenderers.Add(pond);
             waterAtmosphere.waterRenderers = waterRenderers.ToArray();
 
             Material riverOverlay = EnsureWaterInteractionMaterial("M_WaterInteraction_River",
@@ -1104,6 +1107,12 @@ namespace Game.TestIsland.EditorTools
             Material swampOverlay = EnsureWaterInteractionMaterial("M_WaterInteraction_Swamp",
                 new Color(0.46f, 0.53f, 0.50f, 1f), new Color(0.60f, 0.65f, 0.60f, 1f),
                 new Color(0.03f, 0.045f, 0.035f, 1f), 0.38f, 0.50f, 0.70f, 0.26f);
+            EnsureWaterInteractionMaterial("M_WaterInteraction_Pond",
+                new Color(0.62f, 0.82f, 0.86f, 1f), new Color(0.86f, 0.94f, 0.96f, 1f),
+                new Color(0.035f, 0.085f, 0.075f, 1f), 0.44f, 0.62f, 0.82f, 0.40f);
+            EnsureWaterInteractionMaterial("M_WaterInteraction_Stream",
+                new Color(0.72f, 0.86f, 0.92f, 1f), new Color(0.90f, 0.96f, 0.99f, 1f),
+                new Color(0.04f, 0.09f, 0.11f, 1f), 0.34f, 0.48f, 0.55f, 0.32f);
 
             var interaction = waterGo.GetComponent<TestIslandWaterInteraction>();
             if (interaction == null) interaction = waterGo.AddComponent<TestIslandWaterInteraction>();

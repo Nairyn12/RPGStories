@@ -26,6 +26,8 @@ namespace Game.TestIsland
         [SerializeField, Range(0f, 1f)] private float masterVolume = 0.92f;
         [SerializeField, Range(0f, 1f)] private float riverBaseVolume = 0.56f;
         [SerializeField, Range(0f, 1f)] private float swampBaseVolume = 0.58f;
+        [SerializeField, Range(0f, 1f)] private float brookBaseVolume = 0.62f;
+        [SerializeField, Range(0f, 1f)] private float pondBaseVolume = 0.52f;
         [SerializeField, Range(0f, 1f)] private float forestBaseVolume = 0.44f;
         [SerializeField, Range(0f, 1f)] private float nightBaseVolume = 0.50f;
         [SerializeField, Range(0f, 1f)] private float rainBaseVolume = 0.62f;
@@ -42,6 +44,10 @@ namespace Game.TestIsland
         [SerializeField] private float riverFadeDistance = 40f;
         [SerializeField] private float swampFullDistance = 12f;
         [SerializeField] private float swampFadeDistance = 46f;
+        [SerializeField] private float brookFullDistance = 5f;
+        [SerializeField] private float brookFadeDistance = 26f;
+        [SerializeField] private float pondFullDistance = 5f;
+        [SerializeField] private float pondFadeDistance = 24f;
 
         private const string ResourceRoot = "Audio/";
         private const int WorldVoices = 12;
@@ -51,6 +57,8 @@ namespace Game.TestIsland
 
         private AudioSource _riverSource;
         private AudioSource _swampSource;
+        private AudioSource _brookSource;
+        private AudioSource _pondSource;
         private AudioSource _forestSource;
         private AudioSource _nightSource;
         private AudioSource _rainSource;
@@ -72,6 +80,8 @@ namespace Game.TestIsland
 
         private Vector2[] _riverSamples;
         private Vector2[] _swampSamples;
+        private Vector2[] _brookSamples;
+        private Vector2[] _pondSamples;
         private bool _samplesAttempted;
 
         private bool _hasPlayerLastPosition;
@@ -91,6 +101,8 @@ namespace Game.TestIsland
         // Diagnostics / tests.
         public float RiverLayerVolume => _riverSource != null ? _riverSource.volume : 0f;
         public float SwampLayerVolume => _swampSource != null ? _swampSource.volume : 0f;
+        public float BrookLayerVolume => _brookSource != null ? _brookSource.volume : 0f;
+        public float PondLayerVolume => _pondSource != null ? _pondSource.volume : 0f;
         public float ForestLayerVolume => _forestSource != null ? _forestSource.volume : 0f;
         public float NightLayerVolume => _nightSource != null ? _nightSource.volume : 0f;
         public float RainLayerVolume => _rainSource != null ? _rainSource.volume : 0f;
@@ -224,6 +236,8 @@ namespace Game.TestIsland
         {
             _riverSource = CreateLoop("Ambience_River", "amb_river_loop");
             _swampSource = CreateLoop("Ambience_Swamp", "amb_swamp_loop");
+            _brookSource = CreateLoop("Ambience_Brook", "amb_brook_loop");
+            _pondSource = CreateLoop("Ambience_Pond", "amb_pond_loop");
             _forestSource = CreateLoop("Ambience_Forest", "amb_forest_loop");
             _nightSource = CreateLoop("Ambience_Night", "amb_night_loop");
             _rainSource = CreateLoop("Ambience_Rain", "amb_rain_loop");
@@ -328,6 +342,8 @@ namespace Game.TestIsland
             _samplesAttempted = true;
             _riverSamples = SampleMeshVertices("Water_River", 220);
             _swampSamples = SampleMeshVertices("Water_Swamp", 220);
+            _brookSamples = SampleMeshVertices("Water_Stream", 220);
+            _pondSamples = SampleMeshVertices("Water_Pond", 220);
         }
 
         private static Vector2[] SampleMeshVertices(string objectName, int maxSamples)
@@ -367,20 +383,48 @@ namespace Game.TestIsland
             return Mathf.Sqrt(best);
         }
 
+        private static float SmoothStep01(float edge0, float edge1, float x)
+        {
+            if (Mathf.Approximately(edge0, edge1)) return x < edge0 ? 0f : 1f;
+            float t = Mathf.Clamp01((x - edge0) / (edge1 - edge0));
+            return t * t * (3f - 2f * t);
+        }
+
         private float EvaluateRiverProximity(Vector3 position)
         {
             float distance = DistanceToSamples(position, _riverSamples);
             if (distance >= float.MaxValue * 0.5f) return 0f;
-            return 1f - Mathf.SmoothStep(riverFullDistance, riverFadeDistance, distance);
+            return 1f - SmoothStep01(riverFullDistance, riverFadeDistance, distance);
+        }
+
+        private float EvaluateBrookProximity(Vector3 position)
+        {
+            float distance = DistanceToSamples(position, _brookSamples);
+            if (distance >= float.MaxValue * 0.5f) return 0f;
+            return 1f - SmoothStep01(brookFullDistance, brookFadeDistance, distance);
+        }
+
+        private float EvaluatePondProximity(Vector3 position)
+        {
+            float proximity = 0f;
+            float distance = DistanceToSamples(position, _pondSamples);
+            if (distance < float.MaxValue * 0.5f)
+                proximity = 1f - SmoothStep01(pondFullDistance, pondFadeDistance, distance);
+
+            // The pond also carries a little damp, still-water presence on its banks.
+            const float cx = 126f;
+            const float cz = 301f;
+            const float rx = 12.5f;
+            const float rz = 8.5f;
+            float dx = (position.x - cx) / rx;
+            float dz = (position.z - cz) / rz;
+            float radial = Mathf.Sqrt(dx * dx + dz * dz);
+            float ellipse = 1f - SmoothStep01(1.05f, 1.9f, radial);
+            return Mathf.Max(proximity, ellipse * 0.85f);
         }
 
         private float EvaluateSwampProximity(Vector3 position)
         {
-            float proximity = 0f;
-            float distance = DistanceToSamples(position, _swampSamples);
-            if (distance < float.MaxValue * 0.5f)
-                proximity = 1f - Mathf.SmoothStep(swampFullDistance, swampFadeDistance, distance);
-
             // The swamp also covers muddy ground between the pools.
             const float cx = 291.5f;
             const float cz = 379.5f;
@@ -389,7 +433,18 @@ namespace Game.TestIsland
             float dx = (position.x - cx) / rx;
             float dz = (position.z - cz) / rz;
             float radial = Mathf.Sqrt(dx * dx + dz * dz);
-            float ellipse = 1f - Mathf.SmoothStep(0.86f, 1.08f, radial);
+
+            float proximity = 0f;
+            // The swamp water fan mesh has a few stretched rim vertices reaching toward the river
+            // valley, so only trust the mesh proximity well inside the swamp footprint.
+            if (radial <= 1.05f)
+            {
+                float distance = DistanceToSamples(position, _swampSamples);
+                if (distance < float.MaxValue * 0.5f)
+                    proximity = 1f - SmoothStep01(swampFullDistance, swampFadeDistance, distance);
+            }
+
+            float ellipse = 1f - SmoothStep01(0.86f, 1.08f, radial);
             return Mathf.Max(proximity, ellipse * 0.9f);
         }
 
@@ -415,6 +470,8 @@ namespace Game.TestIsland
         {
             float river = 0f;
             float swamp = 0f;
+            float brook = 0f;
+            float pond = 0f;
             float night = 0f;
             float lightning = 0f;
             float rain = 0f;
@@ -434,33 +491,68 @@ namespace Game.TestIsland
 
             PlayerWaterDepth = 0f;
             bool playerInWater = false;
+            TestIslandWaterKind playerWaterKind = TestIslandWaterKind.River;
             if (_player != null)
             {
                 Vector3 pos = _player.position;
-                if (TestIslandWaterInteraction.TrySampleWater(pos, out float depth, out bool isSwamp))
+                if (TestIslandWaterInteraction.TrySampleWaterKind(pos, out float depth, out TestIslandWaterKind kind))
                 {
                     PlayerWaterDepth = depth;
+                    playerWaterKind = kind;
                     if (depth > 0.05f)
                     {
                         playerInWater = true;
-                        if (isSwamp) swamp = 1f;
-                        else river = 1f;
+                        switch (kind)
+                        {
+                            case TestIslandWaterKind.Swamp: swamp = 1f; break;
+                            case TestIslandWaterKind.Stream: brook = 1f; break;
+                            case TestIslandWaterKind.Pond: pond = 1f; break;
+                            default: river = 1f; break;
+                        }
                     }
                 }
 
                 river = Mathf.Max(river, EvaluateRiverProximity(pos));
                 swamp = Mathf.Max(swamp, EvaluateSwampProximity(pos));
+                brook = Mathf.Max(brook, EvaluateBrookProximity(pos));
+                pond = Mathf.Max(pond, EvaluatePondProximity(pos));
 
                 // When the listener is deep in the swamp, let the swamp take priority over the river.
                 if (swamp > 0.6f)
-                    river *= Mathf.Lerp(1f, 0.35f, Mathf.InverseLerp(0.6f, 1f, swamp));
+                {
+                    float swampMix = Mathf.Lerp(1f, 0.35f, Mathf.InverseLerp(0.6f, 1f, swamp));
+                    river *= swampMix;
+                    brook *= swampMix;
+                    pond *= swampMix;
+                }
+                // Stream inflow and pond overlap: the pond keeps more presence at its own shore.
+                if (pond > 0.5f)
+                    brook *= Mathf.Lerp(1f, 0.55f, Mathf.InverseLerp(0.5f, 1f, pond));
             }
 
-            float forest = Mathf.Clamp01(1f - Mathf.Max(river, swamp * 0.92f));
+            float waterDominant = Mathf.Max(Mathf.Max(river, swamp * 0.92f), Mathf.Max(brook * 0.95f, pond * 0.95f));
+            float forest = Mathf.Clamp01(1f - waterDominant);
 
-            ActiveZone = swamp >= 0.6f ? "Swamp" : (river >= 0.6f ? "River" : "Forest");
             if (playerInWater && PlayerWaterDepth > 0.15f)
-                ActiveZone = swamp >= 0.45f ? "SwampWater" : "RiverWater";
+            {
+                switch (playerWaterKind)
+                {
+                    case TestIslandWaterKind.Swamp: ActiveZone = "SwampWater"; break;
+                    case TestIslandWaterKind.Stream: ActiveZone = "StreamWater"; break;
+                    case TestIslandWaterKind.Pond: ActiveZone = "PondWater"; break;
+                    default: ActiveZone = "RiverWater"; break;
+                }
+            }
+            else
+            {
+                float best = 0f;
+                string bestZone = "Forest";
+                if (river > best) { best = river; bestZone = "River"; }
+                if (pond > best) { best = pond; bestZone = "Pond"; }
+                if (brook > best) { best = brook; bestZone = "Stream"; }
+                if (swamp > best) { best = swamp; bestZone = "Swamp"; }
+                ActiveZone = best >= 0.45f ? bestZone : "Forest";
+            }
 
             _smoothedNight = Mathf.MoveTowards(_smoothedNight, night, dt * 0.8f);
             _smoothedRain = Mathf.MoveTowards(_smoothedRain, rain, dt * 1.6f);
@@ -473,6 +565,8 @@ namespace Game.TestIsland
 
             float riverTarget = river * riverBaseVolume * (1f - r * 0.12f);
             float swampTarget = swamp * swampBaseVolume * (1f + r * 0.08f);
+            float brookTarget = brook * brookBaseVolume * (1f - r * 0.10f);
+            float pondTarget = pond * pondBaseVolume * (1f + r * 0.06f);
             float forestTarget = forest * forestBaseVolume * (1f - n * 0.72f) * (1f - r * 0.45f);
             float nightTarget = n * nightBaseVolume * (1f - r * 0.55f) * (0.72f + 0.28f * forest);
             float rainTarget = r * rainBaseVolume;
@@ -480,6 +574,8 @@ namespace Game.TestIsland
 
             FadeSource(_riverSource, riverTarget * masterVolume, dt, 0.9f);
             FadeSource(_swampSource, swampTarget * masterVolume, dt, 0.9f);
+            FadeSource(_brookSource, brookTarget * masterVolume, dt, 1.0f);
+            FadeSource(_pondSource, pondTarget * masterVolume, dt, 0.8f);
             FadeSource(_forestSource, forestTarget * masterVolume, dt, 0.8f);
             FadeSource(_nightSource, nightTarget * masterVolume, dt, 0.8f);
             FadeSource(_rainSource, rainTarget * masterVolume, dt, 1.4f);
@@ -624,27 +720,44 @@ namespace Game.TestIsland
 
         public static void PlayWaterEntry(Vector3 position, bool swamp, float strength)
         {
+            PlayWaterEntry(position, swamp ? TestIslandWaterKind.Swamp : TestIslandWaterKind.River, strength);
+        }
+
+        public static void PlayWaterEntry(Vector3 position, TestIslandWaterKind kind, float strength)
+        {
             TestIslandAudioManager m = Instance;
             if (m == null) return;
             strength = Mathf.Clamp01(strength);
             bool big = strength >= 0.55f;
+            bool swamp = kind == TestIslandWaterKind.Swamp;
             string clip = swamp
                 ? (big ? "swamp_splash_big" : "swamp_splash_small")
                 : (big ? "water_splash_big" : "water_splash_small");
             float volume = Mathf.Lerp(0.34f, 0.82f, strength);
-            m.PlayAt(clip, position, volume, Random.Range(0.94f, 1.06f));
+            float pitch = Random.Range(0.94f, 1.06f);
+            if (kind == TestIslandWaterKind.Stream) pitch *= 1.06f;
+            else if (kind == TestIslandWaterKind.Pond) pitch *= 0.95f;
+            m.PlayAt(clip, position, volume, pitch);
             m.PlayedSplashEntries++;
         }
 
         public static void PlayWaterStep(Vector3 position, bool swamp, float speedNorm, float radius)
         {
+            PlayWaterStep(position, swamp ? TestIslandWaterKind.Swamp : TestIslandWaterKind.River, speedNorm, radius);
+        }
+
+        public static void PlayWaterStep(Vector3 position, TestIslandWaterKind kind, float speedNorm, float radius)
+        {
             TestIslandAudioManager m = Instance;
             if (m == null) return;
+            bool swamp = kind == TestIslandWaterKind.Swamp;
             AudioClip clip = PickVariant(swamp ? m._swampWades : m._riverWades);
             if (clip == null) return;
             float volume = Mathf.Lerp(0.16f, 0.48f, Mathf.Clamp01(speedNorm)) *
                            Mathf.Clamp(radius / 0.42f, 0.7f, 1.35f);
             float pitch = Random.Range(0.9f, 1.08f) * (swamp ? 0.92f : 1f);
+            if (kind == TestIslandWaterKind.Stream) pitch *= 1.07f;
+            else if (kind == TestIslandWaterKind.Pond) pitch *= 0.95f;
             m.PlayAtClip(clip, position, volume, pitch);
             m.PlayedWaterSteps++;
         }
