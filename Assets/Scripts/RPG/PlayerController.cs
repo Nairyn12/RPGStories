@@ -20,6 +20,9 @@ namespace Game.RPG
 
         [Header("Movement Settings")]
         [SerializeField] private float walkSpeed = 3f;
+        [Tooltip("Скорость обычного перемещения вне боя (лёгкий бег без Shift)")]
+        [SerializeField] private float jogSpeed = 4.2f;
+        [Tooltip("Скорость быстрого бега при зажатом Shift")]
         [SerializeField] private float runSpeed = 6f;
         [SerializeField] private float crouchSpeed = 1.5f;
         [SerializeField] private float acceleration = 15f;
@@ -76,6 +79,8 @@ namespace Game.RPG
         public bool IsRollInvulnerable => _isRolling && _rollElapsed <= rollInvulnerabilityDuration;
         public bool IsStunned => _isStunned;
         public bool IsSprinting { get; private set; }
+        public float JogSpeed => jogSpeed;
+        public float SprintSpeed => runSpeed;
         public bool IsRecovering => _isRecovering;
         public bool IsDead => health != null && health.IsDead;
         public bool IsBlocking => playerCombat != null && playerCombat.IsBlocking;
@@ -448,9 +453,11 @@ namespace Game.RPG
             float targetSpeed = 0f;
             if (desiredDir.sqrMagnitude > 0.01f)
             {
+                bool inCombat = combatState != null && combatState.IsInCombat;
                 if (sprinting) targetSpeed = runSpeed;
                 else if (_isCrouching) targetSpeed = crouchSpeed;
-                else targetSpeed = walkSpeed;
+                else if (isBlocking || inCombat) targetSpeed = walkSpeed;
+                else targetSpeed = jogSpeed;
 
                 if (isBlocking) targetSpeed *= blockMoveSpeedMultiplier;
                 targetSpeed *= _speedStatMultiplier;
@@ -629,7 +636,7 @@ namespace Game.RPG
                 }
             }
 
-            // Если в момент касания земли игрок удерживает направление/спринт —
+            // Если в момент касания земли игрок держит направление/спринт —
             // не включаем посадочный лок и не гасим горизонтальную скорость:
             // продолжаем бежать/спринтевать в ту же сторону без задержки.
             if (_moveInput.sqrMagnitude > 0.01f)
@@ -637,6 +644,10 @@ namespace Game.RPG
                 CancelLandingLock();
                 return;
             }
+
+            // Перекат и атака не должны прерываться анимацией приземления.
+            if (_isRolling || (playerCombat != null && playerCombat.IsAttacking))
+                return;
 
             // Обычное приземление
             if (playerAnimator != null) playerAnimator.PlayLanding();

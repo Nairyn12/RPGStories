@@ -15,7 +15,7 @@ namespace Game.RPG
         [Tooltip("Включать root motion только на время анимации атаки. Вне атак движение остаётся in-place.")]
         [SerializeField] private bool useAttackRootMotion = true;
         [Tooltip("Применять поворот из root motion атаки к персонажу.")]
-        [SerializeField] private bool applyAttackRootRotation = true;
+        [SerializeField] private bool applyAttackRootRotation = false;
         [Tooltip("Множитель поступательного движения из root motion атаки.")]
         [Range(0f, 2f)]
         [SerializeField] private float attackRootMotionScale = 1f;
@@ -146,14 +146,14 @@ namespace Game.RPG
 
         private static readonly float[] AttackStateSpeeds = { 1.35f, 1.35f, 1.35f, 1.5f, 1.0f };
 
-        private const float RollStateSpeed = 1.65f;
+        private const float RollStateSpeed = 1.8f;
         private const float LandingStateSpeed = 1.0f;
         private const float FallFlatStateSpeed = 1.7f;
         private const float GetUpStateSpeed = 2.0f;
         private const float HitStateSpeed = 1.3f;
         private const float JumpStateSpeed = 1.0f;
 
-        private const string RollClipName = "Dodging Right";
+        private const string RollClipName = "RollForward";
         private const string LandingClipName = "JumpDown";
         private const string FallFlatClipName = "Falling Forward Death";
         private const string GetUpClipName = "Standing Up";
@@ -266,7 +266,11 @@ namespace Game.RPG
             _locomotionGroundOffset = 0f;
             transform.localPosition = _baseLocalPosition;
             transform.localRotation = _baseLocalRotation;
-            if (_animator != null) _animator.applyRootMotion = false;
+            if (_animator != null)
+            {
+                _animator.applyRootMotion = false;
+                _animator.speed = 1f;
+            }
         }
 
         private void FixedUpdate()
@@ -310,8 +314,20 @@ namespace Game.RPG
             {
                 Vector3 delta = _animator.deltaPosition;
                 delta.y = 0f;
-                if (delta.sqrMagnitude > 0f)
-                    _pendingRootPosition += delta * attackRootMotionScale;
+                if (delta.sqrMagnitude > 0.0000001f)
+                {
+                    // Оставляем только движение вперёд относительно текущего взгляда:
+                    // боковой/обратный сдвиг из клипа не должен уводить персонажа в сторону.
+                    Vector3 forward = rb != null ? rb.rotation * Vector3.forward : transform.forward;
+                    forward.y = 0f;
+                    if (forward.sqrMagnitude > 0.0001f)
+                    {
+                        forward.Normalize();
+                        float forwardDelta = Vector3.Dot(delta, forward);
+                        if (forwardDelta > 0f)
+                            _pendingRootPosition += forward * (forwardDelta * attackRootMotionScale);
+                    }
+                }
             }
 
             if (applyAttackRootRotation && attackRootRotationScale > 0f && Time.time >= _attackYawResumeTime)
@@ -626,6 +642,12 @@ namespace Game.RPG
         public float JumpDuration => GetScaledLength(JumpClipName, JumpStateSpeed, 0.533f);
         public float FallRecoveryDuration => FallFlatDuration + GetUpDuration;
 
+        private void SetAnimatorSpeed(float value)
+        {
+            if (_animator != null && !Mathf.Approximately(_animator.speed, value))
+                _animator.speed = value;
+        }
+
         private void Update()
         {
             if (_animator == null || rb == null || controller == null) return;
@@ -647,6 +669,9 @@ namespace Game.RPG
             _animator.SetBool(_isBlockingHash, isBlocking);
             UpdateBlockMoveLayer(isBlocking, controller.IsGrounded, speed);
             _animator.ResetTrigger(_hitHash);
+
+            if (_lock != AnimLock.None)
+                SetAnimatorSpeed(1f);
 
             if (_lock != AnimLock.Attack && _attackRootMotionActive)
                 StopAttackRootMotion(false);
@@ -689,6 +714,7 @@ namespace Game.RPG
 
             if (!controller.IsGrounded)
             {
+                SetAnimatorSpeed(1f);
                 if (_playingJump && Time.time < _jumpUntil && velocity.y > -0.5f)
                 {
                     CrossFade(_jumpHash, 0.06f);
@@ -754,13 +780,25 @@ namespace Game.RPG
             {
                 target = speed > 0.2f ? _crouchWalkHash : _crouchIdleHash;
             }
-            else if (speed > 0.2f)
+            else if (speed > 0.35f)
             {
-                target = controller.IsSprinting ? _runHash : _walkHash;
+                // Обычное перемещение — лёгкий бег; темп анимации подстраивается под фактическую скорость.
+                target = _runHash;
             }
             else
             {
                 target = _idleHash;
+            }
+
+            if (target == _runHash && controller != null)
+            {
+                float referenceSpeed = controller.SprintSpeed;
+                float ratio = referenceSpeed > 0.01f ? speed / referenceSpeed : 1f;
+                SetAnimatorSpeed(Mathf.Clamp(ratio, 0.55f, 1.25f));
+            }
+            else
+            {
+                SetAnimatorSpeed(1f);
             }
 
             CrossFade(target, 0.1f);
@@ -785,6 +823,7 @@ namespace Game.RPG
         {
             DisableAttackRootMotionIfNeeded();
             StopVisualRootMotion();
+            SetAnimatorSpeed(1f);
             _playingJump = true;
             _jumpUntil = Time.time + JumpDuration;
             _jumpGraceUntil = Time.time + 0.12f;
@@ -795,6 +834,7 @@ namespace Game.RPG
         {
             DisableAttackRootMotionIfNeeded();
             StopVisualRootMotion();
+            SetAnimatorSpeed(1f);
             _playingJump = false;
             _lock = AnimLock.Landing;
             _lockUntil = Time.time + LandingDuration;
@@ -815,6 +855,7 @@ namespace Game.RPG
         public void PlayFallFlat()
         {
             DisableAttackRootMotionIfNeeded();
+            SetAnimatorSpeed(1f);
             _playingJump = false;
             _lock = AnimLock.FallFlat;
             _lockUntil = Time.time + FallFlatDuration;
@@ -825,6 +866,7 @@ namespace Game.RPG
         public void PlayGetUp()
         {
             DisableAttackRootMotionIfNeeded();
+            SetAnimatorSpeed(1f);
             _lock = AnimLock.GetUp;
             _lockUntil = Time.time + GetUpDuration;
             BeginGetUpVisualRootMotion();
@@ -835,6 +877,7 @@ namespace Game.RPG
         {
             DisableAttackRootMotionIfNeeded();
             StopVisualRootMotion();
+            SetAnimatorSpeed(1f);
             _lock = AnimLock.Hit;
             _lockUntil = Time.time + HitDuration;
             ForceCrossFade(_hitStateHash, 0.04f);
@@ -844,6 +887,7 @@ namespace Game.RPG
         {
             DisableAttackRootMotionIfNeeded();
             StopVisualRootMotion();
+            SetAnimatorSpeed(1f);
             _lock = AnimLock.Roll;
             _lockUntil = Time.time + RollDuration;
             ForceCrossFade(_rollHash, 0.05f);
@@ -877,6 +921,7 @@ namespace Game.RPG
 
             transform.localPosition = _baseLocalPosition;
             transform.localRotation = _baseLocalRotation;
+            SetAnimatorSpeed(1f);
             RefreshApplyRootMotion();
 
             if (_animator != null)
@@ -893,6 +938,7 @@ namespace Game.RPG
         {
             DisableAttackRootMotionIfNeeded();
             StopVisualRootMotion();
+            SetAnimatorSpeed(1f);
             _playingJump = false;
             _lock = AnimLock.Death;
             _lockUntil = float.PositiveInfinity;
@@ -905,6 +951,7 @@ namespace Game.RPG
         public void PlayAttack(int comboIndex)
         {
             bool comboContinuation = _lock == AnimLock.Attack;
+            SetAnimatorSpeed(1f);
             int idx = Mathf.Clamp(comboIndex, 0, _attackHashes.Length - 1);
             _lock = AnimLock.Attack;
             _lockUntil = float.PositiveInfinity;

@@ -105304,7 +105304,7 @@ MonoBehaviour:
   controller: {fileID: 1912135868}
   combat: {fileID: 1912135874}
   useAttackRootMotion: 1
-  applyAttackRootRotation: 1
+  applyAttackRootRotation: 0
   attackRootMotionScale: 1
   attackRootRotationScale: 1
 --- !u!1 &538086853
@@ -374867,6 +374867,7 @@ MonoBehaviour:
   inventory: {fileID: 768834587}
   playerAnimator: {fileID: 537789263}
   walkSpeed: 3
+  jogSpeed: 4.2
   runSpeed: 6
   crouchSpeed: 1.5
   acceleration: 15
@@ -374963,8 +374964,8 @@ MonoBehaviour:
   maxComboHits: 5
   comboWindowStart: 0.55
   comboEarlyStart: 0.82
-  hitboxWindup: 0.28
-  hitboxActive: 0.25
+  hitboxWindup: 0.3
+  hitboxActive: 0.55
   defaultDamage: 10
   weaponVisualSocket: {fileID: 0}
   defaultWeaponVisual: {fileID: 0}

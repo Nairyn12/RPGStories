@@ -26,10 +26,10 @@ namespace Game.RPG
         [SerializeField] private float comboEarlyStart = 0.82f;
         [Tooltip("Доля длины анимации до момента включения хитбокса")]
         [Range(0f, 1f)]
-        [SerializeField] private float hitboxWindup = 0.28f;
+        [SerializeField] private float hitboxWindup = 0.30f;
         [Tooltip("Доля длины анимации, сколько хитбокс активен")]
         [Range(0f, 1f)]
-        [SerializeField] private float hitboxActive = 0.25f;
+        [SerializeField] private float hitboxActive = 0.55f;
         [Tooltip("Урон, если оружие не назначено")]
         [SerializeField] private float defaultDamage = 10f;
 
