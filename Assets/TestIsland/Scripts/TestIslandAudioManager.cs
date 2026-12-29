@@ -72,6 +72,7 @@ namespace Game.TestIsland
         private AudioClip[] _mudSteps;
         private AudioClip[] _riverWades;
         private AudioClip[] _swampWades;
+        private AudioClip _attackWindupClip;
 
         private PlayerController _playerController;
         private Transform _player;
@@ -115,6 +116,7 @@ namespace Game.TestIsland
         public int PlayedSplashEntries { get; private set; }
         public int PlayedThunder { get; private set; }
         public int PlayedOwl { get; private set; }
+        public int PlayedAttackWindups { get; private set; }
         public int LoadedClipCount => _clips.Count;
         public int MissingClipCount { get; private set; }
         public bool IsNightActive => _smoothedNight > 0.55f;
@@ -271,6 +273,41 @@ namespace Game.TestIsland
             {
                 LoadClip("swamp_wade_1"), LoadClip("swamp_wade_2"), LoadClip("swamp_wade_3")
             };
+            _attackWindupClip = CreateAttackWindupClip();
+        }
+
+        // Короткий нарастающий рык-предупреждение для замаха животного.
+        // Генерируется процедурно, чтобы не зависеть от внешних аудиофайлов.
+        private static AudioClip CreateAttackWindupClip()
+        {
+            const int sampleRate = 44100;
+            int total = Mathf.RoundToInt(sampleRate * 0.42f);
+            float[] data = new float[total];
+            float phase = 0f;
+            float noiseLp = 0f;
+            uint seed = 2463534242u;
+            for (int i = 0; i < total; i++)
+            {
+                float t = i / (float)total;
+                float freq = Mathf.Lerp(85f, 190f, t * t);
+                phase += freq / sampleRate;
+                if (phase > 1f) phase -= 1f;
+                float saw = phase * 2f - 1f;
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                float white = ((seed & 0xFFFF) / 32767.5f) - 1f;
+                noiseLp += (white - noiseLp) * 0.35f;
+                float tremolo = 0.72f + 0.28f * Mathf.Sin(t * 150f);
+                float attack = Mathf.Clamp01(t / 0.1f);
+                float release = Mathf.Clamp01((1f - t) / 0.16f);
+                float env = attack * release * Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI);
+                float sample = (saw * 0.6f + noiseLp * 0.85f) * tremolo * env;
+                data[i] = Mathf.Clamp(sample * 1.15f, -1f, 1f);
+            }
+            var clip = AudioClip.Create("sfx_attack_windup", total, 1, sampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
         }
 
         private static AudioClip PickVariant(AudioClip[] variants)
@@ -795,6 +832,14 @@ namespace Game.TestIsland
             TestIslandAudioManager m = Instance;
             if (m == null) return;
             m.Play2D("sfx_swing", 0.48f, Random.Range(0.94f, 1.06f));
+        }
+
+        public static void PlayAttackWindup(Vector3 position, float pitch = 1f, float volume = 0.65f)
+        {
+            TestIslandAudioManager m = Instance;
+            if (m == null || m._attackWindupClip == null) return;
+            m.PlayAtClip(m._attackWindupClip, position, volume, pitch);
+            m.PlayedAttackWindups++;
         }
 
         public static void PlayDeath(Vector3 position)

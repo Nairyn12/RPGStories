@@ -32,6 +32,24 @@ namespace Game.TestIsland
         private const float HitStunDuration = 0.35f;
         private const float AttackInterruptCooldown = 0.9f;
 
+        // Телеграф атаки: вспышка модели, звук замаха и маркер «!» над животным.
+        private const float TelegraphMarkerBaseScale = 0.85f;
+        private const float TelegraphMarkerPulseScale = 0.16f;
+
+        // Кабан: отбегание после атаки и разбег-чардж (его нельзя сбить ударом меча).
+        private const float BoarRetreatMinGain = 3.2f;
+        private const float BoarRetreatMaxGain = 4.2f;
+        private const float BoarRetreatSpeedMultiplier = 1.15f;
+        private const float BoarRetreatMaxDuration = 2.6f;
+        private const float BoarChargeChance = 0.5f;
+        private const float BoarChargeWindup = 0.7f;
+        private const float BoarChargeSpeed = 6.5f;
+        private const float BoarChargeMinDistance = 8f;
+        private const float BoarChargeMaxDistance = 10f;
+        private const float BoarChargeDamage = 20f;
+        private const float BoarChargeRecover = 0.8f;
+        private const float BoarChargeHitRadius = 1.05f;
+
         private enum Mode
         {
             Idle,
@@ -40,6 +58,8 @@ namespace Game.TestIsland
             Chasing,
             Attacking,
             PlayChasing,
+            BoarRetreat,
+            BoarCharge,
             Dead,
             Dormant
         }
@@ -125,12 +145,34 @@ namespace Game.TestIsland
         private AnimalWanderer _animalTarget;
         private Renderer[] _renderers;
         private MaterialPropertyBlock _hitFlashBlock;
-        private bool _hitFlashApplied;
+        private bool _tintApplied;
+        private Color _appliedTint = Color.clear;
         private float _hitFlashUntil;
         private bool _hitRecoilActive;
         private float _hitRecoilStart;
         private Vector3 _hitRecoilDirLocal = Vector3.back;
         private float _hitStunUntil;
+
+        // Телеграф атаки.
+        private bool _telegraphActive;
+        private float _telegraphStartTime;
+        private float _telegraphEndTime;
+        private Transform _markerTransform;
+        private SpriteRenderer _markerRenderer;
+        private float _markerHeight = -1f;
+
+        // Кабан: отбегание и разбег-чардж.
+        private float _retreatTimer;
+        private float _retreatDesiredGap;
+        private float _retreatRepathTimer;
+        private int _boarChargePhase;
+        private float _boarChargeTimer;
+        private Vector3 _boarChargeDir;
+        private float _boarChargeTraveled;
+        private float _boarChargeDistance;
+        private bool _boarChargeHit;
+        private Vector3 _boarChargeLastPos;
+        private float _boarChargeStuckTimer;
 
         // Волчья стая: персональный приказ (цель, роль, сектор загона/кружения).
         private bool _followsWolfOrder;
@@ -151,8 +193,9 @@ namespace Game.TestIsland
         public bool IsSimulationActive => _ready && _simActive && !_dead && enabled;
         public bool IsDead => _dead;
         public bool IsPlayChasing => _mode == Mode.PlayChasing && _isPlayChasing;
-        public bool IsHostile => _mode == Mode.Chasing || _mode == Mode.Attacking;
-        public bool IsMoving => _mode == Mode.Wandering || _mode == Mode.Fleeing || _mode == Mode.Chasing || _mode == Mode.PlayChasing;
+        public bool IsHostile => _mode == Mode.Chasing || _mode == Mode.Attacking || _mode == Mode.BoarRetreat || _mode == Mode.BoarCharge;
+        public bool IsMoving => _mode == Mode.Wandering || _mode == Mode.Fleeing || _mode == Mode.Chasing || _mode == Mode.PlayChasing ||
+                                _mode == Mode.BoarRetreat || _mode == Mode.BoarCharge;
         public bool IsFleeing => _mode == Mode.Fleeing;
         public Vector3 RoamCenter => roamCenter;
         public float RoamRadius => roamRadius;
@@ -301,6 +344,10 @@ namespace Game.TestIsland
                 _simActive = false;
                 _mode = Mode.Dormant;
                 _isPlayChasing = false;
+                _hitRecoilActive = false;
+                _hitStunUntil = 0f;
+                StopAttackTelegraph();
+                ClearVisualTint();
                 ResetWolfOrderState();
                 ClearTarget();
                 if (_agent != null && _agent.enabled)
@@ -321,6 +368,8 @@ namespace Game.TestIsland
             if (_dead || !_ready || !_simActive) return;
             Vector3 sourcePos = source != null ? source.transform.position : transform.position;
             bool wasAttacking = _mode == Mode.Attacking;
+            bool boarCharge = species == AnimalSpecies.Boar && _mode == Mode.BoarCharge;
+            bool boarRetreating = species == AnimalSpecies.Boar && _mode == Mode.BoarRetreat;
             bool interrupted = TryInterruptAttackBeforeStrike();
             TriggerHitFeedback(sourcePos);
 
@@ -344,7 +393,19 @@ namespace Game.TestIsland
 
                 case AnimalSpecies.Boar:
                     if (TryResolveTarget(source, out AnimalWanderer boarTarget, out bool boarPlayer))
-                        StartChase(boarTarget, boarPlayer, 8f);
+                    {
+                        if (boarCharge || boarRetreating)
+                        {
+                            // Комбо кабана (отбегание/разбег) не сбрасывается уроном:
+                            // удар лишь обновляет цель и агрессию, а чардж продолжается.
+                            _aggroUntil = Mathf.Max(_aggroUntil, Time.time + 8f);
+                            RefreshBoarCombatTarget(boarTarget, boarPlayer);
+                        }
+                        else
+                        {
+                            StartChase(boarTarget, boarPlayer, 8f);
+                        }
+                    }
                     break;
 
                 case AnimalSpecies.Bear:
@@ -372,10 +433,21 @@ namespace Game.TestIsland
                     break;
             }
 
-            if (!wasAttacking || interrupted)
+            // Попадание по кабану во время разбега не сбивает чардж и не оглушает его.
+            if (!boarCharge && (!wasAttacking || interrupted))
                 _hitStunUntil = Mathf.Max(_hitStunUntil, Time.time + HitStunDuration);
 
-            PlayHitReaction(sourcePos);
+            if (!boarCharge)
+                PlayHitReaction(sourcePos);
+        }
+
+        private void RefreshBoarCombatTarget(AnimalWanderer target, bool isPlayer)
+        {
+            if (_targetIsPlayer == isPlayer && _animalTarget == target) return;
+            _targetIsPlayer = isPlayer;
+            _animalTarget = isPlayer ? null : target;
+            _targetIsNpc = false;
+            _npcTarget = null;
         }
 
         private bool TryInterruptAttackBeforeStrike()
@@ -383,6 +455,7 @@ namespace Game.TestIsland
             if (_mode != Mode.Attacking || _hitApplied) return false;
 
             // Наш удар пришёл раньше чужого: сбиваем замах и не даём ему нанести урон.
+            StopAttackTelegraph();
             _mode = Mode.Chasing;
             _attackTimer = 0f;
             _hitApplied = true;
@@ -402,35 +475,179 @@ namespace Game.TestIsland
             _hitRecoilActive = true;
         }
 
-        private void UpdateHitFeedback()
+        private void UpdateVisualTint()
         {
-            bool shouldFlash = Time.time < _hitFlashUntil;
-            if (shouldFlash && !_hitFlashApplied)
+            bool hasTint = false;
+            Color wanted = Color.clear;
+            if (Time.time < _hitFlashUntil)
             {
-                if (_renderers == null) _renderers = GetComponentsInChildren<Renderer>(true);
-                if (_hitFlashBlock == null) _hitFlashBlock = new MaterialPropertyBlock();
-                _hitFlashBlock.Clear();
-                _hitFlashBlock.SetColor("_BaseColor", new Color(1f, 0.68f, 0.55f, 1f));
-                _hitFlashBlock.SetColor("_Color", new Color(1f, 0.68f, 0.55f, 1f));
-                for (int i = 0; i < _renderers.Length; i++)
-                    if (_renderers[i] != null) _renderers[i].SetPropertyBlock(_hitFlashBlock);
-                _hitFlashApplied = true;
+                hasTint = true;
+                wanted = new Color(1f, 0.68f, 0.55f, 1f);
             }
-            else if (!shouldFlash && _hitFlashApplied)
+            else if (_telegraphActive)
             {
-                ClearHitFlash();
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 28f);
+                float duration = Mathf.Max(0.05f, _telegraphEndTime - _telegraphStartTime);
+                float urgency = Mathf.Clamp01((Time.time - _telegraphStartTime) / duration);
+                Color calm = new Color(1f, 0.64f, 0.42f, 1f);
+                Color hot = new Color(1f, 0.18f, 0.08f, 1f);
+                wanted = Color.Lerp(calm, hot, Mathf.Lerp(pulse, 1f, urgency * 0.3f));
+                hasTint = true;
+            }
+
+            if (hasTint)
+            {
+                if (!_tintApplied || wanted != _appliedTint)
+                    ApplyVisualTint(wanted);
+            }
+            else if (_tintApplied)
+            {
+                ClearVisualTint();
             }
         }
 
-        private void ClearHitFlash()
+        private void ApplyVisualTint(Color color)
         {
-            if (!_hitFlashApplied) return;
+            if (_renderers == null) _renderers = GetComponentsInChildren<Renderer>(true);
+            if (_hitFlashBlock == null) _hitFlashBlock = new MaterialPropertyBlock();
+            _hitFlashBlock.Clear();
+            _hitFlashBlock.SetColor("_BaseColor", color);
+            _hitFlashBlock.SetColor("_Color", color);
+            for (int i = 0; i < _renderers.Length; i++)
+                if (_renderers[i] != null) _renderers[i].SetPropertyBlock(_hitFlashBlock);
+            _tintApplied = true;
+            _appliedTint = color;
+        }
+
+        private void ClearVisualTint()
+        {
+            if (!_tintApplied) return;
             if (_renderers != null)
             {
                 for (int i = 0; i < _renderers.Length; i++)
                     if (_renderers[i] != null) _renderers[i].SetPropertyBlock(null);
             }
-            _hitFlashApplied = false;
+            _tintApplied = false;
+            _appliedTint = Color.clear;
+        }
+
+        // ============================================================
+        // Телеграф атаки: «!» над головой, красная пульсация и звук замаха
+        // ============================================================
+
+        private void StartAttackTelegraph(float duration, float pitch, float volume)
+        {
+            _telegraphActive = true;
+            _telegraphStartTime = Time.time;
+            _telegraphEndTime = Time.time + Mathf.Max(0.08f, duration);
+            EnsureAttackMarker();
+            if (_markerRenderer != null) _markerRenderer.enabled = true;
+            TestIslandAudioManager.PlayAttackWindup(
+                transform.position + Vector3.up * (GetMarkerHeight() * 0.55f),
+                pitch,
+                volume);
+        }
+
+        private void StopAttackTelegraph()
+        {
+            _telegraphActive = false;
+            if (_markerRenderer != null) _markerRenderer.enabled = false;
+        }
+
+        private void StartAttackTelegraphForAttack()
+        {
+            StartAttackTelegraph(attackWindup, GetTelegraphPitch(), GetTelegraphVolume());
+        }
+
+        private float GetTelegraphPitch()
+        {
+            switch (species)
+            {
+                case AnimalSpecies.Bear: return 0.72f;
+                case AnimalSpecies.Boar: return 0.82f;
+                case AnimalSpecies.Wolf: return 0.96f;
+                case AnimalSpecies.Dog: return 1.18f;
+                case AnimalSpecies.Goat: return 1.12f;
+                case AnimalSpecies.Deer: return 1.3f;
+                case AnimalSpecies.Cat: return 1.42f;
+                case AnimalSpecies.Chicken: return 1.5f;
+                case AnimalSpecies.Rabbit: return 1.55f;
+                default: return 1f;
+            }
+        }
+
+        private float GetTelegraphVolume()
+        {
+            switch (species)
+            {
+                case AnimalSpecies.Bear: return 0.88f;
+                case AnimalSpecies.Boar: return 0.82f;
+                case AnimalSpecies.Wolf: return 0.76f;
+                case AnimalSpecies.Dog: return 0.66f;
+                default: return 0.58f;
+            }
+        }
+
+        private float GetMarkerHeight()
+        {
+            if (_markerHeight > 0f) return _markerHeight;
+            float top = transform.position.y + 0.8f;
+            if (_renderers != null)
+            {
+                for (int i = 0; i < _renderers.Length; i++)
+                    if (_renderers[i] != null) top = Mathf.Max(top, _renderers[i].bounds.max.y);
+            }
+            _markerHeight = Mathf.Clamp(top - transform.position.y + 0.35f, 0.7f, 4.5f);
+            return _markerHeight;
+        }
+
+        private void EnsureAttackMarker()
+        {
+            if (_markerTransform != null) return;
+            var go = new GameObject("AttackTelegraphMarker");
+            go.transform.SetParent(transform, false);
+            go.transform.position = transform.position + Vector3.up * GetMarkerHeight();
+            var sr = go.AddComponent<SpriteRenderer>();
+            Sprite sprite = Resources.Load<Sprite>("AttackMarker");
+            if (sprite != null) sr.sprite = sprite;
+            Material mat = Resources.Load<Material>("AttackMarker");
+            if (mat != null) sr.sharedMaterial = mat;
+            sr.sortingOrder = 60;
+            sr.enabled = false;
+            _markerTransform = go.transform;
+            _markerRenderer = sr;
+        }
+
+        private void UpdateAttackTelegraph()
+        {
+            if (!_telegraphActive) return;
+            if (_dead || Time.time >= _telegraphEndTime)
+            {
+                StopAttackTelegraph();
+                return;
+            }
+            if (_markerTransform == null || _markerRenderer == null) return;
+
+            float duration = Mathf.Max(0.05f, _telegraphEndTime - _telegraphStartTime);
+            float k = Mathf.Clamp01((Time.time - _telegraphStartTime) / duration);
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * (16f + 16f * k));
+
+            Vector3 pos = transform.position + Vector3.up * (GetMarkerHeight() + 0.05f * Mathf.Sin(Time.time * 18f));
+            _markerTransform.position = pos;
+            Camera cam = Camera.main;
+            if (cam != null) _markerTransform.rotation = cam.transform.rotation;
+
+            float scale = Mathf.Lerp(TelegraphMarkerBaseScale * 0.75f, TelegraphMarkerBaseScale * 1.35f, k) *
+                          (1f + TelegraphMarkerPulseScale * pulse);
+            Vector3 parentScale = transform.lossyScale;
+            _markerTransform.localScale = new Vector3(
+                scale / Mathf.Max(0.001f, Mathf.Abs(parentScale.x)),
+                scale / Mathf.Max(0.001f, Mathf.Abs(parentScale.y)),
+                1f);
+
+            Color color = Color.Lerp(new Color(1f, 0.93f, 0.35f, 0.92f), new Color(1f, 0.25f, 0.12f, 1f), k);
+            color.a = 0.82f + 0.18f * pulse;
+            _markerRenderer.color = color;
         }
 
         private void LateUpdate()
@@ -471,7 +688,8 @@ namespace Game.TestIsland
                 _visual.localPosition = _baseVisualLocalPos;
                 _visual.localRotation = _baseVisualLocalRot;
             }
-            ClearHitFlash();
+            StopAttackTelegraph();
+            ClearVisualTint();
             _isPlayChasing = false;
             _avoidingBear = false;
             _overlayActive = false;
@@ -562,7 +780,8 @@ namespace Game.TestIsland
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
-            UpdateHitFeedback();
+            UpdateAttackTelegraph();
+            UpdateVisualTint();
 
             if (_currentMoveSpeed > 0f)
                 _agent.speed = Mathf.Max(0.1f, _currentMoveSpeed * TestIslandWaterInteraction.GetSpeedMultiplier(transform.position));
@@ -595,6 +814,8 @@ namespace Game.TestIsland
                     case Mode.Chasing: UpdateChasing(dt); break;
                     case Mode.Attacking: UpdateAttacking(dt); break;
                     case Mode.PlayChasing: UpdatePlayChasing(dt); break;
+                    case Mode.BoarRetreat: UpdateBoarRetreat(dt); break;
+                    case Mode.BoarCharge: UpdateBoarCharge(dt); break;
                 }
             }
 
@@ -614,6 +835,14 @@ namespace Game.TestIsland
             else if (_mode == Mode.Attacking)
             {
                 animTarget = species == AnimalSpecies.Dog ? 1f : 0f;
+            }
+            else if (_mode == Mode.BoarRetreat)
+            {
+                animTarget = 1f;
+            }
+            else if (_mode == Mode.BoarCharge)
+            {
+                animTarget = _boarChargePhase == 1 ? 1f : 0f;
             }
             UpdateAnimSpeed(animTarget, dt);
         }
@@ -761,7 +990,8 @@ namespace Game.TestIsland
         /// </summary>
         private void SenseBoar()
         {
-            if (_mode == Mode.Chasing || _mode == Mode.Attacking || Time.time < _boarCalmUntil) return;
+            if (_mode == Mode.Chasing || _mode == Mode.Attacking || _mode == Mode.BoarRetreat || _mode == Mode.BoarCharge ||
+                Time.time < _boarCalmUntil) return;
             var world = AnimalWorld.Instance;
             if (world == null) return;
 
@@ -1123,6 +1353,7 @@ namespace Game.TestIsland
                 PlayOverlay(state, attackRecover, 0.08f);
             else
                 CancelOverlay(true);
+            StartAttackTelegraphForAttack();
         }
 
         private void UpdateAttacking(float dt)
@@ -1136,10 +1367,17 @@ namespace Game.TestIsland
             {
                 _hitApplied = true;
                 ApplyAttackHit(hasTarget, rawTarget);
+                StopAttackTelegraph();
             }
 
             if (_attackTimer >= attackRecover)
             {
+                if (species == AnimalSpecies.Boar && hasTarget && Time.time < _aggroUntil)
+                {
+                    // После ближней атаки кабан отбегает и готовит следующую (укус или разбег).
+                    BeginBoarRetreat();
+                    return;
+                }
                 if (hasTarget)
                 {
                     _mode = Mode.Chasing;
@@ -1193,10 +1431,246 @@ namespace Game.TestIsland
                     string[] bearStates = { "Attack1", "Attack2", "Attack3", "Attack5" };
                     return bearStates[Mathf.Abs(index) % bearStates.Length];
                 case AnimalSpecies.Boar:
-                    return (index & 1) == 0 ? "AttackCharge" : "AttackBite";
+                    return "AttackBite";
                 default:
                     return null;
             }
+        }
+
+        // ============================================================
+        // Кабан: отбегание после атаки, затем случайно укус или разбег
+        // ============================================================
+
+        private void BeginBoarRetreat()
+        {
+            if (!TryResolveChaseTargetPosition(out Vector3 rawTarget, out _, out float dist))
+            {
+                EndChase();
+                return;
+            }
+
+            _mode = Mode.BoarRetreat;
+            _retreatTimer = 0f;
+            _retreatDesiredGap = Mathf.Clamp(dist + Random.Range(BoarRetreatMinGain, BoarRetreatMaxGain), 4.5f, 9f);
+            _retreatRepathTimer = 0f;
+            _stuckTimer = 0f;
+            _lastPosition = transform.position;
+            _currentMoveSpeed = 0f;
+            CancelOverlay(true);
+        }
+
+        private void UpdateBoarRetreat(float dt)
+        {
+            if (!TryResolveChaseTargetPosition(out Vector3 rawTarget, out _, out float dist))
+            {
+                EndChase();
+                return;
+            }
+
+            _retreatTimer += dt;
+            if (_retreatTimer >= BoarRetreatMaxDuration ||
+                (dist >= _retreatDesiredGap - 0.35f && _retreatTimer >= 0.2f))
+            {
+                FinishBoarRetreat(rawTarget);
+                return;
+            }
+
+            _retreatRepathTimer -= dt;
+            if (_retreatRepathTimer <= 0f)
+            {
+                _retreatRepathTimer = 0.16f;
+                Vector3 away = transform.position - rawTarget;
+                away.y = 0f;
+                if (away.sqrMagnitude < 0.01f) away = -transform.forward;
+                away.Normalize();
+
+                bool found = false;
+                Vector3 destination = transform.position;
+                for (int i = 0; i < 5; i++)
+                {
+                    float angle = i == 0 ? 0f : (i % 2 == 1 ? 32f : -32f) * ((i + 1) / 2);
+                    Vector3 dir = Quaternion.Euler(0f, angle, 0f) * away;
+                    Vector3 candidate = rawTarget + dir * _retreatDesiredGap;
+                    if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, 3.5f, _areaMask)) continue;
+                    if (FlatDistance(hit.position, rawTarget) < _retreatDesiredGap - 1.2f) continue;
+                    if (!NavMesh.CalculatePath(transform.position, hit.position, _areaMask, _path) ||
+                        _path.status != NavMeshPathStatus.PathComplete) continue;
+                    if (PathLength(_path) < 0.5f && dist < _retreatDesiredGap - 0.8f) continue;
+                    destination = hit.position;
+                    found = true;
+                    break;
+                }
+
+                float retreatSpeed = runSpeed * BoarRetreatSpeedMultiplier;
+                if (!found || !MoveTo(destination, retreatSpeed))
+                {
+                    FinishBoarRetreat(rawTarget);
+                    return;
+                }
+            }
+
+            if (UpdateStuck(dt, 1.2f))
+                FinishBoarRetreat(rawTarget);
+        }
+
+        private void FinishBoarRetreat(Vector3 rawTarget)
+        {
+            StopAgent();
+            _currentMoveSpeed = 0f;
+            if (_dead || !_simActive || Time.time >= _aggroUntil || !TryResolveChaseTargetPosition(out rawTarget, out _, out _))
+            {
+                EndChase();
+                return;
+            }
+
+            if (Random.value < BoarChargeChance)
+            {
+                BeginBoarCharge(rawTarget);
+            }
+            else
+            {
+                _mode = Mode.Chasing;
+                _chaseRepathTimer = 0f;
+                _stuckTimer = 0f;
+                _lastPosition = transform.position;
+                _nextAttackTime = Mathf.Max(_nextAttackTime, Time.time + 0.1f);
+            }
+        }
+
+        private void BeginBoarCharge(Vector3 targetPos)
+        {
+            _mode = Mode.BoarCharge;
+            _boarChargePhase = 0;
+            _boarChargeTimer = 0f;
+            _boarChargeTraveled = 0f;
+            _boarChargeHit = false;
+            _hitApplied = false;
+            _boarChargeDistance = Random.Range(BoarChargeMinDistance, BoarChargeMaxDistance);
+            _currentMoveSpeed = 0f;
+            StopAgent();
+
+            Vector3 dir = targetPos - transform.position;
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.0004f)
+                transform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
+
+            PlayOverlay("AttackCharge", BoarChargeWindup + 0.2f, 0.08f);
+            StartAttackTelegraph(BoarChargeWindup, GetTelegraphPitch(), Mathf.Min(1f, GetTelegraphVolume() + 0.08f));
+        }
+
+        private void UpdateBoarCharge(float dt)
+        {
+            if (!TryResolveChaseTargetPosition(out Vector3 rawTarget, out _, out float dist))
+            {
+                EndChase();
+                return;
+            }
+
+            _boarChargeTimer += dt;
+            if (_boarChargePhase == 0)
+            {
+                // Замах с медленным наведением; направление рывка фиксируется в конце замаха.
+                FacePosition(rawTarget, dt * 0.9f);
+                if (_boarChargeTimer >= BoarChargeWindup)
+                {
+                    Vector3 dir = rawTarget - transform.position;
+                    dir.y = 0f;
+                    if (dir.sqrMagnitude < 0.0004f) dir = transform.forward;
+                    _boarChargeDir = dir.normalized;
+                    transform.rotation = Quaternion.LookRotation(_boarChargeDir, Vector3.up);
+                    _boarChargePhase = 1;
+                    _boarChargeTimer = 0f;
+                    _boarChargeTraveled = 0f;
+                    _boarChargeHit = false;
+                    _hitApplied = false;
+                    _boarChargeLastPos = transform.position;
+                    _boarChargeStuckTimer = 0f;
+                    StopAttackTelegraph();
+                    CancelOverlay(true);
+                    TestIslandAudioManager.PlayAttackWindup(
+                        transform.position + Vector3.up * 0.5f,
+                        GetTelegraphPitch() * 1.15f,
+                        Mathf.Min(1f, GetTelegraphVolume() + 0.05f));
+                }
+                return;
+            }
+
+            if (_boarChargePhase == 1)
+            {
+                float step = BoarChargeSpeed * dt;
+                if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+                    _agent.Move(_boarChargeDir * step);
+                else
+                    transform.position += _boarChargeDir * step;
+                transform.rotation = Quaternion.LookRotation(_boarChargeDir, Vector3.up);
+
+                float moved = FlatDistance(transform.position, _boarChargeLastPos);
+                _boarChargeTraveled += moved;
+                _boarChargeLastPos = transform.position;
+                if (moved < step * 0.25f) _boarChargeStuckTimer += dt;
+                else _boarChargeStuckTimer = 0f;
+
+                if (!_boarChargeHit)
+                {
+                    float dy = Mathf.Abs(rawTarget.y - transform.position.y);
+                    if (FlatDistance(transform.position, rawTarget) <= BoarChargeHitRadius && dy <= 1.6f)
+                    {
+                        _boarChargeHit = true;
+                        _hitApplied = true;
+                        ApplyBoarChargeDamage();
+                    }
+                }
+
+                if (_boarChargeTraveled >= _boarChargeDistance ||
+                    _boarChargeStuckTimer >= 0.25f ||
+                    _boarChargeTimer >= 2.4f)
+                {
+                    _boarChargePhase = 2;
+                    _boarChargeTimer = 0f;
+                    _boarChargeTraveled = 0f;
+                    _hitApplied = true;
+                    StopAgent();
+                }
+                return;
+            }
+
+            // Фаза восстановления после рывка.
+            if (_boarChargeTimer >= BoarChargeRecover)
+            {
+                if (Time.time < _aggroUntil && TryResolveChaseTargetPosition(out Vector3 postTarget, out _, out _))
+                {
+                    BeginBoarRetreat();
+                }
+                else
+                {
+                    EndChase();
+                }
+            }
+        }
+
+        private void ApplyBoarChargeDamage()
+        {
+            if (_targetIsPlayer)
+            {
+                var world = AnimalWorld.Instance;
+                if (world != null && world.PlayerAlive && world.PlayerHealth != null)
+                    world.PlayerHealth.TakeDamage(BoarChargeDamage);
+                return;
+            }
+
+            if (_targetIsNpc)
+            {
+                if (_npcTarget != null)
+                {
+                    var damageable = _npcTarget.GetComponentInParent<IDamageable>();
+                    if (damageable != null)
+                        damageable.TakeDamage(BoarChargeDamage, gameObject);
+                }
+                return;
+            }
+
+            if (_animalTarget != null && !_animalTarget.IsDead && _animalTarget.Health != null)
+                _animalTarget.Health.TakeDamage(BoarChargeDamage, gameObject);
         }
 
         private void BeginPlayChase(AnimalWanderer cat)
@@ -1662,6 +2136,7 @@ namespace Game.TestIsland
 
         private void ClearTarget()
         {
+            StopAttackTelegraph();
             _animalTarget = null;
             _targetIsPlayer = false;
             _npcTarget = null;
