@@ -93,6 +93,11 @@ namespace Game.RPG
         private const float MudFootSinkAllowance = 0.35f;
         private const float DeathVisualGroundLift = 0.06f;
         private const float FootIkMaxLower = 0.07f;
+        // В стоячих стойках стопы в клипах заметно приподняты на носки:
+        // мягко опускаем пятки и ставим стопу плоско на землю.
+        private const float IdleFootFlatBlendDuration = 0.15f;
+        private const float IdleFootFlatPitchDegrees = 18f;
+        private float _idleFootFlatWeight;
         private float _locomotionGroundOffset;
         private readonly RaycastHit[] _footIkHits = new RaycastHit[8];
 
@@ -324,6 +329,7 @@ namespace Game.RPG
             _crouchWalkPhase = 0f;
             _runWeaponArmWeight = 0f;
             _weaponBladeLocal = Vector3.zero;
+            _idleFootFlatWeight = 0f;
             _locomotionGroundOffset = 0f;
             transform.localPosition = _baseLocalPosition;
             transform.localRotation = _baseLocalRotation;
@@ -452,6 +458,10 @@ namespace Game.RPG
             transform.localPosition = _baseLocalPosition + Vector3.up * totalGroundOffset;
             transform.localRotation = _baseLocalRotation * Quaternion.Euler(0f, _appliedAttackYaw, 0f);
             ApplyCrouchUprightFix();
+            // Поворот стоп делаем после Animator/IK: цель IK-поворота для стоп
+            // зависит от настроек аватара, а прямая доводка кости даёт ровную стопу.
+            ApplyIdleFootFlatten();
+            ApplyRunWeaponWristFix();
         }
 
         private void UpdateLocomotionGroundOffset()
@@ -573,17 +583,65 @@ namespace Game.RPG
                 }
             }
 
-            // 3) Доворачиваем кисть минимальным поворотом, чтобы клинок смотрел
-            //    вниз-вперёд-вправо и на махе не заходил в голову. Сама рука
-            //    продолжает двигаться по беговой анимации.
-            Vector3 animatedBladeDir = _rightHand.rotation * _weaponBladeLocal;
-            Vector3 safeBladeDir = (rootForward * 0.50f + rootRight * 0.18f - rootUp * 0.85f).normalized;
-            Quaternion targetRot = Quaternion.FromToRotation(animatedBladeDir, safeBladeDir) * _rightHand.rotation;
-
+            // Позицию кисти ведём через IK, а разворот кисти/оружия делаем
+            // напрямую по кости в LateUpdate (см. ApplyRunWeaponWristFix).
             _animator.SetIKPosition(AvatarIKGoal.RightHand, targetPos);
-            _animator.SetIKRotation(AvatarIKGoal.RightHand, targetRot);
             _animator.SetIKPositionWeight(AvatarIKGoal.RightHand, weight);
-            _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, weight);
+            _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0f);
+        }
+
+        private void ApplyRunWeaponWristFix()
+        {
+            float weight = Mathf.Clamp01(_runWeaponArmWeight);
+            if (weight <= 0.0001f || _rightHand == null || _rightLowerArm == null) return;
+            if (_weaponBladeLocal.sqrMagnitude < 0.0001f)
+            {
+                Transform sword = _rightHand.Find("Sword");
+                _weaponBladeLocal = sword != null
+                    ? (sword.localRotation * Vector3.up).normalized
+                    : Vector3.left;
+                if (_weaponBladeLocal.sqrMagnitude < 0.0001f) _weaponBladeLocal = Vector3.left;
+            }
+
+            Transform root = rb != null ? rb.transform : transform;
+            Vector3 rootForward = root.forward;
+            rootForward.y = 0f;
+            if (rootForward.sqrMagnitude < 0.0001f) rootForward = Vector3.forward;
+            rootForward.Normalize();
+            Vector3 rootRight = Vector3.Cross(Vector3.up, rootForward);
+
+            Vector3 forearmAxis = _rightHand.position - _rightLowerArm.position;
+            if (forearmAxis.sqrMagnitude < 0.0001f) return;
+            forearmAxis.Normalize();
+
+            Vector3 animatedBladeDir = _rightHand.rotation * _weaponBladeLocal;
+            Vector3 bladeInPlane = Vector3.ProjectOnPlane(animatedBladeDir, forearmAxis);
+            if (bladeInPlane.sqrMagnitude < 0.001f) return;
+
+            // В плоскости, перпендикулярной предплечью, направляем клинок
+            // максимально от головы (вниз-наружу-вперёд), чтобы он не заходил в неё.
+            Vector3 awayFromHead = _head != null
+                ? _rightHand.position - _head.position
+                : rootForward * 0.5f + rootRight * 0.2f - Vector3.up * 0.85f;
+            Vector3 safeBladeDir = (rootForward * 0.45f + rootRight * 0.25f - Vector3.up * 0.85f).normalized;
+            Vector3 preferred = awayFromHead.sqrMagnitude > 0.0001f
+                ? awayFromHead.normalized + safeBladeDir * 0.25f
+                : safeBladeDir;
+            Vector3 safeInPlane = Vector3.ProjectOnPlane(preferred, forearmAxis);
+            if (safeInPlane.sqrMagnitude < 0.02f)
+            {
+                // Предплечье почти параллельно направлению от головы к кисти:
+                // берём наиболее «вниз-наружу-вперёд» перпендикулярное направление.
+                safeInPlane = Vector3.ProjectOnPlane(Vector3.down + rootRight * 0.6f + rootForward * 0.4f, forearmAxis);
+                if (safeInPlane.sqrMagnitude < 0.0001f) return;
+            }
+
+            // Поворачиваем кисть только вокруг оси предплечья: наклон запястья
+            // сохраняется, а клинок уводится от головы вниз-вперёд-вправо.
+            float twist = Vector3.SignedAngle(bladeInPlane.normalized, safeInPlane.normalized, forearmAxis);
+            twist = Mathf.Clamp(twist, -170f, 170f);
+            Quaternion targetRot = Quaternion.AngleAxis(twist, forearmAxis) * _rightHand.rotation;
+            _rightHand.rotation = Quaternion.Slerp(_rightHand.rotation, targetRot, weight);
         }
 
         private void UpdateRunWeaponArmWeight()
@@ -603,14 +661,17 @@ namespace Game.RPG
             if (foot == null)
             {
                 _animator.SetIKPositionWeight(goal, 0f);
+                _animator.SetIKRotationWeight(goal, 0f);
                 return;
             }
 
-            float soleY = foot.position.y;
+            Vector3 rawPos = foot.position;
+            Quaternion rawRot = foot.rotation;
+            float soleY = rawPos.y;
             if (toes != null) soleY = Mathf.Min(soleY, toes.position.y);
             soleY -= FootSoleThickness;
 
-            float groundY = SampleFootGround(foot.position);
+            float groundY = SampleFootGround(rawPos);
             float above = soleY - groundY;
 
             float correction;
@@ -621,10 +682,66 @@ namespace Game.RPG
             else
                 correction = 0f; // маховая нога высоко — не трогаем
 
-            Vector3 target = foot.position + Vector3.up * (correction * mudScale);
+            Vector3 target = rawPos + Vector3.up * (correction * mudScale);
+
+            if (_idleFootFlatWeight > 0.0001f && toes != null)
+            {
+                Vector3 toeVec = toes.position - rawPos;
+                Vector3 toeHorizontal = new Vector3(toeVec.x, 0f, toeVec.z);
+                if (toeHorizontal.sqrMagnitude > 0.0001f && toeVec.sqrMagnitude > 0.0001f)
+                {
+                    toeHorizontal.Normalize();
+                    float pitchRad = IdleFootFlatPitchDegrees * Mathf.Deg2Rad;
+                    Vector3 flatDir = (toeHorizontal * Mathf.Cos(pitchRad) + Vector3.down * Mathf.Sin(pitchRad)).normalized;
+                    Vector3 rotatedToeOffset = Quaternion.FromToRotation(toeVec.normalized, flatDir) * toeVec;
+                    Vector3 toeAfter = rawPos + rotatedToeOffset;
+                    float groundFoot = SampleFootGround(rawPos);
+                    float groundToe = SampleFootGround(new Vector3(toeAfter.x, rawPos.y, toeAfter.z));
+                    float ground = Mathf.Max(groundFoot, groundToe);
+                    float flatY = ground + FootSoleThickness - rotatedToeOffset.y;
+
+                    float flatW = Mathf.Clamp01(_idleFootFlatWeight);
+                    target = Vector3.Lerp(target, new Vector3(rawPos.x, flatY, rawPos.z), flatW);
+                }
+            }
+
             _animator.SetIKPosition(goal, target);
             _animator.SetIKPositionWeight(goal, 1f);
             _animator.SetIKRotationWeight(goal, 0f);
+        }
+
+        private void ApplyIdleFootFlatten()
+        {
+            if (_idleFootFlatWeight <= 0.0001f) return;
+            float flatW = Mathf.Clamp01(_idleFootFlatWeight);
+            FlattenFoot(_leftFoot, _leftToes, flatW);
+            FlattenFoot(_rightFoot, _rightToes, flatW);
+        }
+
+        private void FlattenFoot(Transform foot, Transform toes, float weight)
+        {
+            if (foot == null || toes == null) return;
+            Vector3 toeVec = toes.position - foot.position;
+            Vector3 toeHorizontal = new Vector3(toeVec.x, 0f, toeVec.z);
+            if (toeVec.sqrMagnitude < 0.0001f || toeHorizontal.sqrMagnitude < 0.0001f) return;
+            toeHorizontal.Normalize();
+            float pitchRad = IdleFootFlatPitchDegrees * Mathf.Deg2Rad;
+            Vector3 flatDir = (toeHorizontal * Mathf.Cos(pitchRad) + Vector3.down * Mathf.Sin(pitchRad)).normalized;
+            Quaternion delta = Quaternion.FromToRotation(toeVec.normalized, flatDir);
+            Quaternion targetRot = delta * foot.rotation;
+            foot.rotation = Quaternion.Slerp(foot.rotation, targetRot, weight);
+        }
+
+        private void UpdateIdleFootFlatWeight()
+        {
+            bool standingIdle = _lock == AnimLock.None && !_visualRootMotionActive && !_attackRootMotionActive &&
+                                controller != null && controller.IsGrounded && !controller.IsDead && !controller.IsCrouching &&
+                                (_currentStateHash == _idleHash || _currentStateHash == _combatIdleHash ||
+                                 _currentStateHash == _blockHash);
+            _idleFootFlatWeight = Mathf.MoveTowards(
+                _idleFootFlatWeight,
+                standingIdle ? 1f : 0f,
+                Time.deltaTime / Mathf.Max(0.01f, IdleFootFlatBlendDuration));
         }
 
         private float SampleFootGround(Vector3 footPosition)
@@ -932,6 +1049,7 @@ namespace Game.RPG
 
             UpdateAttackLayerWeight();
             UpdateRunWeaponArmWeight();
+            UpdateIdleFootFlatWeight();
 
             Vector3 velocity = rb.linearVelocity;
             Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);
@@ -1284,6 +1402,7 @@ namespace Game.RPG
             _attackLayerWeight = 0f;
             _runWeaponArmWeight = 0f;
             _weaponBladeLocal = Vector3.zero;
+            _idleFootFlatWeight = 0f;
 
             transform.localPosition = _baseLocalPosition;
             transform.localRotation = _baseLocalRotation;
