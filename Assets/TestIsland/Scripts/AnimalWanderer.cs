@@ -27,6 +27,11 @@ namespace Game.TestIsland
     [DisallowMultipleComponent]
     public sealed class AnimalWanderer : MonoBehaviour
     {
+        private const float HitFlashDuration = 0.14f;
+        private const float HitRecoilDuration = 0.28f;
+        private const float HitStunDuration = 0.35f;
+        private const float AttackInterruptCooldown = 0.9f;
+
         private enum Mode
         {
             Idle,
@@ -118,6 +123,14 @@ namespace Game.TestIsland
         private int _pathFailCount;
         private bool _hitApplied;
         private AnimalWanderer _animalTarget;
+        private Renderer[] _renderers;
+        private MaterialPropertyBlock _hitFlashBlock;
+        private bool _hitFlashApplied;
+        private float _hitFlashUntil;
+        private bool _hitRecoilActive;
+        private float _hitRecoilStart;
+        private Vector3 _hitRecoilDirLocal = Vector3.back;
+        private float _hitStunUntil;
 
         // Волчья стая: персональный приказ (цель, роль, сектор загона/кружения).
         private bool _followsWolfOrder;
@@ -161,6 +174,7 @@ namespace Game.TestIsland
                 _baseVisualLocalPos = _visual.localPosition;
                 _baseVisualLocalRot = _visual.localRotation;
             }
+            _renderers = GetComponentsInChildren<Renderer>(true);
 
             _areaMask = 1 << Mathf.Clamp(navAreaIndex, 0, 31);
             if (_agent != null)
@@ -306,6 +320,10 @@ namespace Game.TestIsland
         {
             if (_dead || !_ready || !_simActive) return;
             Vector3 sourcePos = source != null ? source.transform.position : transform.position;
+            bool wasAttacking = _mode == Mode.Attacking;
+            bool interrupted = TryInterruptAttackBeforeStrike();
+            TriggerHitFeedback(sourcePos);
+
             switch (species)
             {
                 case AnimalSpecies.Dog:
@@ -313,7 +331,6 @@ namespace Game.TestIsland
                     {
                         _isPlayChasing = false;
                         StartChase(dogTarget, dogIsPlayer, 7f);
-                        PlayHitReaction(sourcePos);
                     }
                     break;
 
@@ -323,23 +340,16 @@ namespace Game.TestIsland
                 case AnimalSpecies.Rabbit:
                 case AnimalSpecies.Goat:
                     BeginFleeFrom(sourcePos, 4.5f, false);
-                    PlayHitReaction(sourcePos);
                     break;
 
                 case AnimalSpecies.Boar:
                     if (TryResolveTarget(source, out AnimalWanderer boarTarget, out bool boarPlayer))
-                    {
                         StartChase(boarTarget, boarPlayer, 8f);
-                        PlayHitReaction(sourcePos);
-                    }
                     break;
 
                 case AnimalSpecies.Bear:
                     if (TryResolveTarget(source, out AnimalWanderer bearTarget, out bool bearPlayer))
-                    {
                         StartChase(bearTarget, bearPlayer, 9f);
-                        PlayHitReaction(sourcePos);
-                    }
                     break;
 
                 case AnimalSpecies.Wolf:
@@ -359,9 +369,94 @@ namespace Game.TestIsland
                                 StartChase(wolfTarget, wolfIsPlayer, 11f);
                         }
                     }
-                    PlayHitReaction(sourcePos);
                     break;
             }
+
+            if (!wasAttacking || interrupted)
+                _hitStunUntil = Mathf.Max(_hitStunUntil, Time.time + HitStunDuration);
+
+            PlayHitReaction(sourcePos);
+        }
+
+        private bool TryInterruptAttackBeforeStrike()
+        {
+            if (_mode != Mode.Attacking || _hitApplied) return false;
+
+            // Наш удар пришёл раньше чужого: сбиваем замах и не даём ему нанести урон.
+            _mode = Mode.Chasing;
+            _attackTimer = 0f;
+            _hitApplied = true;
+            _nextAttackTime = Mathf.Max(_nextAttackTime, Time.time + AttackInterruptCooldown);
+            return true;
+        }
+
+        private void TriggerHitFeedback(Vector3 sourcePos)
+        {
+            _hitFlashUntil = Time.time + HitFlashDuration;
+
+            Vector3 dirLocal = transform.InverseTransformDirection(transform.position - sourcePos);
+            dirLocal.y = 0f;
+            if (dirLocal.sqrMagnitude < 0.0001f) dirLocal = Vector3.back;
+            _hitRecoilDirLocal = dirLocal.normalized;
+            _hitRecoilStart = Time.time;
+            _hitRecoilActive = true;
+        }
+
+        private void UpdateHitFeedback()
+        {
+            bool shouldFlash = Time.time < _hitFlashUntil;
+            if (shouldFlash && !_hitFlashApplied)
+            {
+                if (_renderers == null) _renderers = GetComponentsInChildren<Renderer>(true);
+                if (_hitFlashBlock == null) _hitFlashBlock = new MaterialPropertyBlock();
+                _hitFlashBlock.Clear();
+                _hitFlashBlock.SetColor("_BaseColor", new Color(1f, 0.68f, 0.55f, 1f));
+                _hitFlashBlock.SetColor("_Color", new Color(1f, 0.68f, 0.55f, 1f));
+                for (int i = 0; i < _renderers.Length; i++)
+                    if (_renderers[i] != null) _renderers[i].SetPropertyBlock(_hitFlashBlock);
+                _hitFlashApplied = true;
+            }
+            else if (!shouldFlash && _hitFlashApplied)
+            {
+                ClearHitFlash();
+            }
+        }
+
+        private void ClearHitFlash()
+        {
+            if (!_hitFlashApplied) return;
+            if (_renderers != null)
+            {
+                for (int i = 0; i < _renderers.Length; i++)
+                    if (_renderers[i] != null) _renderers[i].SetPropertyBlock(null);
+            }
+            _hitFlashApplied = false;
+        }
+
+        private void LateUpdate()
+        {
+            if (_visual == null || _visual == transform || _dead) return;
+            if (!_hitRecoilActive) return;
+
+            float t = (Time.time - _hitRecoilStart) / HitRecoilDuration;
+            if (t >= 1f)
+            {
+                _hitRecoilActive = false;
+                _visual.localPosition = _baseVisualLocalPos;
+                _visual.localRotation = _baseVisualLocalRot;
+                return;
+            }
+
+            float clamped = Mathf.Clamp01(t);
+            float envelope = Mathf.Sin(clamped * Mathf.PI) * (1f - 0.25f * clamped);
+            _visual.localPosition = _baseVisualLocalPos
+                + _hitRecoilDirLocal * (0.18f * envelope)
+                + Vector3.up * (0.06f * envelope);
+
+            Vector3 axis = Vector3.Cross(Vector3.up, _hitRecoilDirLocal);
+            _visual.localRotation = axis.sqrMagnitude > 0.0001f
+                ? _baseVisualLocalRot * Quaternion.AngleAxis(14f * envelope, axis.normalized)
+                : _baseVisualLocalRot;
         }
 
         public void HandleDeath(GameObject source)
@@ -369,6 +464,14 @@ namespace Game.TestIsland
             if (_dead) return;
             _dead = true;
             _simActive = false;
+            _hitRecoilActive = false;
+            _hitStunUntil = 0f;
+            if (_visual != null && _visual != transform)
+            {
+                _visual.localPosition = _baseVisualLocalPos;
+                _visual.localRotation = _baseVisualLocalRot;
+            }
+            ClearHitFlash();
             _isPlayChasing = false;
             _avoidingBear = false;
             _overlayActive = false;
@@ -430,7 +533,7 @@ namespace Game.TestIsland
         {
             string state = ResolveHitState(sourcePos);
             if (!string.IsNullOrEmpty(state))
-                PlayOverlay(state, 0.4f, 0.05f);
+                PlayOverlay(state, 0.45f, 0.05f);
         }
 
         private string ResolveHitState(Vector3 sourcePos)
@@ -459,6 +562,8 @@ namespace Game.TestIsland
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
+            UpdateHitFeedback();
+
             if (_currentMoveSpeed > 0f)
                 _agent.speed = Mathf.Max(0.1f, _currentMoveSpeed * TestIslandWaterInteraction.GetSpeedMultiplier(transform.position));
 
@@ -476,14 +581,21 @@ namespace Game.TestIsland
                 Sense();
             }
 
-            switch (_mode)
+            if (Time.time < _hitStunUntil)
             {
-                case Mode.Idle: UpdateIdle(dt); break;
-                case Mode.Wandering: UpdateWandering(dt); break;
-                case Mode.Fleeing: UpdateFleeing(dt); break;
-                case Mode.Chasing: UpdateChasing(dt); break;
-                case Mode.Attacking: UpdateAttacking(dt); break;
-                case Mode.PlayChasing: UpdatePlayChasing(dt); break;
+                if (_agent.isOnNavMesh) _agent.isStopped = true;
+            }
+            else
+            {
+                switch (_mode)
+                {
+                    case Mode.Idle: UpdateIdle(dt); break;
+                    case Mode.Wandering: UpdateWandering(dt); break;
+                    case Mode.Fleeing: UpdateFleeing(dt); break;
+                    case Mode.Chasing: UpdateChasing(dt); break;
+                    case Mode.Attacking: UpdateAttacking(dt); break;
+                    case Mode.PlayChasing: UpdatePlayChasing(dt); break;
+                }
             }
 
             float animTarget = 0f;
