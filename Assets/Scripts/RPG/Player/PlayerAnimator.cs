@@ -29,6 +29,12 @@ namespace Game.RPG
         private const float GetUpRootMotionScale = 0.73f;
         private const float VisualGroundPenetrationAllowance = 0.06f;
         private const float VisualOffsetResetSpeed = 3.5f;
+        private const float CrouchUprightBlendDuration = 0.12f;
+        // Целевой наклон корпуса в приседе: у клипов Crouched Idle/Walking
+        // спина сильно сгорблена вперёд и завалена влево.
+        private const float CrouchIdleTorsoPitch = 20f;
+        private const float CrouchWalkTorsoPitch = 24f;
+        private const float CrouchHeadPitch = 8f;
         // Сдвиг плоскости шага у клипа Crouched Walking (стопы уходят влево-вперёд).
         private const float CrouchWalkLegYawFix = 43f;
         private const float CrouchWalkLegFixBlendDuration = 0.1f;
@@ -60,11 +66,17 @@ namespace Game.RPG
         private Transform[] _groundClampBones;
         private Transform _leftUpLeg;
         private Transform _rightUpLeg;
+        private Transform _spine;
+        private Transform _spine1;
+        private Transform _chest;
+        private Transform _neck;
+        private Transform _head;
         private Transform _leftFoot;
         private Transform _rightFoot;
         private Transform _leftToes;
         private Transform _rightToes;
         private float _crouchLegFixWeight;
+        private float _crouchUprightWeight;
 
         // Автоподгонка высоты визуальной модели, чтобы ступни не уходили под землю
         // в Idle/Walk/Block/Combat (у клипов разная высота посадки стоп).
@@ -88,6 +100,8 @@ namespace Game.RPG
         private int _isBlockingHash;
         private int _blockMoveLayerIndex = -1;
         private float _blockMoveLayerWeight;
+        private int _attackLayerIndex = -1;
+        private float _attackLayerWeight;
 
         // State name hashes
         private int _idleHash;
@@ -185,6 +199,12 @@ namespace Game.RPG
             _inCombatHash = Animator.StringToHash("IsInCombat");
             _isBlockingHash = Animator.StringToHash("IsBlocking");
             _blockMoveLayerIndex = _animator != null ? _animator.GetLayerIndex("BlockMove") : -1;
+            _attackLayerIndex = _animator != null ? _animator.GetLayerIndex("AttackUpper") : -1;
+            if (_attackLayerIndex >= 0)
+            {
+                _attackLayerWeight = 0f;
+                _animator.SetLayerWeight(_attackLayerIndex, 0f);
+            }
 
             _idleHash = Animator.StringToHash("Idle");
             _walkHash = Animator.StringToHash("Walk");
@@ -228,6 +248,11 @@ namespace Game.RPG
             {
                 if (t.name == "mixamorig:LeftUpLeg") _leftUpLeg = t;
                 else if (t.name == "mixamorig:RightUpLeg") _rightUpLeg = t;
+                else if (t.name == "mixamorig:Spine") _spine = t;
+                else if (t.name == "mixamorig:Spine1") _spine1 = t;
+                else if (t.name == "mixamorig:Spine2") _chest = t;
+                else if (t.name == "mixamorig:Neck") _neck = t;
+                else if (t.name == "mixamorig:Head") _head = t;
 
                 for (int i = 0; i < names.Length; i++)
                 {
@@ -270,7 +295,9 @@ namespace Game.RPG
             {
                 _animator.applyRootMotion = false;
                 _animator.speed = 1f;
+                if (_attackLayerIndex >= 0) _animator.SetLayerWeight(_attackLayerIndex, 0f);
             }
+            _attackLayerWeight = 0f;
         }
 
         private void FixedUpdate()
@@ -389,6 +416,7 @@ namespace Game.RPG
             transform.localPosition = _baseLocalPosition + Vector3.up * totalGroundOffset;
             transform.localRotation = _baseLocalRotation * Quaternion.Euler(0f, _appliedAttackYaw, 0f);
             ApplyCrouchWalkLegFix();
+            ApplyCrouchUprightFix();
         }
 
         private void UpdateLocomotionGroundOffset()
@@ -494,6 +522,51 @@ namespace Game.RPG
             Quaternion fix = Quaternion.AngleAxis(CrouchWalkLegYawFix * _crouchLegFixWeight, Vector3.up);
             _leftUpLeg.rotation = fix * _leftUpLeg.rotation;
             _rightUpLeg.rotation = fix * _rightUpLeg.rotation;
+        }
+
+        // В клипах Crouched Idle и Crouched Walking корпус сильно сгорблен вперёд
+        // и завален влево. Выпрямляем верх корпуса до лёгкого наклона вперёд,
+        // распределяя доворот по трём позвонкам, и отдельно выравниваем голову.
+        private void ApplyCrouchUprightFix()
+        {
+            bool crouchWalk = _currentStateHash == _crouchWalkHash;
+            bool crouchIdle = _currentStateHash == _crouchIdleHash;
+            float target = (crouchWalk || crouchIdle) ? 1f : 0f;
+            _crouchUprightWeight = Mathf.MoveTowards(
+                _crouchUprightWeight,
+                target,
+                Time.deltaTime / Mathf.Max(0.01f, CrouchUprightBlendDuration));
+
+            if (_crouchUprightWeight <= 0.0001f || _spine == null || _chest == null) return;
+
+            float targetPitch = crouchWalk ? CrouchWalkTorsoPitch : CrouchIdleTorsoPitch;
+            Vector3 targetUp = transform.rotation * Quaternion.AngleAxis(targetPitch, Vector3.right) * Vector3.up;
+            Vector3 currentUp = _chest.up;
+            if (currentUp.sqrMagnitude < 0.0001f) return;
+
+            Quaternion fix = Quaternion.FromToRotation(currentUp.normalized, targetUp.normalized);
+            Quaternion weighted = Quaternion.Slerp(Quaternion.identity, fix, _crouchUprightWeight);
+
+            if (_spine1 != null)
+            {
+                _spine.rotation = Quaternion.Slerp(Quaternion.identity, weighted, 0.4f) * _spine.rotation;
+                _spine1.rotation = Quaternion.Slerp(Quaternion.identity, weighted, 0.3f) * _spine1.rotation;
+                _chest.rotation = Quaternion.Slerp(Quaternion.identity, weighted, 0.3f) * _chest.rotation;
+            }
+            else
+            {
+                _spine.rotation = weighted * _spine.rotation;
+            }
+
+            if (_neck == null || _head == null) return;
+            Vector3 headTargetUp = transform.rotation * Quaternion.AngleAxis(CrouchHeadPitch, Vector3.right) * Vector3.up;
+            Vector3 headUp = _head.up;
+            if (headUp.sqrMagnitude < 0.0001f) return;
+
+            Quaternion headFix = Quaternion.FromToRotation(headUp.normalized, headTargetUp.normalized);
+            Quaternion headWeighted = Quaternion.Slerp(Quaternion.identity, headFix, _crouchUprightWeight);
+            _neck.rotation = Quaternion.Slerp(Quaternion.identity, headWeighted, 0.5f) * _neck.rotation;
+            _head.rotation = Quaternion.Slerp(Quaternion.identity, headWeighted, 0.5f) * _head.rotation;
         }
 
         // Не даём конечностям визуальной модели уходить под землю при FallFlat/GetUp
@@ -652,6 +725,8 @@ namespace Game.RPG
         {
             if (_animator == null || rb == null || controller == null) return;
 
+            UpdateAttackLayerWeight();
+
             Vector3 velocity = rb.linearVelocity;
             Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);
             float speed = horizontal.magnitude;
@@ -729,6 +804,20 @@ namespace Game.RPG
 
             _playingJump = false;
             ChooseLocomotion(localVel, speed);
+        }
+
+        private void UpdateAttackLayerWeight()
+        {
+            if (_attackLayerIndex < 0 || _animator == null) return;
+
+            float target = _lock == AnimLock.Attack ? 1f : 0f;
+            if (Mathf.Approximately(_attackLayerWeight, target)) return;
+
+            _attackLayerWeight = Mathf.MoveTowards(
+                _attackLayerWeight,
+                target,
+                Time.deltaTime / Mathf.Max(0.01f, AttackCrossFadeDuration));
+            _animator.SetLayerWeight(_attackLayerIndex, _attackLayerWeight);
         }
 
         private void UpdateBlockMoveLayer(bool isBlocking, bool isGrounded, float speed)
@@ -916,8 +1005,10 @@ namespace Game.RPG
             _visualRootOffsetY = 0f;
             _appliedVisualOffsetY = 0f;
             _crouchLegFixWeight = 0f;
+            _crouchUprightWeight = 0f;
             _locomotionGroundOffset = 0f;
             _blockMoveLayerWeight = 0f;
+            _attackLayerWeight = 0f;
 
             transform.localPosition = _baseLocalPosition;
             transform.localRotation = _baseLocalRotation;
@@ -928,6 +1019,8 @@ namespace Game.RPG
             {
                 if (_blockMoveLayerIndex >= 0)
                     _animator.SetLayerWeight(_blockMoveLayerIndex, 0f);
+                if (_attackLayerIndex >= 0)
+                    _animator.SetLayerWeight(_attackLayerIndex, 0f);
                 _animator.SetBool(_isBlockingHash, false);
                 _animator.SetFloat(_speedHash, 0f);
                 ForceCrossFade(_idleHash, 0f);
@@ -955,17 +1048,28 @@ namespace Game.RPG
             int idx = Mathf.Clamp(comboIndex, 0, _attackHashes.Length - 1);
             _lock = AnimLock.Attack;
             _lockUntil = float.PositiveInfinity;
-            BeginAttackRootMotion(comboContinuation);
 
-            // Новый клип начинается с нулевого root-поворота: плавно возвращаем
-            // визуальную модель к базовому направлению за время кроссфейда.
-            _attackYawBlendFrom = _appliedAttackYaw;
+            // Удар остаётся на месте: корпус и ноги не укатывает рут-моушном,
+            // а верхняя часть тела проигрывает анимацию замаха на отдельном слое.
+            StopAttackRootMotion(false);
+            _attackYawBlendFrom = 0f;
             _attackVisualYaw = 0f;
-            _attackYawBlendStartTime = Time.time;
-            _attackYawBlendDuration = AttackCrossFadeDuration;
-            _attackYawResumeTime = Time.time + AttackCrossFadeDuration;
+            _attackYawBlendDuration = 0f;
+            _attackYawResumeTime = float.PositiveInfinity;
 
-            ForceCrossFade(_attackHashes[idx], AttackCrossFadeDuration);
+            if (_attackLayerIndex >= 0)
+            {
+                if (!comboContinuation)
+                {
+                    _animator.CrossFadeInFixedTime(_combatIdleHash, AttackCrossFadeDuration, 0, 0f);
+                    _currentStateHash = _combatIdleHash;
+                }
+                _animator.CrossFadeInFixedTime(_attackHashes[idx], AttackCrossFadeDuration, _attackLayerIndex, 0f);
+            }
+            else
+            {
+                ForceCrossFade(_attackHashes[idx], AttackCrossFadeDuration);
+            }
         }
 
         public void StopAttack()
