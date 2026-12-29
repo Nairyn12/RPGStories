@@ -31,6 +31,9 @@ namespace Game.TestIsland
         private const float HitRecoilDuration = 0.28f;
         private const float HitStunDuration = 0.35f;
         private const float AttackInterruptCooldown = 0.9f;
+        // Пока цель в зоне боя, таймер агрессии продлевается: животное не должно
+        // терять противника из-за собственного отбегания/разбега или долгого боя.
+        private const float CombatAggroRefresh = 3.5f;
 
         // Телеграф атаки: вспышка модели, звук замаха и маркер «!» над животным.
         private const float TelegraphMarkerBaseScale = 0.85f;
@@ -969,6 +972,8 @@ namespace Game.TestIsland
             UpdateAttackTelegraph();
             UpdateVisualTint();
             TryReactToPlayerAttack();
+            if (IsCombatMode(_mode))
+                RefreshCombatAggro();
 
             if (_currentMoveSpeed > 0f)
                 _agent.speed = Mathf.Max(0.1f, _currentMoveSpeed * TestIslandWaterInteraction.GetSpeedMultiplier(transform.position));
@@ -1424,33 +1429,18 @@ namespace Game.TestIsland
             }
 
             float now = Time.time;
-            if (species == AnimalSpecies.Bear)
-            {
-                Vector3 homeDelta = transform.position - roamCenter;
-                homeDelta.y = 0f;
-                if (now > _aggroUntil || homeDelta.sqrMagnitude > 24f * 24f || dist > 18f)
-                {
-                    EndChase();
-                    return;
-                }
-            }
-            else if ((species == AnimalSpecies.Boar || species == AnimalSpecies.Dog) && now > _aggroUntil)
+            if (!IsCombatTargetInsideLeash(rawTarget, dist))
             {
                 EndChase();
                 return;
             }
-            else if (species == AnimalSpecies.Wolf)
+            if (species == AnimalSpecies.Wolf)
             {
                 var world = AnimalWorld.Instance;
                 if (_targetIsPlayer && (world == null || !world.PlayerAlive)) { EndChase(); return; }
                 if (_targetIsNpc && _npcTarget == null) { EndChase(); return; }
                 if (!_targetIsPlayer && !_targetIsNpc && _animalTarget != null && _animalTarget.Species == AnimalSpecies.Bear &&
                     (world == null || world.WolfBearDefenseTarget != _animalTarget))
-                {
-                    EndChase();
-                    return;
-                }
-                if (!_followsWolfOrder && now > _aggroUntil)
                 {
                     EndChase();
                     return;
@@ -1580,9 +1570,16 @@ namespace Game.TestIsland
         private void UpdateAttacking(float dt)
         {
             _attackTimer += dt;
-            bool hasTarget = TryResolveChaseTargetPosition(out Vector3 rawTarget, out _, out _);
-            if (hasTarget)
-                FacePosition(rawTarget, dt * 1.6f);
+            bool hasTarget = TryResolveChaseTargetPosition(out Vector3 rawTarget, out _, out float dist);
+            if (!hasTarget || !IsCombatTargetInsideLeash(rawTarget, dist))
+            {
+                // Цель ушла из зоны боя — гасим замах и выходим из боя, не тратя удар в пустоту.
+                StopAttackTelegraph();
+                CancelOverlay(true);
+                EndChase();
+                return;
+            }
+            FacePosition(rawTarget, dt * 1.6f);
 
             if (!_hitApplied && _attackTimer >= attackWindup)
             {
@@ -1593,7 +1590,8 @@ namespace Game.TestIsland
 
             if (_attackTimer >= attackRecover)
             {
-                if (species == AnimalSpecies.Boar && hasTarget && Time.time < _aggroUntil)
+                if (species == AnimalSpecies.Boar && hasTarget && Time.time < _aggroUntil &&
+                    IsCombatTargetInsideLeash(rawTarget, dist))
                 {
                     // После ближней атаки кабан отбегает и готовит следующую (укус или разбег).
                     BeginBoarRetreat();
@@ -1664,7 +1662,8 @@ namespace Game.TestIsland
 
         private void BeginBoarRetreat()
         {
-            if (!TryResolveChaseTargetPosition(out Vector3 rawTarget, out _, out float dist))
+            if (!TryResolveChaseTargetPosition(out Vector3 rawTarget, out _, out float dist) ||
+                !IsCombatTargetInsideLeash(rawTarget, dist))
             {
                 EndChase();
                 return;
@@ -1682,7 +1681,8 @@ namespace Game.TestIsland
 
         private void UpdateBoarRetreat(float dt)
         {
-            if (!TryResolveChaseTargetPosition(out Vector3 rawTarget, out _, out float dist))
+            if (!TryResolveChaseTargetPosition(out Vector3 rawTarget, out _, out float dist) ||
+                !IsCombatTargetInsideLeash(rawTarget, dist))
             {
                 EndChase();
                 return;
@@ -1738,7 +1738,9 @@ namespace Game.TestIsland
         {
             StopAgent();
             _currentMoveSpeed = 0f;
-            if (_dead || !_simActive || Time.time >= _aggroUntil || !TryResolveChaseTargetPosition(out rawTarget, out _, out _))
+            if (_dead || !_simActive ||
+                !TryResolveChaseTargetPosition(out rawTarget, out _, out float dist) ||
+                !IsCombatTargetInsideLeash(rawTarget, dist))
             {
                 EndChase();
                 return;
@@ -1783,6 +1785,14 @@ namespace Game.TestIsland
         {
             if (!TryResolveChaseTargetPosition(out Vector3 rawTarget, out _, out float dist))
             {
+                EndChase();
+                return;
+            }
+            if (!IsCombatTargetInsideLeash(rawTarget, dist))
+            {
+                // Игрок действительно убежал из зоны боя — прекращаем разбег.
+                StopAttackTelegraph();
+                CancelOverlay(true);
                 EndChase();
                 return;
             }
@@ -1858,7 +1868,8 @@ namespace Game.TestIsland
             // Фаза восстановления после рывка.
             if (_boarChargeTimer >= BoarChargeRecover)
             {
-                if (Time.time < _aggroUntil && TryResolveChaseTargetPosition(out Vector3 postTarget, out _, out _))
+                if (TryResolveChaseTargetPosition(out Vector3 postTarget, out _, out float postDist) &&
+                    IsCombatTargetInsideLeash(postTarget, postDist))
                 {
                     BeginBoarRetreat();
                 }
@@ -2322,7 +2333,8 @@ namespace Game.TestIsland
             _nextRepositionTime = Mathf.Max(_nextRepositionTime, Time.time + Random.Range(0.7f, 1.3f));
             if (_dead) return;
 
-            bool hasTarget = Time.time < _aggroUntil && TryResolveChaseTargetPosition(out _, out _, out _);
+            bool hasTarget = TryResolveChaseTargetPosition(out Vector3 rawTarget, out _, out float rawDist) &&
+                             IsCombatTargetInsideLeash(rawTarget, rawDist);
             if (hasTarget && _simActive)
             {
                 _mode = Mode.Chasing;
@@ -2421,7 +2433,8 @@ namespace Game.TestIsland
 
         private void UpdateRepositioning(float dt)
         {
-            if (!TryResolveChaseTargetPosition(out _, out _, out _) || Time.time >= _aggroUntil)
+            if (!TryResolveChaseTargetPosition(out Vector3 rawTarget, out _, out float dist) ||
+                !IsCombatTargetInsideLeash(rawTarget, dist))
             {
                 StopAgent();
                 _currentMoveSpeed = 0f;
@@ -2864,6 +2877,80 @@ namespace Game.TestIsland
                 return false;
             }
             return _stuckTimer >= limit;
+        }
+
+        private static bool IsCombatMode(Mode mode)
+        {
+            return mode == Mode.Chasing || mode == Mode.Attacking || mode == Mode.Evading ||
+                   mode == Mode.Repositioning || mode == Mode.BoarRetreat || mode == Mode.BoarCharge;
+        }
+
+        private bool TryGetCombatTargetRaw(out Vector3 rawPos, out float dist)
+        {
+            rawPos = Vector3.zero;
+            dist = float.MaxValue;
+            if (_targetIsPlayer)
+            {
+                var world = AnimalWorld.Instance;
+                if (world == null || !world.PlayerAlive || world.PlayerTransform == null) return false;
+                rawPos = world.PlayerTransform.position;
+                dist = FlatDistance(transform.position, rawPos);
+                return true;
+            }
+            if (_targetIsNpc)
+            {
+                if (_npcTarget == null || !_npcTarget.gameObject.activeInHierarchy) return false;
+                var killable = _npcTarget.GetComponentInParent<KillableNpc>();
+                if (killable != null && killable.IsDead) return false;
+                rawPos = _npcTarget.position;
+                dist = FlatDistance(transform.position, rawPos);
+                return true;
+            }
+            if (_animalTarget == null || _animalTarget.IsDead || !_animalTarget.IsSimulationActive ||
+                _animalTarget.AreaMask != _areaMask)
+                return false;
+            rawPos = _animalTarget.transform.position;
+            dist = FlatDistance(transform.position, rawPos);
+            return true;
+        }
+
+        private float GetCombatLeashFromSelf()
+        {
+            switch (species)
+            {
+                case AnimalSpecies.Boar: return 20f;
+                case AnimalSpecies.Bear: return 18f;
+                case AnimalSpecies.Wolf: return 20f;
+                case AnimalSpecies.Dog: return 16f;
+                default: return 16f;
+            }
+        }
+
+        private float GetCombatHomeLeashRadius()
+        {
+            if (species == AnimalSpecies.Bear) return 24f;
+            return roamRadius + 4f;
+        }
+
+        private bool IsCombatTargetInsideLeash(Vector3 rawPos, float dist)
+        {
+            // Волк в стае подчиняется приказу AnimalWorld и не должен бросать цель
+            // из-за локального радиуса, пока стая ведёт охоту.
+            if (_targetIsPlayer && _followsWolfOrder) return true;
+
+            // Убежать можно, выйдя из зоны обитания животного или слишком далеко от него.
+            // Собственный отбег/разбег кабана (до 9-10 м) эти границы не превышает.
+            if (dist > GetCombatLeashFromSelf()) return false;
+            if (_targetIsPlayer && FlatDistance(rawPos, roamCenter) > GetCombatHomeLeashRadius())
+                return false;
+            return true;
+        }
+
+        private void RefreshCombatAggro()
+        {
+            if (!TryGetCombatTargetRaw(out Vector3 rawPos, out float dist)) return;
+            if (!IsCombatTargetInsideLeash(rawPos, dist)) return;
+            _aggroUntil = Mathf.Max(_aggroUntil, Time.time + CombatAggroRefresh);
         }
 
         private bool TryResolveChaseTargetPosition(out Vector3 rawPos, out Vector3 navPos, out float dist)
