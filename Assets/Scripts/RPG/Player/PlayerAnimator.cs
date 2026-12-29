@@ -35,9 +35,14 @@ namespace Game.RPG
         private const float CrouchIdleTorsoPitch = 20f;
         private const float CrouchWalkTorsoPitch = 24f;
         private const float CrouchHeadPitch = 8f;
-        // Сдвиг плоскости шага у клипа Crouched Walking (стопы уходят влево-вперёд).
-        private const float CrouchWalkLegYawFix = 43f;
-        private const float CrouchWalkLegFixBlendDuration = 0.1f;
+        // Присед: поза корпуса идёт из Crouching Idle (выпрямляется ниже),
+        // а шаг ног строится процедурным two-bone IK: стопа ставится на землю
+        // строго под корпусом и движется прямолинейно вперёд-назад.
+        // У исходного клипа Crouched Walking стопа уходит по диагонали в сторону.
+        private const float CrouchWalkBlendDuration = 0.1f;
+        private const float CrouchWalkStrideLength = 1.08f;
+        private const float CrouchWalkStanceHalfWidth = 0.17f;
+        private const float CrouchWalkStepLift = 0.10f;
 
         private Animator _animator;
         private bool _attackRootMotionActive;
@@ -66,6 +71,8 @@ namespace Game.RPG
         private Transform[] _groundClampBones;
         private Transform _leftUpLeg;
         private Transform _rightUpLeg;
+        private Transform _leftLeg;
+        private Transform _rightLeg;
         private Transform _spine;
         private Transform _spine1;
         private Transform _chest;
@@ -75,7 +82,8 @@ namespace Game.RPG
         private Transform _rightFoot;
         private Transform _leftToes;
         private Transform _rightToes;
-        private float _crouchLegFixWeight;
+        private float _crouchWalkBlend;
+        private float _crouchWalkPhase;
         private float _crouchUprightWeight;
 
         // Автоподгонка высоты визуальной модели, чтобы ступни не уходили под землю
@@ -248,6 +256,8 @@ namespace Game.RPG
             {
                 if (t.name == "mixamorig:LeftUpLeg") _leftUpLeg = t;
                 else if (t.name == "mixamorig:RightUpLeg") _rightUpLeg = t;
+                else if (t.name == "mixamorig:LeftLeg") _leftLeg = t;
+                else if (t.name == "mixamorig:RightLeg") _rightLeg = t;
                 else if (t.name == "mixamorig:Spine") _spine = t;
                 else if (t.name == "mixamorig:Spine1") _spine1 = t;
                 else if (t.name == "mixamorig:Spine2") _chest = t;
@@ -287,7 +297,8 @@ namespace Game.RPG
             _getUpVisualTransition = false;
             _visualRootOffsetY = 0f;
             _appliedVisualOffsetY = 0f;
-            _crouchLegFixWeight = 0f;
+            _crouchWalkBlend = 0f;
+            _crouchWalkPhase = 0f;
             _locomotionGroundOffset = 0f;
             transform.localPosition = _baseLocalPosition;
             transform.localRotation = _baseLocalRotation;
@@ -415,7 +426,6 @@ namespace Game.RPG
             float totalGroundOffset = _appliedVisualOffsetY + (_visualRootMotionActive ? 0f : _locomotionGroundOffset);
             transform.localPosition = _baseLocalPosition + Vector3.up * totalGroundOffset;
             transform.localRotation = _baseLocalRotation * Quaternion.Euler(0f, _appliedAttackYaw, 0f);
-            ApplyCrouchWalkLegFix();
             ApplyCrouchUprightFix();
         }
 
@@ -432,6 +442,10 @@ namespace Game.RPG
         private void OnAnimatorIK(int layerIndex)
         {
             if (_animator == null) return;
+
+            // Ноги шага в приседе выставляем до foot IK, только один раз за кадр.
+            if (layerIndex == 0)
+                ApplyCrouchWalkLegProcedure();
 
             bool active = controller != null &&
                           controller.IsGrounded &&
@@ -505,23 +519,85 @@ namespace Game.RPG
             return transform.parent != null ? transform.parent.position.y : footPosition.y;
         }
 
-        // В клипе Crouched Walking шаг направлен по диагонали влево относительно корпуса.
-        // Доворачиваем бёдра вокруг вертикали, чтобы стопы шли вперёд вместе с персонажем.
-        private void ApplyCrouchWalkLegFix()
+        // Процедурный шаг в приседе: Crouching Idle даёт прямую устойчивую позу,
+        // а стопы по two-bone IK ставятся на землю и ходят вперёд-назад.
+        // Вызывается из OnAnimatorIK до расчёта foot IK, поэтому стопы затем
+        // дополнительно подтягиваются к земле существующим IK.
+        private void ApplyCrouchWalkLegProcedure()
         {
-            if (_leftUpLeg == null || _rightUpLeg == null) return;
+            if (_crouchWalkBlend <= 0.0001f ||
+                _leftUpLeg == null || _rightUpLeg == null ||
+                _leftLeg == null || _rightLeg == null ||
+                _leftFoot == null || _rightFoot == null) return;
 
-            float target = _currentStateHash == _crouchWalkHash ? 1f : 0f;
-            _crouchLegFixWeight = Mathf.MoveTowards(
-                _crouchLegFixWeight,
-                target,
-                Time.deltaTime / Mathf.Max(0.01f, CrouchWalkLegFixBlendDuration));
+            Transform playerRoot = rb != null ? rb.transform : (transform.parent != null ? transform.parent : transform);
+            float w = _crouchWalkBlend;
+            ApplyCrouchLegStep(_leftUpLeg, _leftLeg, _leftFoot, -1f, _crouchWalkPhase, w, playerRoot);
+            ApplyCrouchLegStep(_rightUpLeg, _rightLeg, _rightFoot, 1f, _crouchWalkPhase + Mathf.PI, w, playerRoot);
+        }
 
-            if (_crouchLegFixWeight <= 0.0001f) return;
+        private void ApplyCrouchLegStep(Transform upLeg, Transform lowerLeg, Transform foot, float side, float phase, float weight, Transform playerRoot)
+        {
+            Vector3 hipPos = upLeg.position;
+            Vector3 rawFootPos = foot.position;
+            Quaternion rawFootRot = foot.rotation;
+            Vector3 baseLocal = playerRoot.InverseTransformPoint(rawFootPos);
+            Vector3 hipsLocal = playerRoot.InverseTransformPoint(upLeg.parent != null ? upLeg.parent.position : hipPos);
+            float ankleHeight = baseLocal.y;
 
-            Quaternion fix = Quaternion.AngleAxis(CrouchWalkLegYawFix * _crouchLegFixWeight, Vector3.up);
-            _leftUpLeg.rotation = fix * _leftUpLeg.rotation;
-            _rightUpLeg.rotation = fix * _rightUpLeg.rotation;
+            float cos = Mathf.Cos(phase);
+            float sin = Mathf.Sin(phase);
+            float strideHalf = CrouchWalkStrideLength * 0.25f;
+            float targetZ = hipsLocal.z + strideHalf * cos;
+            float lift = Mathf.Max(0f, -sin);
+            lift = lift * lift * (3f - 2f * lift) * CrouchWalkStepLift;
+
+            Vector3 desiredLocal = new Vector3(side * CrouchWalkStanceHalfWidth, ankleHeight + lift, targetZ);
+            Vector3 desiredWorld = playerRoot.TransformPoint(desiredLocal);
+            float ground = SampleFootGround(new Vector3(desiredWorld.x, playerRoot.position.y + 0.3f, desiredWorld.z));
+            desiredWorld.y = ground + ankleHeight + lift;
+
+            Vector3 target = Vector3.Lerp(rawFootPos, desiredWorld, weight);
+
+            Vector3 kneeCur = lowerLeg.position;
+            float l1 = (kneeCur - hipPos).magnitude;
+            float l2 = (rawFootPos - kneeCur).magnitude;
+            if (l1 < 0.0001f || l2 < 0.0001f) return;
+
+            Vector3 toTarget = target - hipPos;
+            float dist = toTarget.magnitude;
+            if (dist < 0.0001f) return;
+            float minDist = Mathf.Abs(l1 - l2) + 0.02f;
+            float maxDist = l1 + l2 - 0.01f;
+            dist = Mathf.Clamp(dist, minDist, maxDist);
+            Vector3 dir = toTarget / toTarget.magnitude;
+            target = hipPos + dir * dist;
+
+            Vector3 pole = playerRoot.forward + playerRoot.right * (side * 0.35f);
+            Vector3 polePerp = pole - dir * Vector3.Dot(pole, dir);
+            if (polePerp.sqrMagnitude < 0.0001f)
+                polePerp = playerRoot.up - dir * Vector3.Dot(playerRoot.up, dir);
+            if (polePerp.sqrMagnitude < 0.0001f) return;
+            polePerp.Normalize();
+
+            float cosA = Mathf.Clamp((l1 * l1 + dist * dist - l2 * l2) / (2f * l1 * dist), -1f, 1f);
+            float sinA = Mathf.Sqrt(Mathf.Max(0f, 1f - cosA * cosA));
+            Vector3 kneeTarget = hipPos + dir * (l1 * cosA) + polePerp * (l1 * sinA);
+
+            Vector3 curUpper = (lowerLeg.position - upLeg.position).normalized;
+            Vector3 wantUpper = (kneeTarget - upLeg.position).normalized;
+            if (curUpper.sqrMagnitude > 0.0001f && wantUpper.sqrMagnitude > 0.0001f)
+                upLeg.rotation = Quaternion.FromToRotation(curUpper, wantUpper) * upLeg.rotation;
+
+            Vector3 curLower = (foot.position - lowerLeg.position).normalized;
+            Vector3 wantLower = (target - lowerLeg.position).normalized;
+            if (curLower.sqrMagnitude > 0.0001f && wantLower.sqrMagnitude > 0.0001f)
+                lowerLeg.rotation = Quaternion.FromToRotation(curLower, wantLower) * lowerLeg.rotation;
+
+            // Стопа остаётся плоской, как в приседе; при переносе чуть поднимается носок.
+            float liftFactor = Mathf.Max(0f, -sin) * weight;
+            Quaternion desiredFootRot = Quaternion.AngleAxis(-12f * liftFactor, playerRoot.right) * rawFootRot;
+            foot.rotation = Quaternion.Slerp(foot.rotation, desiredFootRot, weight);
         }
 
         // В клипах Crouched Idle и Crouched Walking корпус сильно сгорблен вперёд
@@ -731,6 +807,8 @@ namespace Game.RPG
             Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);
             float speed = horizontal.magnitude;
 
+            UpdateCrouchWalkCycle(speed);
+
             // Параметры (оставлены для просмотра/расширения контроллера)
             _animator.SetFloat(_speedHash, speed, 0.08f, Time.deltaTime);
             Vector3 localVel = transform.InverseTransformDirection(horizontal);
@@ -804,6 +882,18 @@ namespace Game.RPG
 
             _playingJump = false;
             ChooseLocomotion(localVel, speed);
+        }
+
+        private void UpdateCrouchWalkCycle(float speed)
+        {
+            float target = _currentStateHash == _crouchWalkHash && controller.IsGrounded ? 1f : 0f;
+            _crouchWalkBlend = Mathf.MoveTowards(
+                _crouchWalkBlend,
+                target,
+                Time.deltaTime / Mathf.Max(0.01f, CrouchWalkBlendDuration));
+
+            if (_crouchWalkBlend > 0.001f && speed > 0.05f)
+                _crouchWalkPhase += speed / Mathf.Max(0.2f, CrouchWalkStrideLength) * Mathf.PI * 2f * Time.deltaTime;
         }
 
         private void UpdateAttackLayerWeight()
@@ -1004,7 +1094,8 @@ namespace Game.RPG
             _getUpVisualTransition = false;
             _visualRootOffsetY = 0f;
             _appliedVisualOffsetY = 0f;
-            _crouchLegFixWeight = 0f;
+            _crouchWalkBlend = 0f;
+            _crouchWalkPhase = 0f;
             _crouchUprightWeight = 0f;
             _locomotionGroundOffset = 0f;
             _blockMoveLayerWeight = 0f;

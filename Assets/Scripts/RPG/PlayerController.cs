@@ -153,7 +153,7 @@ namespace Game.RPG
         private void HandleSlot7(InputAction.CallbackContext ctx) => UseHotbar(6);
         private void HandleSlot8(InputAction.CallbackContext ctx) => UseHotbar(7);
 
-        private void OnGamepadDirection(InputAction.CallbackContext context)
+        private void HandleGamepadDirectionPerformed(InputAction.CallbackContext context)
         {
             if (_directionHeld) return;
             _directionHeld = true;
@@ -163,7 +163,7 @@ namespace Game.RPG
             UseHotbar(direction + (pad.leftShoulder.isPressed ? 4 : 0));
         }
 
-        private void OnGamepadDirectionReleased(InputAction.CallbackContext _) => _directionHeld = false;
+        private void HandleGamepadDirectionReleased(InputAction.CallbackContext _) => _directionHeld = false;
 
         private void UseHotbar(int index)
         {
@@ -197,12 +197,12 @@ namespace Game.RPG
             _controls.Player.Enable();
 
             _directionHeld = Gamepad.current != null && Gamepad.current.dpad.IsActuated();
-            _controls.Hotbar.GamepadDirection.performed += OnGamepadDirection;
-            _controls.Hotbar.GamepadDirection.canceled += OnGamepadDirectionReleased;
+            _controls.Hotbar.GamepadDirection.performed += HandleGamepadDirectionPerformed;
+            _controls.Hotbar.GamepadDirection.canceled += HandleGamepadDirectionReleased;
             _controls.Hotbar.Enable();
 
-            _controls.Player.Crouch.performed += OnCrouch;
-            _controls.Player.JumpOrDodge.performed += OnJumpOrDodge;
+            _controls.Player.Crouch.performed += HandleCrouchPerformed;
+            _controls.Player.JumpOrDodge.performed += HandleJumpOrDodgePerformed;
 
             _controls.Hotbar.Slot1.performed += HandleSlot1;
             _controls.Hotbar.Slot2.performed += HandleSlot2;
@@ -214,18 +214,18 @@ namespace Game.RPG
             _controls.Hotbar.Slot8.performed += HandleSlot8;
         }
 
-        private void OnCrouch(InputAction.CallbackContext _) { if (!GameplayBlocked) ToggleCrouch(); }
-        private void OnJumpOrDodge(InputAction.CallbackContext _) { if (!GameplayBlocked) HandleJumpOrDodge(); }
+        private void HandleCrouchPerformed(InputAction.CallbackContext _) { if (!GameplayBlocked) ToggleCrouch(); }
+        private void HandleJumpOrDodgePerformed(InputAction.CallbackContext _) { if (!GameplayBlocked) HandleJumpOrDodge(); }
 
         private void OnDisable()
         {
             if (_controls != null)
             {
-                _controls.Player.Crouch.performed -= OnCrouch;
-                _controls.Player.JumpOrDodge.performed -= OnJumpOrDodge;
+                _controls.Player.Crouch.performed -= HandleCrouchPerformed;
+                _controls.Player.JumpOrDodge.performed -= HandleJumpOrDodgePerformed;
                 _controls.Player.Disable();
-                _controls.Hotbar.GamepadDirection.performed -= OnGamepadDirection;
-                _controls.Hotbar.GamepadDirection.canceled -= OnGamepadDirectionReleased;
+                _controls.Hotbar.GamepadDirection.performed -= HandleGamepadDirectionPerformed;
+                _controls.Hotbar.GamepadDirection.canceled -= HandleGamepadDirectionReleased;
                 _controls.Hotbar.Disable();
 
                 _controls.Hotbar.Slot1.performed -= HandleSlot1;
