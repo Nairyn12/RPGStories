@@ -104,9 +104,12 @@ namespace Game.RPG
         // Бег с оружием: мягко разжимаем локоть и гасим замах руки с оружием
         // вверх/к голове, сохраняя саму беговую анимацию и хват оружия.
         private const float WeaponRunArmBlendDuration = 0.12f;
-        private const float WeaponRunElbowExtend = 0.10f;
-        private const float WeaponRunRaiseDamp = 0.35f;
-        private const float WeaponRunInwardDamp = 0.55f;
+        private const float WeaponRunElbowExtend = 0.12f;
+        private const float WeaponRunRaiseDamp = 0.25f;
+        private const float WeaponRunDownDamp = 0.85f;
+        private const float WeaponRunSwingDamp = 0.85f;
+        private const float WeaponRunMinOutwardX = 0.08f;
+        private const float WeaponRunInwardDamp = 0.65f;
         private Transform _rightUpperArm;
         private Transform _rightLowerArm;
         private Transform _rightHand;
@@ -550,9 +553,10 @@ namespace Game.RPG
 
             // 1) Гасим замах вверх (к голове) и заведение кисти внутрь к центру корпуса,
             //    но оставляем естественный мах вперёд-назад от беговой анимации.
-            y = y > 0f ? y * WeaponRunRaiseDamp : y * 0.92f;
-            if (x < 0.03f)
-                x = Mathf.Lerp(x, 0.03f, WeaponRunInwardDamp);
+            y = y > 0f ? y * WeaponRunRaiseDamp : y * WeaponRunDownDamp;
+            z *= WeaponRunSwingDamp;
+            if (x < WeaponRunMinOutwardX)
+                x = Mathf.Lerp(x, WeaponRunMinOutwardX, WeaponRunInwardDamp);
 
             Vector3 adjusted = rootRight * x + Vector3.up * y + rootForward * z;
             float currentDist = adjusted.magnitude;
@@ -568,7 +572,7 @@ namespace Game.RPG
             {
                 Vector3 headPos = _head.position;
                 Vector3 toHead = targetPos - headPos;
-                const float minHandClearance = 0.46f;
+                const float minHandClearance = 0.52f;
                 if (toHead.sqrMagnitude < minHandClearance * minHandClearance)
                 {
                     Vector3 fallback = (rootRight * 0.7f - rootUp * 0.65f + rootForward * 0.15f).normalized;
@@ -618,28 +622,22 @@ namespace Game.RPG
             Vector3 bladeInPlane = Vector3.ProjectOnPlane(animatedBladeDir, forearmAxis);
             if (bladeInPlane.sqrMagnitude < 0.001f) return;
 
-            // В плоскости, перпендикулярной предплечью, направляем клинок
-            // максимально от головы (вниз-наружу-вперёд), чтобы он не заходил в неё.
-            Vector3 awayFromHead = _head != null
-                ? _rightHand.position - _head.position
-                : rootForward * 0.5f + rootRight * 0.2f - Vector3.up * 0.85f;
-            Vector3 safeBladeDir = (rootForward * 0.45f + rootRight * 0.25f - Vector3.up * 0.85f).normalized;
-            Vector3 preferred = awayFromHead.sqrMagnitude > 0.0001f
-                ? awayFromHead.normalized + safeBladeDir * 0.25f
-                : safeBladeDir;
-            Vector3 safeInPlane = Vector3.ProjectOnPlane(preferred, forearmAxis);
+            // В плоскости, перпендикулярной предплечью, оставляем клинок
+            // поднятым вверх-наружу (как в беговой анимации), но уводим
+            // его в сторону от головы. Поворот только вокруг оси предплечья
+            // (пронация/супинация), поэтому изгиб запястья не меняется.
+            Vector3 carryDir = (Vector3.up * 0.72f + rootRight * 0.66f - rootForward * 0.15f).normalized;
+            Vector3 safeInPlane = Vector3.ProjectOnPlane(carryDir, forearmAxis);
             if (safeInPlane.sqrMagnitude < 0.02f)
             {
-                // Предплечье почти параллельно направлению от головы к кисти:
-                // берём наиболее «вниз-наружу-вперёд» перпендикулярное направление.
-                safeInPlane = Vector3.ProjectOnPlane(Vector3.down + rootRight * 0.6f + rootForward * 0.4f, forearmAxis);
+                // Предплечье почти параллельно направлению клинка:
+                // берём ближайшее перпендикулярное «вверх-наружу».
+                safeInPlane = Vector3.ProjectOnPlane(Vector3.up + rootRight * 0.8f, forearmAxis);
                 if (safeInPlane.sqrMagnitude < 0.0001f) return;
             }
 
-            // Поворачиваем кисть только вокруг оси предплечья: наклон запястья
-            // сохраняется, а клинок уводится от головы вниз-вперёд-вправо.
             float twist = Vector3.SignedAngle(bladeInPlane.normalized, safeInPlane.normalized, forearmAxis);
-            twist = Mathf.Clamp(twist, -170f, 170f);
+            twist = Mathf.Clamp(twist, -60f, 60f);
             Quaternion targetRot = Quaternion.AngleAxis(twist, forearmAxis) * _rightHand.rotation;
             _rightHand.rotation = Quaternion.Slerp(_rightHand.rotation, targetRot, weight);
         }
