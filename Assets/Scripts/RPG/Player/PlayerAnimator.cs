@@ -96,6 +96,15 @@ namespace Game.RPG
         private float _locomotionGroundOffset;
         private readonly RaycastHit[] _footIkHits = new RaycastHit[8];
 
+        // Бег с оружием: выпрямленная рука с мечом внизу у бедра, чтобы клинок
+        // не проходил через голову на махе беговой анимации.
+        private const float WeaponRunArmBlendDuration = 0.12f;
+        private Transform _rightUpperArm;
+        private Transform _rightLowerArm;
+        private Transform _rightHand;
+        private Vector3 _weaponBladeLocal;
+        private float _runWeaponArmWeight;
+
         // Animator parameters
         private int _speedHash;
         private int _isGroundedHash;
@@ -288,6 +297,9 @@ namespace Game.RPG
                 _rightFoot = _animator.GetBoneTransform(HumanBodyBones.RightFoot);
                 _leftToes = _animator.GetBoneTransform(HumanBodyBones.LeftToes);
                 _rightToes = _animator.GetBoneTransform(HumanBodyBones.RightToes);
+                _rightUpperArm = _animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+                _rightLowerArm = _animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+                _rightHand = _animator.GetBoneTransform(HumanBodyBones.RightHand);
             }
         }
 
@@ -307,6 +319,8 @@ namespace Game.RPG
             _appliedVisualOffsetY = 0f;
             _crouchWalkBlend = 0f;
             _crouchWalkPhase = 0f;
+            _runWeaponArmWeight = 0f;
+            _weaponBladeLocal = Vector3.zero;
             _locomotionGroundOffset = 0f;
             transform.localPosition = _baseLocalPosition;
             transform.localRotation = _baseLocalRotation;
@@ -451,6 +465,8 @@ namespace Game.RPG
         {
             if (_animator == null) return;
 
+            ApplyWeaponRunArmIK();
+
             // Ноги шага в приседе выставляем до foot IK, только один раз за кадр.
             if (layerIndex == 0)
                 ApplyCrouchWalkLegProcedure();
@@ -479,6 +495,66 @@ namespace Game.RPG
 
             ApplyFootIK(AvatarIKGoal.LeftFoot, _leftFoot, _leftToes, mudScale);
             ApplyFootIK(AvatarIKGoal.RightFoot, _rightFoot, _rightToes, mudScale);
+        }
+
+        private void ApplyWeaponRunArmIK()
+        {
+            if (_animator == null) return;
+            float weight = Mathf.Clamp01(_runWeaponArmWeight);
+            if (weight <= 0.0001f || _rightUpperArm == null || _rightLowerArm == null || _rightHand == null)
+            {
+                _animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 0f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0f);
+                return;
+            }
+
+            if (_weaponBladeLocal.sqrMagnitude < 0.0001f)
+            {
+                Transform sword = _rightHand.Find("Sword");
+                _weaponBladeLocal = sword != null
+                    ? (sword.localRotation * Vector3.up).normalized
+                    : Vector3.left;
+                if (_weaponBladeLocal.sqrMagnitude < 0.0001f) _weaponBladeLocal = Vector3.left;
+            }
+
+            Transform root = rb != null ? rb.transform : transform;
+            Vector3 rootForward = root.forward;
+            rootForward.y = 0f;
+            if (rootForward.sqrMagnitude < 0.0001f) rootForward = Vector3.forward;
+            rootForward.Normalize();
+            Vector3 rootRight = Vector3.Cross(Vector3.up, rootForward);
+            Vector3 rootUp = Vector3.up;
+
+            float armLength = Vector3.Distance(_rightUpperArm.position, _rightLowerArm.position) +
+                              Vector3.Distance(_rightLowerArm.position, _rightHand.position);
+            if (armLength < 0.05f) return;
+
+            // Рука почти полностью выпрямлена вниз-вперёд-вправо, кисть у бедра.
+            Vector3 handDir = (rootRight * 0.16f - rootUp * 0.96f + rootForward * 0.12f).normalized;
+            Vector3 targetPos = _rightUpperArm.position + handDir * (armLength * 0.97f);
+
+            // Клинок направлен вниз-вперёд, в стороне от корпуса и головы.
+            Vector3 wantedBladeDir = (rootForward * 0.52f + rootRight * 0.12f - rootUp * 0.84f).normalized;
+            Quaternion animatedRot = _rightHand.rotation;
+            Vector3 currentBladeDir = animatedRot * _weaponBladeLocal;
+            Quaternion targetRot = Quaternion.FromToRotation(currentBladeDir, wantedBladeDir) * animatedRot;
+
+            _animator.SetIKPosition(AvatarIKGoal.RightHand, targetPos);
+            _animator.SetIKRotation(AvatarIKGoal.RightHand, targetRot);
+            _animator.SetIKPositionWeight(AvatarIKGoal.RightHand, weight);
+            _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, weight);
+        }
+
+        private void UpdateRunWeaponArmWeight()
+        {
+            bool runWithWeapon = combat != null && combat.CurrentWeapon != null &&
+                                 _lock == AnimLock.None && _currentStateHash == _runHash &&
+                                 controller != null && controller.IsGrounded && !controller.IsDead &&
+                                 !_visualRootMotionActive && !_attackRootMotionActive;
+            _runWeaponArmWeight = Mathf.MoveTowards(
+                _runWeaponArmWeight,
+                runWithWeapon ? 1f : 0f,
+                Time.deltaTime / Mathf.Max(0.01f, WeaponRunArmBlendDuration));
         }
 
         private void ApplyFootIK(AvatarIKGoal goal, Transform foot, Transform toes, float mudScale)
@@ -613,6 +689,10 @@ namespace Game.RPG
         // распределяя доворот по трём позвонкам, и отдельно выравниваем голову.
         private void ApplyCrouchUprightFix()
         {
+            // В ударе из приседа верх тела играет AttackUpper: не накладываем
+            // поверх него выпрямление корпуса, иначе поза удара искажается.
+            if (_lock == AnimLock.Attack) return;
+
             bool crouchWalk = _currentStateHash == _crouchWalkHash;
             bool crouchIdle = _currentStateHash == _crouchIdleHash;
             float target = (crouchWalk || crouchIdle) ? 1f : 0f;
@@ -810,6 +890,7 @@ namespace Game.RPG
             if (_animator == null || rb == null || controller == null) return;
 
             UpdateAttackLayerWeight();
+            UpdateRunWeaponArmWeight();
 
             Vector3 velocity = rb.linearVelocity;
             Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);
@@ -986,6 +1067,14 @@ namespace Game.RPG
             {
                 target = _blockHash;
             }
+            else if (controller.IsCrouching)
+            {
+                // Присед важнее боевой стойки: после удара в приседе из боя
+                // нельзя переключаться на стоячий CombatIdle/CombatWalk.
+                target = speed > 0.2f || controller.MoveInput.sqrMagnitude > 0.04f
+                    ? _crouchWalkHash
+                    : _crouchIdleHash;
+            }
             else if (combat != null && combat.IsInCombat)
             {
                 Vector2 input = controller.MoveInput;
@@ -1010,10 +1099,6 @@ namespace Game.RPG
                 {
                     target = _combatIdleHash;
                 }
-            }
-            else if (controller.IsCrouching)
-            {
-                target = speed > 0.2f ? _crouchWalkHash : _crouchIdleHash;
             }
             else if (speed > 0.35f)
             {
@@ -1156,6 +1241,8 @@ namespace Game.RPG
             _locomotionGroundOffset = 0f;
             _blockMoveLayerWeight = 0f;
             _attackLayerWeight = 0f;
+            _runWeaponArmWeight = 0f;
+            _weaponBladeLocal = Vector3.zero;
 
             transform.localPosition = _baseLocalPosition;
             transform.localRotation = _baseLocalRotation;
@@ -1223,7 +1310,9 @@ namespace Game.RPG
                 _lock = AnimLock.None;
                 _lockUntil = 0f;
                 _currentStateHash = 0;
-                StopAttackRootMotion(true);
+                // Атака теперь может идти на ходу: не гасим горизонтальную скорость
+                // в момент окончания удара, иначе бег после удара дёргается и срывается.
+                StopAttackRootMotion(false);
             }
             else
             {
