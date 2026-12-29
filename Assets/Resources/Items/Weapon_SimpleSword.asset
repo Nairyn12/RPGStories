@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 07e6e17951e2b9f4da0190021b422726, type: 3}
+  m_Name: Weapon_SimpleSword
+  m_EditorClassIdentifier: Game.RPG::Game.RPG.WeaponItemSO
+  ItemId: simple_sword
+  ItemName: "\u041F\u0440\u043E\u0441\u0442\u043E\u0439 \u043C\u0435\u0447"
+  Description: "\u041F\u0440\u043E\u0441\u0442\u043E\u0439, \u043D\u043E \u043D\u0430\u0434\u0451\u0436\u043D\u044B\u0439
+    \u043C\u0435\u0447 \u0441 \u0440\u043E\u0432\u043D\u044B\u043C \u043A\u043B\u0438\u043D\u043A\u043E\u043C."
+  Icon: {fileID: 21300000, guid: 4677094294b8d1f468e9222352b6c531, type: 3}
+  BasePrice: 25
+  IsUnique: 0
+  WorldPrefab: {fileID: 1574775585994070623, guid: 508838c97f047f949bda04115b60c5e0, type: 3}
+  Type: 0
+  MaxStack: 1
+  CanBeInHotbar: 1
+  EquipSlot: 1
+  PickpocketDifficulty: 5
+  Grip: 0
+  BaseDamage: 10
+  AttackCooldown: 0.8
+  AttackRange: 1.5
+  StaminaCost: 0
+  MeleeScaling: 0
+  EquippedVisualPrefab: {fileID: 1236136455918433808, guid: 884c6de86f14f9e458fed4321b9249ff, type: 3}
+  HandLocalPosition: {x: 0.212, y: 0.09, z: 0.02}
+  HandLocalEuler: {x: 0, y: 0, z: 90}
+  HandLocalScale: {x: 1, y: 1, z: 1}

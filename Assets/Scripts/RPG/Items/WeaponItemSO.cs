@@ -32,5 +32,15 @@ namespace Game.RPG
             float meleeSkill = stats.GetStat(StatType.Melee);
             return BaseDamage * (1f + (meleeSkill * MeleeScaling));
         }
+
+        [Header("Visuals")]
+        [Tooltip("Префаб 3D-модели оружия для отображения в правой руке при экипировке")]
+        public GameObject EquippedVisualPrefab;
+        [Tooltip("Локальная позиция модели относительно кости правой руки")]
+        public Vector3 HandLocalPosition = Vector3.zero;
+        [Tooltip("Локальный поворот модели относительно кости правой руки (градусы)")]
+        public Vector3 HandLocalEuler = Vector3.zero;
+        [Tooltip("Локальный масштаб модели в руке")]
+        public Vector3 HandLocalScale = Vector3.one;
     }
 }

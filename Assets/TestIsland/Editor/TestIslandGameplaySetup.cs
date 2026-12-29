@@ -630,6 +630,17 @@ namespace Game.TestIsland.EditorTools
             var worldRoot = NewRoot("TestIsland_WorldInteractables");
             Transform world = worldRoot.transform;
 
+            // --- Простой меч у старта ---
+            if (items.TryGetValue("simple_sword", out var simpleSword) && simpleSword.WorldPrefab != null)
+            {
+                var swordPickup = (GameObject)PrefabUtility.InstantiatePrefab(simpleSword.WorldPrefab, world);
+                swordPickup.name = "simple_sword_pickup";
+                swordPickup.transform.position = OnGround(96.5f, 107.5f) + Vector3.up * 0.35f;
+                swordPickup.transform.rotation = Quaternion.Euler(0f, 35f, 0f);
+                swordPickup.layer = 9;
+                EditorUtility.SetDirty(swordPickup);
+            }
+
             // --- Дом Знахаря ---
             var robeChest = CreateProp(world, "healer_house_robe_chest", PrimitiveType.Cube, 192.5f, 220.5f,
                 new Vector3(0.9f, 0.6f, 0.7f), "Wood", 0.30f);

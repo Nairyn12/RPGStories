@@ -33,6 +33,12 @@ namespace Game.RPG
         [Tooltip("Урон, если оружие не назначено")]
         [SerializeField] private float defaultDamage = 10f;
 
+        [Header("Weapon Visual")]
+        [Tooltip("Сокет правой руки. Если не задан, ищется кость RightHand у активного Animator.")]
+        [SerializeField] private Transform weaponVisualSocket;
+        [Tooltip("Заглушка оружия в руке (кубики), которая скрывается, когда у предмета есть 3D-модель.")]
+        [SerializeField] private Transform defaultWeaponVisual;
+
         [Header("Block Settings")]
         [Tooltip("Сколько стамины тратится за один сдержанный удар")]
         [SerializeField] private float blockStaminaCostPerHit = 15f;
@@ -41,6 +47,8 @@ namespace Game.RPG
         public bool IsBlocking { get; private set; }
         public bool IsInCombat => combatState != null && combatState.IsInCombat;
         public int CurrentComboIndex => _comboIndex;
+        public WeaponItemSO CurrentWeapon => currentWeapon;
+        public GameObject CurrentWeaponVisual => _weaponVisualInstance;
 
         private PlayerControls _controls;
         private float _lastAttackTime = -999f;
@@ -49,6 +57,8 @@ namespace Game.RPG
         private int _comboIndex;
         private bool _comboQueued;
         private bool _hitboxTriggered;
+        private GameObject _weaponVisualInstance;
+        private Renderer[] _defaultWeaponRenderers;
 
         private void Awake()
         {
@@ -61,6 +71,8 @@ namespace Game.RPG
             if (playerController == null) playerController = FindFirstObjectByType<PlayerController>();
             if (playerAnimator == null) playerAnimator = FindFirstObjectByType<PlayerAnimator>();
             if (playerHealth == null) playerHealth = FindFirstObjectByType<PlayerHealth>();
+
+            RefreshWeaponVisual();
         }
 
         private void OnEnable()
@@ -267,7 +279,94 @@ namespace Game.RPG
         public void EquipWeapon(WeaponItemSO newWeapon)
         {
             currentWeapon = newWeapon;
+            RefreshWeaponVisual();
             Debug.Log($"[Combat] Экипировано оружие: {(newWeapon != null ? newWeapon.ItemName : "нет")}");
+        }
+
+        private void ResolveWeaponVisualReferences()
+        {
+            if (weaponVisualSocket == null)
+            {
+                Animator animator = playerAnimator != null ? playerAnimator.GetComponent<Animator>() : null;
+                if (animator == null) animator = GetComponentInChildren<Animator>();
+                if (animator != null && animator.isHuman)
+                    weaponVisualSocket = animator.GetBoneTransform(HumanBodyBones.RightHand);
+
+                if (weaponVisualSocket == null)
+                {
+                    foreach (Transform t in GetComponentsInChildren<Transform>(true))
+                    {
+                        if (t.name == "mixamorig:RightHand")
+                        {
+                            weaponVisualSocket = t;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (weaponVisualSocket != null && defaultWeaponVisual == null)
+            {
+                defaultWeaponVisual = weaponVisualSocket.Find("Sword");
+                if (defaultWeaponVisual == null)
+                {
+                    foreach (Transform child in weaponVisualSocket)
+                    {
+                        if (child.name == "Sword")
+                        {
+                            defaultWeaponVisual = child;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (defaultWeaponVisual != null && _defaultWeaponRenderers == null)
+                _defaultWeaponRenderers = defaultWeaponVisual.GetComponentsInChildren<Renderer>(true);
+        }
+
+        private void RefreshWeaponVisual()
+        {
+            ResolveWeaponVisualReferences();
+
+            if (_weaponVisualInstance != null)
+            {
+                _weaponVisualInstance.SetActive(false);
+                Destroy(_weaponVisualInstance);
+                _weaponVisualInstance = null;
+            }
+
+            bool hasCustomVisual = currentWeapon != null &&
+                                   currentWeapon.EquippedVisualPrefab != null &&
+                                   weaponVisualSocket != null;
+
+            if (hasCustomVisual)
+            {
+                _weaponVisualInstance = Instantiate(currentWeapon.EquippedVisualPrefab, weaponVisualSocket);
+                _weaponVisualInstance.name = currentWeapon.EquippedVisualPrefab.name + "_Equipped";
+                Transform visualTransform = _weaponVisualInstance.transform;
+                visualTransform.localPosition = currentWeapon.HandLocalPosition;
+                visualTransform.localRotation = Quaternion.Euler(currentWeapon.HandLocalEuler);
+                visualTransform.localScale = currentWeapon.HandLocalScale == Vector3.zero
+                    ? Vector3.one
+                    : currentWeapon.HandLocalScale;
+
+                // Модель в руке не должна участвовать в физике/рейкастах взаимодействия.
+                foreach (Collider col in _weaponVisualInstance.GetComponentsInChildren<Collider>(true))
+                    col.enabled = false;
+                foreach (Rigidbody body in _weaponVisualInstance.GetComponentsInChildren<Rigidbody>(true))
+                    Destroy(body);
+            }
+
+            bool showDefaultVisual = !hasCustomVisual && currentWeapon != null;
+            if (_defaultWeaponRenderers != null)
+            {
+                for (int i = 0; i < _defaultWeaponRenderers.Length; i++)
+                {
+                    if (_defaultWeaponRenderers[i] != null)
+                        _defaultWeaponRenderers[i].enabled = showDefaultVisual;
+                }
+            }
         }
     }
 }
