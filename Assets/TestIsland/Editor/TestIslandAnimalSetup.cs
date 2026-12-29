@@ -60,6 +60,10 @@ namespace Game.TestIsland.EditorTools
             public string AssetPath;
             public string ClipName;
             public string StateName;
+            // Индекс клипа из Locomotion (0 idle, 1 walk, 2 run) для производных состояний.
+            public int LocomotionIndex = -1;
+            // Обратный проигрыш клипа (нужен для пячения назад без отдельных анимаций).
+            public bool Reverse = false;
         }
 
         private sealed class ControllerDef
@@ -309,6 +313,10 @@ namespace Game.TestIsland.EditorTools
             wolf.Extras.Add(X(wolfFbx, "sits down._New (1)", "SitDown"));
             wolf.Extras.Add(X(wolfFbx, "sitingIdle._New (1)", "SitIdle"));
             wolf.Extras.Add(X(wolfFbx, "WolfHowl_New (1)", "Howl"));
+            wolf.Extras.Add(new ExtraClip { StateName = "WalkForward", LocomotionIndex = 1 });
+            wolf.Extras.Add(new ExtraClip { StateName = "RunForward", LocomotionIndex = 2 });
+            wolf.Extras.Add(new ExtraClip { StateName = "BackWalk", LocomotionIndex = 1, Reverse = true });
+            wolf.Extras.Add(new ExtraClip { StateName = "BackRun", LocomotionIndex = 2, Reverse = true });
             map["Wolf"] = wolf;
 
             var bear = new ControllerDef { ControllerName = "Animal_Bear" };
@@ -331,6 +339,8 @@ namespace Game.TestIsland.EditorTools
             bear.Extras.Add(X(BearAnim + "Bear_Sleep.fbx", "Bear_Sleep", "Sleep"));
             bear.Extras.Add(X(BearAnim + "Bear_StunnedLoop.fbx", "Bear_StunnedLoop", "StunnedLoop"));
             bear.Extras.Add(X(BearAnim + "Bear_WalkBackward.fbx", "Bear_WalkBackward", "WalkBackward"));
+            bear.Extras.Add(X(BearAnim + "Bear_WalkForward.fbx", "Bear_WalkForward", "WalkForward"));
+            bear.Extras.Add(X(BearAnim + "Bear_RunForward.fbx", "Bear_RunForward", "RunForward"));
             map["Bear"] = bear;
 
             var boar = new ControllerDef { ControllerName = "Animal_Boar" };
@@ -342,6 +352,10 @@ namespace Game.TestIsland.EditorTools
             boar.Extras.Add(X(BoarAnim + "Dying.anim", "Dying", "Dying"));
             boar.Extras.Add(X(BoarAnim + "Get_Hit.anim", "Get_Hit", "Hit"));
             boar.Extras.Add(X(BoarAnim + "Jump.anim", "Jump", "Jump"));
+            boar.Extras.Add(new ExtraClip { StateName = "WalkForward", LocomotionIndex = 1 });
+            boar.Extras.Add(new ExtraClip { StateName = "RunForward", LocomotionIndex = 2 });
+            boar.Extras.Add(new ExtraClip { StateName = "BackWalk", LocomotionIndex = 1, Reverse = true });
+            boar.Extras.Add(new ExtraClip { StateName = "BackRun", LocomotionIndex = 2, Reverse = true });
             map["Boar"] = boar;
 
             var goat = new ControllerDef { ControllerName = "Animal_Goat" };
@@ -876,6 +890,135 @@ namespace Game.TestIsland.EditorTools
             return copy;
         }
 
+        /// <summary>
+        /// Создаёт зацикленный клип, проигранный в обратную сторону: используется
+        /// для пячения/рывка назад у волка и кабана, у которых нет отдельных back-анимаций.
+        /// </summary>
+        private static AnimationClip CreateReversedLoopClip(string controllerName, string stateName, AnimationClip source)
+        {
+            if (source == null) return null;
+            string path = $"{AnimationsFolder}/{controllerName}_{MakeSafeAssetName(stateName)}_Rev.anim";
+            if (File.Exists(path)) AssetDatabase.DeleteAsset(path);
+
+            float length = Mathf.Max(0.01f, source.length);
+            var copy = new AnimationClip();
+            copy.name = MakeSafeAssetName(controllerName + "_" + stateName + "_Rev");
+            copy.frameRate = source.frameRate > 0f ? source.frameRate : 30f;
+            copy.legacy = false;
+            copy.wrapMode = WrapMode.Loop;
+
+            foreach (EditorCurveBinding binding in AnimationUtility.GetCurveBindings(source))
+            {
+                AnimationCurve curve = AnimationUtility.GetEditorCurve(source, binding);
+                if (curve == null) continue;
+                Keyframe[] keys = curve.keys;
+                var reversed = new Keyframe[keys.Length];
+                for (int i = 0; i < keys.Length; i++)
+                {
+                    Keyframe k = keys[keys.Length - 1 - i];
+                    var nk = new Keyframe(
+                        Mathf.Clamp(length - k.time, 0f, length),
+                        k.value,
+                        -k.outTangent,
+                        -k.inTangent);
+                    nk.inWeight = k.outWeight;
+                    nk.outWeight = k.inWeight;
+                    reversed[i] = nk;
+                }
+                AnimationUtility.SetEditorCurve(copy, binding, new AnimationCurve(reversed));
+            }
+            foreach (EditorCurveBinding binding in AnimationUtility.GetObjectReferenceCurveBindings(source))
+            {
+                ObjectReferenceKeyframe[] keys = AnimationUtility.GetObjectReferenceCurve(source, binding);
+                if (keys == null) continue;
+                var reversed = new ObjectReferenceKeyframe[keys.Length];
+                for (int i = 0; i < keys.Length; i++)
+                {
+                    ObjectReferenceKeyframe k = keys[keys.Length - 1 - i];
+                    reversed[i] = new ObjectReferenceKeyframe
+                    {
+                        time = Mathf.Clamp(length - k.time, 0f, length),
+                        value = k.value
+                    };
+                }
+                AnimationUtility.SetObjectReferenceCurve(copy, binding, reversed);
+            }
+
+            AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(source);
+            settings.loopTime = true;
+            settings.loopBlend = false;
+            settings.startTime = 0f;
+            settings.stopTime = length;
+            AnimationUtility.SetAnimationClipSettings(copy, settings);
+            copy.wrapMode = WrapMode.Loop;
+
+            AssetDatabase.CreateAsset(copy, path);
+            EditorUtility.SetDirty(copy);
+            return copy;
+        }
+
+        [MenuItem("Tools/TestIsland/Ensure Evasion Animations")]
+        public static void EnsureEvasionAnimations()
+        {
+            EnsureFolder(AnimalsRoot);
+            EnsureFolder(ControllersFolder);
+            EnsureFolder(AnimationsFolder);
+
+            foreach (string id in new[] { "Wolf", "Boar" })
+            {
+                string controllerPath = $"{ControllersFolder}/Animal_{id}.controller";
+                AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
+                if (controller == null) throw new InvalidOperationException($"[TestIslandAnimals] Не найден контроллер {controllerPath}");
+                AnimatorStateMachine sm = controller.layers[0].stateMachine;
+                BlendTree tree = sm.defaultState != null ? sm.defaultState.motion as BlendTree : null;
+                if (tree == null || tree.children.Length < 3)
+                    throw new InvalidOperationException($"[TestIslandAnimals] Нет Locomotion-дерева у {id}");
+                AnimationClip walk = tree.children[1].motion as AnimationClip;
+                AnimationClip run = tree.children[2].motion as AnimationClip;
+                EnsureExtraState(sm, "WalkForward", walk);
+                EnsureExtraState(sm, "RunForward", run);
+                EnsureExtraState(sm, "BackWalk", CreateReversedLoopClip("Animal_" + id, "BackWalk", walk));
+                EnsureExtraState(sm, "BackRun", CreateReversedLoopClip("Animal_" + id, "BackRun", run));
+                EditorUtility.SetDirty(controller);
+            }
+
+            string bearPath = $"{ControllersFolder}/Animal_Bear.controller";
+            AnimatorController bear = AssetDatabase.LoadAssetAtPath<AnimatorController>(bearPath);
+            if (bear == null) throw new InvalidOperationException($"[TestIslandAnimals] Не найден контроллер {bearPath}");
+            AnimatorStateMachine bearSm = bear.layers[0].stateMachine;
+            EnsureExtraState(bearSm, "WalkForward", LoadClip(BearAnim + "Bear_WalkForward.fbx", "Bear_WalkForward"));
+            EnsureExtraState(bearSm, "RunForward", LoadClip(BearAnim + "Bear_RunForward.fbx", "Bear_RunForward"));
+            EnsureExtraState(bearSm, "WalkBackward", LoadClip(BearAnim + "Bear_WalkBackward.fbx", "Bear_WalkBackward"));
+            EnsureExtraState(bearSm, "RunBackward", LoadClip(BearAnim + "Bear_RunBackward.fbx", "Bear_RunBackward"));
+            EditorUtility.SetDirty(bear);
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[TestIslandAnimals] Состояния уклонений и бокового движения обновлены.");
+        }
+
+        private static void EnsureExtraState(AnimatorStateMachine sm, string stateName, AnimationClip clip)
+        {
+            if (clip == null) throw new InvalidOperationException($"[TestIslandAnimals] Нет клипа для состояния {stateName}");
+            AnimatorState state = null;
+            foreach (ChildAnimatorState cs in sm.states)
+            {
+                if (cs.state.name == stateName)
+                {
+                    state = cs.state;
+                    break;
+                }
+            }
+            if (state == null)
+            {
+                state = sm.AddState(stateName, new Vector3(1600f, 80f + sm.states.Length * 40f, 0f));
+            }
+            state.motion = clip;
+            state.speed = 1f;
+            state.writeDefaultValues = true;
+            EditorUtility.SetDirty(state);
+        }
+
         // Поза сложенных крыльев для сидения: крыло убрано назад вдоль бока и прижато к телу.
         private static readonly Vector3 BirdFoldWingDir = new Vector3(-0.15f, -0.25f, -0.95f);
         private static readonly Vector3 BirdFoldTipDir = new Vector3(-0.05f, -0.35f, -0.93f);
@@ -1111,6 +1254,7 @@ namespace Game.TestIsland.EditorTools
                 tree.blendType = BlendTreeType.Simple1D;
                 tree.blendParameter = "Speed";
                 tree.useAutomaticThresholds = false;
+                var locomotionClips = new List<AnimationClip>();
 
                 for (int i = 0; i < def.Locomotion.Count; i++)
                 {
@@ -1119,6 +1263,7 @@ namespace Game.TestIsland.EditorTools
                     AnimationClip clip = CreateLoopingClip(def.ControllerName, i, stateName, lc.AssetPath, lc.ClipName);
                     if (clip == null)
                         throw new InvalidOperationException($"[TestIslandAnimals] Не найден клип {lc.ClipName} в {lc.AssetPath}");
+                    locomotionClips.Add(clip);
                     tree.AddChild(clip, lc.Threshold);
                 }
                 tree.minThreshold = 0f;
@@ -1132,7 +1277,17 @@ namespace Game.TestIsland.EditorTools
                 for (int i = 0; i < def.Extras.Count; i++)
                 {
                     ExtraClip ec = def.Extras[i];
-                    AnimationClip clip = LoadClip(ec.AssetPath, ec.ClipName);
+                    AnimationClip clip;
+                    if (ec.LocomotionIndex >= 0 && ec.LocomotionIndex < locomotionClips.Count)
+                    {
+                        clip = locomotionClips[ec.LocomotionIndex];
+                        if (ec.Reverse)
+                            clip = CreateReversedLoopClip(def.ControllerName, ec.StateName, clip);
+                    }
+                    else
+                    {
+                        clip = LoadClip(ec.AssetPath, ec.ClipName);
+                    }
                     if (clip == null)
                         throw new InvalidOperationException($"[TestIslandAnimals] Не найден клип {ec.ClipName} в {ec.AssetPath}");
                     AnimatorState state = sm.AddState(ec.StateName, new Vector3(300f + (i % 4) * 220f, 80f + (i / 4) * 70f, 0f));

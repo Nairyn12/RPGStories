@@ -25,6 +25,8 @@ namespace Game.RPG
         [Tooltip("Скорость быстрого бега при зажатом Shift")]
         [SerializeField] private float runSpeed = 6f;
         [SerializeField] private float crouchSpeed = 1.5f;
+        [Tooltip("Скорость шага во время удара (лёгкое скольжение вместо полной остановки)")]
+        [SerializeField] private float attackMoveSpeed = 1.35f;
         [SerializeField] private float acceleration = 15f;
         [SerializeField] private float rotationSpeed = 12f;
 
@@ -423,15 +425,18 @@ namespace Game.RPG
             if (IsLanding && _isGrounded && _moveInput.sqrMagnitude > 0.01f)
                 CancelLandingLock();
 
-            if ((playerCombat != null && playerCombat.IsAttacking) || IsLanding || _isRecovering || _isStunned)
+            bool attacking = playerCombat != null && playerCombat.IsAttacking;
+            if (attacking && playerAnimator != null && playerAnimator.IsAttackRootMotionActive &&
+                !IsLanding && !_isRecovering && !_isStunned)
+            {
+                // Во время атаки горизонтальное перемещение двигает root motion в PlayerAnimator.
+                IsSprinting = false;
+                return;
+            }
+
+            if (IsLanding || _isRecovering || _isStunned)
             {
                 IsSprinting = false;
-                if (playerCombat != null && playerCombat.IsAttacking &&
-                    playerAnimator != null && playerAnimator.IsAttackRootMotionActive)
-                {
-                    // Во время атаки горизонтальное перемещение двигает root motion в PlayerAnimator.
-                    return;
-                }
                 _rb.linearVelocity = new Vector3(0f, _rb.linearVelocity.y, 0f);
                 return;
             }
@@ -445,7 +450,7 @@ namespace Game.RPG
             if (desiredDir.sqrMagnitude > 1f) desiredDir.Normalize();
 
             bool isBlocking = playerCombat != null && playerCombat.IsBlocking;
-            bool sprinting = desiredDir.sqrMagnitude > 0.01f && _isSprintHeld && !isBlocking &&
+            bool sprinting = !attacking && desiredDir.sqrMagnitude > 0.01f && _isSprintHeld && !isBlocking &&
                              stamina != null && stamina.CanSprint;
 
             if (sprinting && _isCrouching) ToggleCrouch();
@@ -454,7 +459,8 @@ namespace Game.RPG
             if (desiredDir.sqrMagnitude > 0.01f)
             {
                 bool inCombat = combatState != null && combatState.IsInCombat;
-                if (sprinting) targetSpeed = runSpeed;
+                if (attacking) targetSpeed = attackMoveSpeed;
+                else if (sprinting) targetSpeed = runSpeed;
                 else if (_isCrouching) targetSpeed = crouchSpeed;
                 else if (isBlocking || inCombat) targetSpeed = walkSpeed;
                 else targetSpeed = jogSpeed;

@@ -60,8 +60,27 @@ namespace Game.TestIsland
             PlayChasing,
             BoarRetreat,
             BoarCharge,
+            Evading,
+            Repositioning,
             Dead,
             Dormant
+        }
+
+        // Виды уклонений: рывок назад или вбок от меча/угрозы.
+        private enum EvadeKind
+        {
+            Back,
+            Left,
+            Right
+        }
+
+        // Реакция на удар со спины: успеть развернуться, не успеть или попятиться.
+        private enum BackstabOutcome
+        {
+            None,
+            Turn,
+            Confused,
+            Backpedal
         }
 
         [Header("Species")]
@@ -183,6 +202,36 @@ namespace Game.TestIsland
         private float _wolfRingRadius;
         private float _boarCalmUntil;
 
+        // Уклонения от меча, боковые перемещения и реакция на удар со спины.
+        private const float SourceBehindDot = -0.15f;
+        private PlayerCombat _playerCombat;
+        private int _lastSeenAttackSerial = -1;
+        private float _nextDodgeTime;
+        private float _nextRepositionTime;
+        private bool _evadeStarted;
+        private float _evadeStartDelay;
+        private float _evadeTimer;
+        private float _evadeMoveDuration;
+        private float _evadeSpeed;
+        private Vector3 _evadeDir;
+        private Vector3 _evadeThreatPos;
+        private float _evadeTravelled;
+        private float _evadeStuckTimer;
+        private bool _evadeFaceThreat;
+        private bool _evadeFromBackstab;
+        private string _evadeAnimState;
+        private float _evadeAnimSpeed;
+        private float _baseStoppingDistance = 0.35f;
+        private float _repositionTimer;
+        private float _repositionDuration;
+        private float _repositionSpeed;
+        private bool _backstabTurnActive;
+        private Vector3 _backstabTurnTarget;
+        private float _backstabTurnRate;
+        private bool _pendingBackstabBackpedal;
+        private Vector3 _pendingBackstabThreatPos;
+        private float _confusedUntil;
+
         public AnimalSpecies Species => species;
         public string DisplayName => displayName;
         public int AreaMask => _areaMask;
@@ -193,8 +242,10 @@ namespace Game.TestIsland
         public bool IsSimulationActive => _ready && _simActive && !_dead && enabled;
         public bool IsDead => _dead;
         public bool IsPlayChasing => _mode == Mode.PlayChasing && _isPlayChasing;
-        public bool IsHostile => _mode == Mode.Chasing || _mode == Mode.Attacking || _mode == Mode.BoarRetreat || _mode == Mode.BoarCharge;
+        public bool IsHostile => _mode == Mode.Chasing || _mode == Mode.Attacking || _mode == Mode.Evading ||
+                                 _mode == Mode.Repositioning || _mode == Mode.BoarRetreat || _mode == Mode.BoarCharge;
         public bool IsMoving => _mode == Mode.Wandering || _mode == Mode.Fleeing || _mode == Mode.Chasing || _mode == Mode.PlayChasing ||
+                                _mode == Mode.Evading || _mode == Mode.Repositioning ||
                                 _mode == Mode.BoarRetreat || _mode == Mode.BoarCharge;
         public bool IsFleeing => _mode == Mode.Fleeing;
         public Vector3 RoamCenter => roamCenter;
@@ -225,6 +276,7 @@ namespace Game.TestIsland
                 _agent.enabled = false;
                 _agent.areaMask = _areaMask;
                 _agent.speed = walkSpeed;
+                _baseStoppingDistance = _agent.stoppingDistance;
                 _agent.autoBraking = true;
                 _agent.autoRepath = true;
                 _agent.updateRotation = true;
@@ -329,6 +381,11 @@ namespace Game.TestIsland
                 _isPlayChasing = false;
                 _avoidingBear = false;
                 _returnHome = false;
+                _hitStunUntil = 0f;
+                _lastSeenAttackSerial = -1;
+                _nextDodgeTime = 0f;
+                _nextRepositionTime = 0f;
+                ResetEvasiveState();
                 ResetWolfOrderState();
                 ClearTarget();
                 if (_animator != null)
@@ -346,6 +403,7 @@ namespace Game.TestIsland
                 _isPlayChasing = false;
                 _hitRecoilActive = false;
                 _hitStunUntil = 0f;
+                ResetEvasiveState();
                 StopAttackTelegraph();
                 ClearVisualTint();
                 ResetWolfOrderState();
@@ -372,6 +430,11 @@ namespace Game.TestIsland
             bool boarRetreating = species == AnimalSpecies.Boar && _mode == Mode.BoarRetreat;
             bool interrupted = TryInterruptAttackBeforeStrike();
             TriggerHitFeedback(sourcePos);
+
+            bool canReact = !boarCharge && !boarRetreating && IsCombatPredator();
+            bool backstab = canReact && source != null && IsSourceBehind(sourcePos) &&
+                            TryResolveTarget(source, out _, out _);
+            BackstabOutcome outcome = backstab ? RollBackstabOutcome() : BackstabOutcome.None;
 
             switch (species)
             {
@@ -433,12 +496,134 @@ namespace Game.TestIsland
                     break;
             }
 
-            // Попадание по кабану во время разбега не сбивает чардж и не оглушает его.
-            if (!boarCharge && (!wasAttacking || interrupted))
-                _hitStunUntil = Mathf.Max(_hitStunUntil, Time.time + HitStunDuration);
+            // Попадание по кабану во время разбега не сбивает чардж и не оглушает его,
+            // а отбегание не прерывается реакцией на удар со спины.
+            if (!canReact)
+            {
+                if (!boarCharge && (!wasAttacking || interrupted))
+                    _hitStunUntil = Mathf.Max(_hitStunUntil, Time.time + HitStunDuration);
+                if (!boarCharge)
+                    PlayHitReaction(sourcePos);
+                return;
+            }
 
-            if (!boarCharge)
+            // Хищник после любого попадания берёт короткую паузу перед следующей атакой,
+            // чтобы игрок успевал среагировать, а не получал мгновенный ответный удар.
+            _nextAttackTime = Mathf.Max(_nextAttackTime, Time.time + HitStunDuration + 0.25f);
+
+            if (backstab)
+            {
+                ApplyBackstabReaction(outcome, sourcePos);
+            }
+            else
+            {
+                _hitStunUntil = Mathf.Max(_hitStunUntil, Time.time + HitStunDuration);
                 PlayHitReaction(sourcePos);
+            }
+        }
+
+        private bool IsCombatPredator()
+        {
+            return species == AnimalSpecies.Wolf || species == AnimalSpecies.Bear ||
+                   species == AnimalSpecies.Boar || species == AnimalSpecies.Dog;
+        }
+
+        private bool IsSourceBehind(Vector3 sourcePos)
+        {
+            Vector3 toSource = sourcePos - transform.position;
+            toSource.y = 0f;
+            if (toSource.sqrMagnitude < 0.0004f) return false;
+            return Vector3.Dot(transform.forward, toSource.normalized) < SourceBehindDot;
+        }
+
+        private BackstabOutcome RollBackstabOutcome()
+        {
+            float r = Random.value;
+            switch (species)
+            {
+                case AnimalSpecies.Wolf:
+                case AnimalSpecies.Boar:
+                    if (r < 0.45f) return BackstabOutcome.Turn;
+                    if (r < 0.75f) return BackstabOutcome.Confused;
+                    return BackstabOutcome.Backpedal;
+                case AnimalSpecies.Bear:
+                    if (r < 0.60f) return BackstabOutcome.Turn;
+                    if (r < 0.85f) return BackstabOutcome.Confused;
+                    return BackstabOutcome.Backpedal;
+                case AnimalSpecies.Dog:
+                    return r < 0.55f ? BackstabOutcome.Turn : BackstabOutcome.Confused;
+                default:
+                    return BackstabOutcome.Turn;
+            }
+        }
+
+        private float GetBackstabTurnStun()
+        {
+            if (species == AnimalSpecies.Bear) return 0.30f;
+            if (species == AnimalSpecies.Dog) return 0.22f;
+            return 0.24f;
+        }
+
+        private float GetBackstabTurnRate()
+        {
+            if (species == AnimalSpecies.Bear) return 440f;
+            if (species == AnimalSpecies.Dog) return 780f;
+            return 760f;
+        }
+
+        private float GetBackstabConfusedStun()
+        {
+            return species == AnimalSpecies.Bear || species == AnimalSpecies.Dog ? 0.55f : 0.72f;
+        }
+
+        private float GetBackstabConfusionWindow()
+        {
+            return species == AnimalSpecies.Bear || species == AnimalSpecies.Dog ? 0.55f : 0.75f;
+        }
+
+        private void ApplyBackstabReaction(BackstabOutcome outcome, Vector3 sourcePos)
+        {
+            switch (outcome)
+            {
+                case BackstabOutcome.Turn:
+                {
+                    float turnStun = GetBackstabTurnStun();
+                    _hitStunUntil = Mathf.Max(_hitStunUntil, Time.time + turnStun);
+                    _backstabTurnTarget = sourcePos;
+                    _backstabTurnRate = GetBackstabTurnRate();
+                    _backstabTurnActive = true;
+                    _nextAttackTime = Mathf.Max(_nextAttackTime, Time.time + turnStun + 0.22f);
+                    PlayHitReaction(sourcePos, turnStun + 0.08f);
+                    Debug.Log($"[Animals] {displayName}: удар со спины — успевает развернуться.");
+                    break;
+                }
+                case BackstabOutcome.Confused:
+                {
+                    float stun = GetBackstabConfusedStun();
+                    float confusion = GetBackstabConfusionWindow();
+                    _hitStunUntil = Mathf.Max(_hitStunUntil, Time.time + stun);
+                    _confusedUntil = Mathf.Max(_confusedUntil, Time.time + stun + confusion);
+                    _backstabTurnActive = false;
+                    _nextAttackTime = Mathf.Max(_nextAttackTime, _confusedUntil + 0.15f);
+                    PlayHitReaction(sourcePos, stun + 0.05f);
+                    Debug.Log($"[Animals] {displayName}: удар со спины — не успевает развернуться.");
+                    break;
+                }
+                case BackstabOutcome.Backpedal:
+                {
+                    float turnStun = GetBackstabTurnStun() * 0.8f;
+                    _hitStunUntil = Mathf.Max(_hitStunUntil, Time.time + turnStun);
+                    _backstabTurnTarget = sourcePos;
+                    _backstabTurnRate = GetBackstabTurnRate();
+                    _backstabTurnActive = true;
+                    _pendingBackstabBackpedal = true;
+                    _pendingBackstabThreatPos = sourcePos;
+                    _nextAttackTime = Mathf.Max(_nextAttackTime, Time.time + turnStun + 0.5f);
+                    PlayHitReaction(sourcePos, turnStun + 0.08f);
+                    Debug.Log($"[Animals] {displayName}: удар со спины — пятится назад.");
+                    break;
+                }
+            }
         }
 
         private void RefreshBoarCombatTarget(AnimalWanderer target, bool isPlayer)
@@ -683,6 +868,7 @@ namespace Game.TestIsland
             _simActive = false;
             _hitRecoilActive = false;
             _hitStunUntil = 0f;
+            ResetEvasiveState();
             if (_visual != null && _visual != transform)
             {
                 _visual.localPosition = _baseVisualLocalPos;
@@ -747,11 +933,11 @@ namespace Game.TestIsland
             }
         }
 
-        private void PlayHitReaction(Vector3 sourcePos)
+        private void PlayHitReaction(Vector3 sourcePos, float duration = 0.45f)
         {
             string state = ResolveHitState(sourcePos);
             if (!string.IsNullOrEmpty(state))
-                PlayOverlay(state, 0.45f, 0.05f);
+                PlayOverlay(state, Mathf.Max(0.2f, duration), 0.05f);
         }
 
         private string ResolveHitState(Vector3 sourcePos)
@@ -782,6 +968,7 @@ namespace Game.TestIsland
 
             UpdateAttackTelegraph();
             UpdateVisualTint();
+            TryReactToPlayerAttack();
 
             if (_currentMoveSpeed > 0f)
                 _agent.speed = Mathf.Max(0.1f, _currentMoveSpeed * TestIslandWaterInteraction.GetSpeedMultiplier(transform.position));
@@ -790,7 +977,10 @@ namespace Game.TestIsland
             {
                 _overlayActive = false;
                 if (_animator != null)
+                {
+                    _animator.speed = 1f;
                     _animator.CrossFadeInFixedTime(LocomotionHash, 0.15f, 0, 0f);
+                }
             }
 
             _senseTimer -= dt;
@@ -803,9 +993,17 @@ namespace Game.TestIsland
             if (Time.time < _hitStunUntil)
             {
                 if (_agent.isOnNavMesh) _agent.isStopped = true;
+                UpdateBackstabTurn(dt);
             }
             else
             {
+                if (_pendingBackstabBackpedal)
+                {
+                    _pendingBackstabBackpedal = false;
+                    Vector3 threatPos = _pendingBackstabThreatPos;
+                    BeginEvade(EvadeKind.Back, threatPos, true);
+                }
+
                 switch (_mode)
                 {
                     case Mode.Idle: UpdateIdle(dt); break;
@@ -816,6 +1014,8 @@ namespace Game.TestIsland
                     case Mode.PlayChasing: UpdatePlayChasing(dt); break;
                     case Mode.BoarRetreat: UpdateBoarRetreat(dt); break;
                     case Mode.BoarCharge: UpdateBoarCharge(dt); break;
+                    case Mode.Evading: UpdateEvading(dt); break;
+                    case Mode.Repositioning: UpdateRepositioning(dt); break;
                 }
             }
 
@@ -844,12 +1044,21 @@ namespace Game.TestIsland
             {
                 animTarget = _boarChargePhase == 1 ? 1f : 0f;
             }
+            else if (_mode == Mode.Evading)
+            {
+                animTarget = 0f;
+            }
+            else if (_mode == Mode.Repositioning)
+            {
+                animTarget = SpeedParamFor(_repositionSpeed);
+            }
             UpdateAnimSpeed(animTarget, dt);
         }
 
         private void Sense()
         {
-            if (_dead || !_simActive || _mode == Mode.Attacking || _mode == Mode.Dead || _mode == Mode.Dormant)
+            if (_dead || !_simActive || _mode == Mode.Attacking || _mode == Mode.Evading ||
+                _mode == Mode.Repositioning || _mode == Mode.Dead || _mode == Mode.Dormant)
                 return;
 
             switch (species)
@@ -1273,11 +1482,23 @@ namespace Game.TestIsland
                 }
             }
 
+            // Иногда хищник делает короткий боковой шаг вокруг цели: и на сближении,
+            // и пока ждёт откат атаки. Это оживляет бой и открывает линии для удара.
+            if (!flanking && now >= _nextRepositionTime && now >= _confusedUntil && dist <= 6.5f &&
+                (!_followsWolfOrder || _wolfRole == WolfRole.Attack))
+            {
+                bool inRange = dist <= attackRange;
+                bool waitingCooldown = inRange && now < _nextAttackTime;
+                bool approaching = !inRange && dist > attackRange * 1.15f && _agent.velocity.sqrMagnitude > 0.05f;
+                if ((waitingCooldown || approaching) && TryBeginReposition(rawTarget))
+                    return;
+            }
+
             if (!flanking && dist <= attackRange)
             {
                 StopAgent();
-                FacePosition(rawTarget, dt);
-                if (now >= _nextAttackTime)
+                FacePosition(rawTarget, dt, Time.time < _confusedUntil ? 160f : 540f);
+                if (now >= _nextAttackTime && now >= _confusedUntil)
                     BeginAttack(rawTarget);
                 return;
             }
@@ -1673,10 +1894,580 @@ namespace Game.TestIsland
                 _animalTarget.Health.TakeDamage(BoarChargeDamage, gameObject);
         }
 
+        // ============================================================
+        // Уклонения от меча, боковые перемещения, реакция на удар со спины
+        // ============================================================
+
+        private void ResetEvasiveState()
+        {
+            if (_agent != null) _agent.stoppingDistance = _baseStoppingDistance;
+            _evadeStarted = false;
+            _evadeTimer = 0f;
+            _evadeDir = Vector3.zero;
+            _evadeThreatPos = Vector3.zero;
+            _evadeTravelled = 0f;
+            _evadeStuckTimer = 0f;
+            _evadeFromBackstab = false;
+            _repositionTimer = 0f;
+            _repositionDuration = 0f;
+            _repositionSpeed = 0f;
+            _backstabTurnActive = false;
+            _pendingBackstabBackpedal = false;
+            _confusedUntil = 0f;
+        }
+
+        private float SpeedParamFor(float speed)
+        {
+            if (runSpeed <= walkSpeed + 0.05f) return speed >= runSpeed * 0.5f ? 1f : 0f;
+            float t = Mathf.InverseLerp(walkSpeed, runSpeed, speed);
+            return Mathf.Clamp(0.5f + 0.5f * t, 0f, 1f);
+        }
+
+        private void TryReactToPlayerAttack()
+        {
+            if (_dead || !_simActive) return;
+            var world = AnimalWorld.Instance;
+            if (world == null || !world.PlayerAlive || world.PlayerTransform == null)
+            {
+                _playerCombat = null;
+                return;
+            }
+            if (_playerCombat == null)
+            {
+                _playerCombat = world.PlayerTransform.GetComponentInParent<PlayerCombat>();
+                if (_playerCombat == null)
+                    _playerCombat = world.PlayerTransform.GetComponentInChildren<PlayerCombat>();
+            }
+            if (_playerCombat == null) return;
+
+            int serial = _playerCombat.AttackSerial;
+            if (serial == _lastSeenAttackSerial) return;
+            _lastSeenAttackSerial = serial;
+            if (serial <= 0) return;
+            if (Time.time < _hitStunUntil || Time.time < _nextDodgeTime || Time.time < _confusedUntil) return;
+            if (species != AnimalSpecies.Wolf && species != AnimalSpecies.Bear && species != AnimalSpecies.Boar) return;
+            if (_mode != Mode.Chasing && _mode != Mode.Attacking && _mode != Mode.Repositioning) return;
+            if (_mode == Mode.Attacking && _hitApplied) return;
+            if (!_targetIsPlayer) return;
+
+            Vector3 playerPos = world.PlayerTransform.position;
+            float dist = FlatDistance(transform.position, playerPos);
+            if (dist > GetDodgeTriggerRange()) return;
+
+            Vector3 toMe = transform.position - playerPos;
+            toMe.y = 0f;
+            if (toMe.sqrMagnitude < 0.0004f) return;
+            // Уклоняемся только от замаха, направленного в нашу сторону.
+            if (Vector3.Dot(world.PlayerTransform.forward, toMe.normalized) < 0.05f) return;
+
+            if (Random.value > GetDodgeChance()) return;
+
+            EvadeKind kind;
+            if (Random.value < GetBackDodgeChance())
+            {
+                kind = EvadeKind.Back;
+            }
+            else
+            {
+                kind = Random.value < 0.5f ? EvadeKind.Left : EvadeKind.Right;
+            }
+
+            if (BeginEvade(kind, playerPos, false))
+            {
+                float minCooldown, maxCooldown;
+                GetDodgeCooldown(out minCooldown, out maxCooldown);
+                _nextDodgeTime = Time.time + Random.Range(minCooldown, maxCooldown);
+            }
+        }
+
+        private float GetDodgeTriggerRange()
+        {
+            switch (species)
+            {
+                case AnimalSpecies.Wolf: return 3.4f;
+                case AnimalSpecies.Boar: return 3.6f;
+                case AnimalSpecies.Bear: return 4.3f;
+                default: return 0f;
+            }
+        }
+
+        private float GetDodgeChance()
+        {
+            switch (species)
+            {
+                case AnimalSpecies.Wolf: return 0.34f;
+                case AnimalSpecies.Boar: return 0.32f;
+                case AnimalSpecies.Bear: return 0.24f;
+                default: return 0f;
+            }
+        }
+
+        private float GetBackDodgeChance()
+        {
+            switch (species)
+            {
+                case AnimalSpecies.Wolf: return 0.32f;
+                case AnimalSpecies.Boar: return 0.30f;
+                case AnimalSpecies.Bear: return 0.15f; // медведь редко отпрыгивает назад
+                default: return 0f;
+            }
+        }
+
+        private void GetDodgeCooldown(out float min, out float max)
+        {
+            switch (species)
+            {
+                case AnimalSpecies.Wolf: min = 1.5f; max = 2.5f; break;
+                case AnimalSpecies.Boar: min = 1.7f; max = 2.7f; break;
+                case AnimalSpecies.Bear: min = 3.2f; max = 5.0f; break;
+                default: min = 2f; max = 3f; break;
+            }
+        }
+
+        private void GetEvadeProfile(EvadeKind kind, bool fromBackstab,
+            out float speed, out float duration, out string animState, out float playbackSpeed, out float delay)
+        {
+            float naturalRun = Mathf.Max(0.5f, runSpeed);
+            float naturalWalk = Mathf.Max(0.3f, walkSpeed);
+            switch (species)
+            {
+                case AnimalSpecies.Wolf:
+                case AnimalSpecies.Boar:
+                {
+                    bool wolf = species == AnimalSpecies.Wolf;
+                    if (fromBackstab)
+                    {
+                        speed = wolf ? 3.3f : 3.1f;
+                        duration = 0.54f;
+                        animState = "BackRun";
+                        playbackSpeed = Mathf.Clamp(speed / naturalRun, 0.5f, 1.4f);
+                        delay = 0f;
+                    }
+                    else if (kind == EvadeKind.Back)
+                    {
+                        speed = wolf ? 7.0f : 6.6f;
+                        duration = 0.26f;
+                        animState = "BackRun";
+                        playbackSpeed = Mathf.Clamp(speed / naturalRun, 0.8f, 1.8f);
+                        delay = wolf ? Random.Range(0.06f, 0.10f) : Random.Range(0.08f, 0.12f);
+                    }
+                    else
+                    {
+                        speed = wolf ? 7.2f : 6.9f;
+                        duration = 0.22f;
+                        animState = "RunForward";
+                        playbackSpeed = Mathf.Clamp(speed / naturalRun, 0.8f, 1.8f);
+                        delay = wolf ? Random.Range(0.06f, 0.10f) : Random.Range(0.08f, 0.12f);
+                    }
+                    break;
+                }
+
+                case AnimalSpecies.Bear:
+                    if (fromBackstab)
+                    {
+                        speed = 1.9f;
+                        duration = 0.66f;
+                        animState = "WalkBackward";
+                        playbackSpeed = Mathf.Clamp(speed / naturalWalk, 0.8f, 1.6f);
+                        delay = 0f;
+                    }
+                    else if (kind == EvadeKind.Back)
+                    {
+                        speed = 3.2f;
+                        duration = 0.42f;
+                        animState = "RunBackward";
+                        playbackSpeed = Mathf.Clamp(speed / naturalRun, 0.5f, 1.3f);
+                        delay = Random.Range(0.18f, 0.24f);
+                    }
+                    else
+                    {
+                        speed = 2.5f;
+                        duration = 0.44f;
+                        animState = "RunForward";
+                        playbackSpeed = Mathf.Clamp(speed / naturalRun, 0.45f, 1.2f);
+                        delay = Random.Range(0.18f, 0.24f);
+                    }
+                    break;
+
+                default:
+                    speed = 3f;
+                    duration = 0.3f;
+                    animState = "RunForward";
+                    playbackSpeed = 1f;
+                    delay = 0.1f;
+                    break;
+            }
+        }
+
+        private bool BeginEvade(EvadeKind kind, Vector3 threatPos, bool fromBackstab)
+        {
+            if (_dead || !_simActive || _agent == null || !_agent.enabled || !_agent.isOnNavMesh) return false;
+            if (species != AnimalSpecies.Wolf && species != AnimalSpecies.Bear && species != AnimalSpecies.Boar) return false;
+            if (_mode == Mode.BoarCharge || _mode == Mode.BoarRetreat || _mode == Mode.Dead || _mode == Mode.Fleeing)
+                return false;
+
+            Vector3 pos = transform.position;
+            Vector3 away = pos - threatPos;
+            away.y = 0f;
+            if (away.sqrMagnitude < 0.0004f) away = -transform.forward;
+            away.Normalize();
+
+            if (fromBackstab) kind = EvadeKind.Back;
+            Vector3 plannedDir = away;
+            if (kind != EvadeKind.Back)
+            {
+                Vector3 toThreat = -away;
+                Vector3 right = Vector3.Cross(Vector3.up, toThreat);
+                plannedDir = kind == EvadeKind.Right ? right : -right;
+                plannedDir.y = 0f;
+                if (plannedDir.sqrMagnitude < 0.0004f)
+                {
+                    kind = EvadeKind.Back;
+                    plannedDir = away;
+                }
+                else
+                {
+                    plannedDir.Normalize();
+                }
+            }
+
+            float speed, duration, playback, delay;
+            string animState;
+            GetEvadeProfile(kind, fromBackstab, out speed, out duration, out animState, out playback, out delay);
+            float plannedDist = speed * duration;
+            Vector3 dir = Vector3.zero;
+            float actualDist = 0f;
+            bool found = false;
+
+            if (kind != EvadeKind.Back)
+            {
+                Vector3 dirA, dirB;
+                float distA, distB;
+                bool okA = TryResolveEvadeDirection(plannedDir, plannedDist, out dirA, out distA);
+                bool okB = TryResolveEvadeDirection(-plannedDir, plannedDist, out dirB, out distB);
+                if (okA && (!okB || distA >= distB))
+                {
+                    dir = dirA;
+                    actualDist = distA;
+                    found = true;
+                }
+                else if (okB)
+                {
+                    kind = kind == EvadeKind.Left ? EvadeKind.Right : EvadeKind.Left;
+                    dir = dirB;
+                    actualDist = distB;
+                    found = true;
+                }
+            }
+
+            if (!found)
+            {
+                // Если прямое направление перекрыто (стена, обрыв, вода), выбираем
+                // лучший из диагональных вариантов назад — это всё ещё рывок/пячение назад.
+                kind = EvadeKind.Back;
+                GetEvadeProfile(kind, fromBackstab, out speed, out duration, out animState, out playback, out delay);
+                plannedDist = speed * duration;
+                float[] backAngles = { 0f, 30f, -30f, 55f, -55f, 75f, -75f };
+                float bestDist = 0f;
+                for (int i = 0; i < backAngles.Length; i++)
+                {
+                    Vector3 candidate = Quaternion.Euler(0f, backAngles[i], 0f) * away;
+                    Vector3 candidateDir;
+                    float candidateDist;
+                    if (TryResolveEvadeDirection(candidate, plannedDist, out candidateDir, out candidateDist) &&
+                        candidateDist > bestDist)
+                    {
+                        bestDist = candidateDist;
+                        dir = candidateDir;
+                        actualDist = candidateDist;
+                        found = true;
+                    }
+                }
+                if (!found) return false;
+            }
+
+            GetEvadeProfile(kind, fromBackstab, out speed, out duration, out animState, out playback, out delay);
+            actualDist = Mathf.Min(actualDist, speed * duration);
+
+            if (_mode == Mode.Attacking)
+            {
+                StopAttackTelegraph();
+                _hitApplied = true;
+                _nextAttackTime = Mathf.Max(_nextAttackTime, Time.time + 0.55f);
+                CancelOverlay(true);
+            }
+            else if (_mode == Mode.Repositioning)
+            {
+                StopAgent();
+                if (_agent != null) _agent.stoppingDistance = _baseStoppingDistance;
+            }
+
+            _mode = Mode.Evading;
+            _evadeStartDelay = delay;
+            _evadeTimer = 0f;
+            _evadeStarted = false;
+            _evadeMoveDuration = Mathf.Max(0.06f, actualDist / Mathf.Max(0.5f, speed));
+            _evadeSpeed = speed;
+            _evadeDir = dir;
+            _evadeFaceThreat = kind == EvadeKind.Back;
+            _evadeThreatPos = threatPos;
+            _evadeFromBackstab = fromBackstab;
+            _evadeAnimState = animState;
+            _evadeAnimSpeed = playback;
+            _evadeTravelled = 0f;
+            _evadeStuckTimer = 0f;
+            _currentMoveSpeed = 0f;
+            StopAgent();
+            _backstabTurnActive = false;
+            _pendingBackstabBackpedal = false;
+
+            if (!fromBackstab)
+            {
+                string dirName = kind == EvadeKind.Back ? "назад" : (kind == EvadeKind.Left ? "влево" : "вправо");
+                Debug.Log($"[Animals] {displayName}: уклонение от меча — рывок {dirName}.");
+            }
+            return true;
+        }
+
+        private bool TryResolveEvadeDirection(Vector3 desiredDir, float distance, out Vector3 resolvedDir, out float resolvedDistance)
+        {
+            resolvedDir = desiredDir;
+            resolvedDistance = 0f;
+            if (distance < 0.35f) return false;
+            Vector3 pos = transform.position;
+            Vector3 target = pos + desiredDir * distance;
+            float allowed = distance;
+            if (_agent.Raycast(target, out NavMeshHit hit))
+            {
+                allowed = Mathf.Min(allowed, hit.distance - 0.15f);
+                if (allowed < 0.45f) return false;
+                target = pos + desiredDir * allowed;
+            }
+            if (!NavMesh.SamplePosition(target, out NavMeshHit sample, 0.9f, _areaMask)) return false;
+            Vector3 delta = sample.position - pos;
+            delta.y = 0f;
+            float actual = delta.magnitude;
+            if (actual < 0.45f) return false;
+            resolvedDir = delta / actual;
+            resolvedDistance = Mathf.Min(actual, distance);
+            return true;
+        }
+
+        private void StartEvadeMotion()
+        {
+            _evadeStarted = true;
+            PlayOverlay(_evadeAnimState, _evadeStartDelay + _evadeMoveDuration + 0.35f, 0.06f, _evadeAnimSpeed);
+        }
+
+        private Vector3 ResolveEvadeThreatPos()
+        {
+            if (TryResolveChaseTargetPosition(out Vector3 raw, out _, out _))
+                return raw;
+            return _evadeThreatPos;
+        }
+
+        private void UpdateEvading(float dt)
+        {
+            _evadeTimer += dt;
+            if (!_evadeStarted)
+            {
+                if (_evadeFaceThreat)
+                    FacePosition(ResolveEvadeThreatPos(), dt, species == AnimalSpecies.Bear ? 360f : 720f);
+                if (_evadeTimer < _evadeStartDelay) return;
+                StartEvadeMotion();
+            }
+
+            if (_evadeFaceThreat)
+            {
+                FacePosition(ResolveEvadeThreatPos(), dt, species == AnimalSpecies.Bear ? 400f : 800f);
+            }
+            else
+            {
+                Vector3 look = _evadeDir;
+                look.y = 0f;
+                if (look.sqrMagnitude > 0.0004f)
+                {
+                    Quaternion targetRot = Quaternion.LookRotation(look.normalized, Vector3.up);
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRot, 900f * dt);
+                }
+            }
+
+            float moveStep = dt;
+            if (_evadeTimer - dt < _evadeStartDelay)
+                moveStep = Mathf.Max(0f, _evadeTimer - _evadeStartDelay);
+            if (moveStep > 0f && _agent != null && _agent.enabled && _agent.isOnNavMesh)
+            {
+                Vector3 before = transform.position;
+                _agent.Move(_evadeDir * (_evadeSpeed * moveStep));
+                float moved = FlatDistance(before, transform.position);
+                _evadeTravelled += moved;
+                if (moved < _evadeSpeed * moveStep * 0.25f) _evadeStuckTimer += dt;
+                else _evadeStuckTimer = 0f;
+            }
+
+            float activeTime = _evadeTimer - _evadeStartDelay;
+            if (activeTime >= _evadeMoveDuration ||
+                _evadeTravelled >= _evadeSpeed * _evadeMoveDuration - 0.04f ||
+                _evadeStuckTimer >= 0.12f)
+            {
+                FinishEvade();
+            }
+        }
+
+        private void FinishEvade()
+        {
+            _evadeStarted = false;
+            CancelOverlay(true);
+            _currentMoveSpeed = 0f;
+            _nextRepositionTime = Mathf.Max(_nextRepositionTime, Time.time + Random.Range(0.7f, 1.3f));
+            if (_dead) return;
+
+            bool hasTarget = Time.time < _aggroUntil && TryResolveChaseTargetPosition(out _, out _, out _);
+            if (hasTarget && _simActive)
+            {
+                _mode = Mode.Chasing;
+                _chaseRepathTimer = 0f;
+                _stuckTimer = 0f;
+                _lastPosition = transform.position;
+                _nextAttackTime = Mathf.Max(_nextAttackTime, Time.time + (_evadeFromBackstab ? 0.25f : 0.12f));
+                _evadeFromBackstab = false;
+            }
+            else
+            {
+                EndChase();
+            }
+        }
+
+        private bool TryBeginReposition(Vector3 rawTarget)
+        {
+            if (_dead || !_simActive || _agent == null || !_agent.enabled || !_agent.isOnNavMesh) return false;
+            if (species != AnimalSpecies.Wolf && species != AnimalSpecies.Boar && species != AnimalSpecies.Bear) return false;
+            if (_mode != Mode.Chasing) return false;
+
+            Vector3 pos = transform.position;
+            Vector3 away = pos - rawTarget;
+            away.y = 0f;
+            float dist = away.magnitude;
+            if (dist < 0.2f)
+            {
+                away = -transform.forward;
+                away.y = 0f;
+                dist = 0.2f;
+            }
+            if (away.sqrMagnitude < 0.0004f) away = Vector3.back;
+            away = away.normalized;
+
+            float offsetMin, offsetMax, speedMin, speedMax, cooldownMin, cooldownMax;
+            switch (species)
+            {
+                case AnimalSpecies.Wolf:
+                    offsetMin = 1.2f; offsetMax = 1.8f; speedMin = 2.1f; speedMax = 2.7f;
+                    cooldownMin = 1.7f; cooldownMax = 2.8f; break;
+                case AnimalSpecies.Boar:
+                    offsetMin = 1.0f; offsetMax = 1.6f; speedMin = 1.8f; speedMax = 2.3f;
+                    cooldownMin = 1.9f; cooldownMax = 3.0f; break;
+                default:
+                    offsetMin = 0.8f; offsetMax = 1.3f; speedMin = 1.4f; speedMax = 1.8f;
+                    cooldownMin = 3.0f; cooldownMax = 4.8f; break;
+            }
+
+            float offset = Random.Range(offsetMin, offsetMax);
+            float speed = Random.Range(speedMin, speedMax);
+            float sideSign = Random.value < 0.5f ? -1f : 1f;
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                Vector3 toThreat = -away;
+                Vector3 tangent = Vector3.Cross(Vector3.up, toThreat) * sideSign;
+                float pushOut = Mathf.Max(0f, attackRange * 0.95f - dist) * 0.5f;
+                Vector3 desired = pos + tangent * offset + away * pushOut;
+                if (NavMesh.SamplePosition(desired, out NavMeshHit hit, 0.9f, _areaMask))
+                {
+                    float newDist = FlatDistance(hit.position, rawTarget);
+                    if (newDist >= attackRange * 0.8f && newDist <= 7.5f &&
+                        FlatDistance(hit.position, pos) > 0.45f &&
+                        NavMesh.CalculatePath(pos, hit.position, _areaMask, _path) &&
+                        _path.status == NavMeshPathStatus.PathComplete)
+                    {
+                        float pathLen = PathLength(_path);
+                        if (pathLen > 0.45f)
+                        {
+                            _mode = Mode.Repositioning;
+                            _repositionTimer = 0f;
+                            _repositionSpeed = speed;
+                            _repositionDuration = Mathf.Clamp(pathLen / Mathf.Max(0.1f, speed) + 0.25f, 0.35f, 1.6f);
+                            _nextRepositionTime = Time.time + Random.Range(cooldownMin, cooldownMax);
+                            _stuckTimer = 0f;
+                            _lastPosition = pos;
+                            CancelOverlay(true);
+                            // У медведя штатный stoppingDistance большой: на время бокового шага
+                            // уменьшаем его, чтобы он реально прошёл весь короткий отрезок.
+                            _agent.stoppingDistance = 0.15f;
+                            if (MoveTo(hit.position, speed))
+                                return true;
+                            _agent.stoppingDistance = _baseStoppingDistance;
+                            _mode = Mode.Chasing;
+                            _repositionSpeed = 0f;
+                            _currentMoveSpeed = 0f;
+                            StopAgent();
+                            return false;
+                        }
+                    }
+                }
+                sideSign = -sideSign;
+            }
+            _nextRepositionTime = Time.time + Random.Range(1.0f, 1.8f);
+            return false;
+        }
+
+        private void UpdateRepositioning(float dt)
+        {
+            if (!TryResolveChaseTargetPosition(out _, out _, out _) || Time.time >= _aggroUntil)
+            {
+                StopAgent();
+                _currentMoveSpeed = 0f;
+                _repositionSpeed = 0f;
+                EndChase();
+                return;
+            }
+
+            _repositionTimer += dt;
+            bool arrived = !_agent.pathPending &&
+                           (_agent.pathStatus != NavMeshPathStatus.PathComplete ||
+                            _agent.remainingDistance <= _agent.stoppingDistance + 0.12f);
+            if (arrived || _repositionTimer >= _repositionDuration || UpdateStuck(dt, 1.1f))
+            {
+                StopAgent();
+                if (_agent != null) _agent.stoppingDistance = _baseStoppingDistance;
+                _currentMoveSpeed = 0f;
+                _repositionSpeed = 0f;
+                _mode = Mode.Chasing;
+                _chaseRepathTimer = 0f;
+                _stuckTimer = 0f;
+                _lastPosition = transform.position;
+            }
+        }
+
+        private void UpdateBackstabTurn(float dt)
+        {
+            if (!_backstabTurnActive) return;
+            Vector3 dir = _backstabTurnTarget - transform.position;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.0004f)
+            {
+                _backstabTurnActive = false;
+                return;
+            }
+            Quaternion look = Quaternion.LookRotation(dir.normalized, Vector3.up);
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, look, _backstabTurnRate * dt);
+            if (Quaternion.Angle(transform.rotation, look) < 3f)
+                _backstabTurnActive = false;
+        }
+
         private void BeginPlayChase(AnimalWanderer cat)
         {
             if (cat == null || cat.IsDead || !cat.IsSimulationActive || cat.AreaMask != _areaMask) return;
             ResetWolfOrderState();
+            ResetEvasiveState();
             ClearTarget();
             _animalTarget = cat;
             _targetIsPlayer = false;
@@ -1742,6 +2533,12 @@ namespace Game.TestIsland
 
         private void EnsureChase(AnimalWanderer target, bool isPlayer, float duration)
         {
+            if (_mode == Mode.Evading || _mode == Mode.Repositioning)
+            {
+                if (_animalTarget == target && _targetIsPlayer == isPlayer)
+                    _aggroUntil = Mathf.Max(_aggroUntil, Time.time + duration);
+                return;
+            }
             if (_mode == Mode.Chasing || _mode == Mode.Attacking)
             {
                 if (_animalTarget == target && _targetIsPlayer == isPlayer)
@@ -1766,6 +2563,7 @@ namespace Game.TestIsland
             }
 
             ResetWolfOrderState();
+            ResetEvasiveState();
             ClearTarget();
             _animalTarget = isPlayer ? null : target;
             _targetIsPlayer = isPlayer;
@@ -1778,6 +2576,7 @@ namespace Game.TestIsland
             _stuckTimer = 0f;
             _pathFailCount = 0;
             _lastPosition = transform.position;
+            _nextRepositionTime = Time.time + Random.Range(0.9f, 1.8f);
             CancelOverlay(true);
         }
 
@@ -1788,6 +2587,7 @@ namespace Game.TestIsland
             if (killable != null && killable.IsDead) return;
 
             ResetWolfOrderState();
+            ResetEvasiveState();
             ClearTarget();
             _npcTarget = npc;
             _targetIsNpc = true;
@@ -1802,12 +2602,14 @@ namespace Game.TestIsland
             _stuckTimer = 0f;
             _pathFailCount = 0;
             _lastPosition = transform.position;
+            _nextRepositionTime = Time.time + Random.Range(0.9f, 1.8f);
             CancelOverlay(true);
         }
 
         private void EndChase()
         {
             ResetWolfOrderState();
+            ResetEvasiveState();
             ClearTarget();
             _isPlayChasing = false;
             if (species == AnimalSpecies.Bear)
@@ -1825,6 +2627,7 @@ namespace Game.TestIsland
 
         private void StartReturnHome()
         {
+            ResetEvasiveState();
             if (!NavMesh.SamplePosition(roamCenter, out NavMeshHit hit, Mathf.Min(roamRadius, 12f), _areaMask))
             {
                 BeginIdle(false, 0f);
@@ -1847,6 +2650,7 @@ namespace Game.TestIsland
         private void BeginFleeFrom(Vector3 threatPos, float duration, bool isPlayFlee)
         {
             if (!_simActive || _dead) return;
+            ResetEvasiveState();
             ClearTarget();
             _isPlayChasing = false;
             CancelOverlay(true);
@@ -1874,6 +2678,7 @@ namespace Game.TestIsland
             _returnHome = false;
             _stuckTimer = 0f;
             ResetWolfOrderState();
+            ResetEvasiveState();
             ClearTarget();
 
             if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
@@ -2036,13 +2841,13 @@ namespace Game.TestIsland
             _agent.ResetPath();
         }
 
-        private void FacePosition(Vector3 target, float dt)
+        private void FacePosition(Vector3 target, float dt, float rate = 540f)
         {
             Vector3 dir = target - transform.position;
             dir.y = 0f;
             if (dir.sqrMagnitude < 0.0004f) return;
             Quaternion look = Quaternion.LookRotation(dir, Vector3.up);
-            transform.rotation = Quaternion.RotateTowards(transform.rotation, look, 540f * Mathf.Max(0f, dt));
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, look, Mathf.Max(0f, rate) * Mathf.Max(0f, dt));
         }
 
         private bool UpdateStuck(float dt, float limit)
@@ -2153,19 +2958,20 @@ namespace Game.TestIsland
             _wolfRingRadius = 0f;
         }
 
-        private void PlayOverlay(string stateName, float duration, float fade)
+        private void PlayOverlay(string stateName, float duration, float fade, float playbackSpeed = 1f)
         {
             if (_animator == null) return;
             int hash = Animator.StringToHash(stateName);
             _overlayActive = true;
             _overlayHash = hash;
             _overlayUntil = Time.time + Mathf.Max(0.05f, duration);
-            _animator.speed = 1f;
+            _animator.speed = Mathf.Max(0.05f, playbackSpeed);
             _animator.CrossFadeInFixedTime(hash, Mathf.Max(0f, fade), 0, 0f);
         }
 
         private void CancelOverlay(bool returnToLocomotion)
         {
+            if (_animator != null) _animator.speed = 1f;
             if (!_overlayActive) return;
             _overlayActive = false;
             _overlayHash = 0;

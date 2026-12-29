@@ -122,6 +122,10 @@ namespace Game.RPG
         private int _combatBackHash;
         private int _strafeLeftHash;
         private int _strafeRightHash;
+        private int _attackMoveFwdHash;
+        private int _attackMoveBackHash;
+        private int _attackMoveLeftHash;
+        private int _attackMoveRightHash;
         private int _blockHash;
         private int _jumpHash;
         private int _fallHash;
@@ -224,6 +228,10 @@ namespace Game.RPG
             _combatBackHash = Animator.StringToHash("CombatBack");
             _strafeLeftHash = Animator.StringToHash("StrafeLeft");
             _strafeRightHash = Animator.StringToHash("StrafeRight");
+            _attackMoveFwdHash = Animator.StringToHash("AttackMoveFwd");
+            _attackMoveBackHash = Animator.StringToHash("AttackMoveBack");
+            _attackMoveLeftHash = Animator.StringToHash("AttackMoveLeft");
+            _attackMoveRightHash = Animator.StringToHash("AttackMoveRight");
             _blockHash = Animator.StringToHash("Block");
             _jumpHash = Animator.StringToHash("Jump");
             _fallHash = Animator.StringToHash("Fall");
@@ -840,10 +848,22 @@ namespace Game.RPG
             // Смерть — терминальное состояние
             if (_lock == AnimLock.Death) return;
 
+            // Во время удара верх тела играет AttackUpper, а ноги продолжают
+            // шагать по базовому слою с замедленной скоростью.
+            if (_lock == AnimLock.Attack)
+            {
+                _playingJump = false;
+                if (!controller.IsGrounded)
+                    CrossFade(_fallHash, 0.12f);
+                else
+                    ChooseAttackLocomotion(speed);
+                return;
+            }
+
             // Одноразовые/блокирующие состояния
             if (_lock != AnimLock.None)
             {
-                if (_lock == AnimLock.Attack || Time.time < _lockUntil) return;
+                if (Time.time < _lockUntil) return;
 
                 if (_lock == AnimLock.FallFlat)
                 {
@@ -920,6 +940,42 @@ namespace Game.RPG
             float target = moving ? 1f : 0f;
             _blockMoveLayerWeight = Mathf.MoveTowards(_blockMoveLayerWeight, target, Time.deltaTime * 8f);
             _animator.SetLayerWeight(_blockMoveLayerIndex, _blockMoveLayerWeight);
+        }
+
+        private void ChooseAttackLocomotion(float speed)
+        {
+            int target;
+            if (controller.IsCrouching)
+            {
+                target = speed > 0.15f ? _crouchWalkHash : _crouchIdleHash;
+            }
+            else
+            {
+                Vector2 input = controller.MoveInput;
+                bool hasInput = input.sqrMagnitude > 0.04f;
+                if (hasInput)
+                {
+                    float absX = Mathf.Abs(input.x);
+                    float absY = Mathf.Abs(input.y);
+                    if (absX > 0.25f && absX >= absY)
+                        target = input.x < 0f ? _attackMoveLeftHash : _attackMoveRightHash;
+                    else if (input.y < -0.25f)
+                        target = _attackMoveBackHash;
+                    else
+                        target = _attackMoveFwdHash;
+                }
+                else if (speed > 0.25f)
+                {
+                    target = _attackMoveFwdHash;
+                }
+                else
+                {
+                    target = _combatIdleHash;
+                }
+            }
+
+            SetAnimatorSpeed(1f);
+            CrossFade(target, 0.1f);
         }
 
         private void ChooseLocomotion(Vector3 localVel, float speed)
@@ -1151,10 +1207,7 @@ namespace Game.RPG
             if (_attackLayerIndex >= 0)
             {
                 if (!comboContinuation)
-                {
-                    _animator.CrossFadeInFixedTime(_combatIdleHash, AttackCrossFadeDuration, 0, 0f);
-                    _currentStateHash = _combatIdleHash;
-                }
+                    _currentStateHash = 0; // базовый слой подберёт шаг/стойку в Update
                 _animator.CrossFadeInFixedTime(_attackHashes[idx], AttackCrossFadeDuration, _attackLayerIndex, 0f);
             }
             else

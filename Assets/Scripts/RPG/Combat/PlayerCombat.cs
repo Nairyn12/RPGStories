@@ -47,6 +47,7 @@ namespace Game.RPG
         public bool IsBlocking { get; private set; }
         public bool IsInCombat => combatState != null && combatState.IsInCombat;
         public int CurrentComboIndex => _comboIndex;
+        public int AttackSerial { get; private set; }
         public WeaponItemSO CurrentWeapon => currentWeapon;
         public GameObject CurrentWeaponVisual => _weaponVisualInstance;
 
@@ -159,6 +160,7 @@ namespace Game.RPG
 
             IsBlocking = false;
             IsAttacking = true;
+            AttackSerial++;
             _comboIndex = comboIndex;
             _comboQueued = false;
             _attackTimer = 0f;
