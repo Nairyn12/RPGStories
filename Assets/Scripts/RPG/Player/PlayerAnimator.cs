@@ -96,9 +96,12 @@ namespace Game.RPG
         private float _locomotionGroundOffset;
         private readonly RaycastHit[] _footIkHits = new RaycastHit[8];
 
-        // Бег с оружием: выпрямленная рука с мечом внизу у бедра, чтобы клинок
-        // не проходил через голову на махе беговой анимации.
+        // Бег с оружием: мягко разжимаем локоть и гасим замах руки с оружием
+        // вверх/к голове, сохраняя саму беговую анимацию и хват оружия.
         private const float WeaponRunArmBlendDuration = 0.12f;
+        private const float WeaponRunElbowExtend = 0.10f;
+        private const float WeaponRunRaiseDamp = 0.35f;
+        private const float WeaponRunInwardDamp = 0.55f;
         private Transform _rightUpperArm;
         private Transform _rightLowerArm;
         private Transform _rightHand;
@@ -529,15 +532,53 @@ namespace Game.RPG
                               Vector3.Distance(_rightLowerArm.position, _rightHand.position);
             if (armLength < 0.05f) return;
 
-            // Рука почти полностью выпрямлена вниз-вперёд-вправо, кисть у бедра.
-            Vector3 handDir = (rootRight * 0.16f - rootUp * 0.96f + rootForward * 0.12f).normalized;
-            Vector3 targetPos = _rightUpperArm.position + handDir * (armLength * 0.97f);
+            Vector3 shoulder = _rightUpperArm.position;
+            Vector3 offset = _rightHand.position - shoulder;
+            float x = Vector3.Dot(offset, rootRight);
+            float y = offset.y;
+            float z = Vector3.Dot(offset, rootForward);
 
-            // Клинок направлен вниз-вперёд, в стороне от корпуса и головы.
-            Vector3 wantedBladeDir = (rootForward * 0.52f + rootRight * 0.12f - rootUp * 0.84f).normalized;
-            Quaternion animatedRot = _rightHand.rotation;
-            Vector3 currentBladeDir = animatedRot * _weaponBladeLocal;
-            Quaternion targetRot = Quaternion.FromToRotation(currentBladeDir, wantedBladeDir) * animatedRot;
+            // 1) Гасим замах вверх (к голове) и заведение кисти внутрь к центру корпуса,
+            //    но оставляем естественный мах вперёд-назад от беговой анимации.
+            y = y > 0f ? y * WeaponRunRaiseDamp : y * 0.92f;
+            if (x < 0.03f)
+                x = Mathf.Lerp(x, 0.03f, WeaponRunInwardDamp);
+
+            Vector3 adjusted = rootRight * x + Vector3.up * y + rootForward * z;
+            float currentDist = adjusted.magnitude;
+            if (currentDist < 0.001f) return;
+
+            // 2) Слегка разжимаем локоть: немного удлиняем руку, не выпрямляя её до конца.
+            float extendedDist = Mathf.Min(armLength * 0.96f, currentDist + armLength * WeaponRunElbowExtend);
+            Vector3 targetPos = shoulder + adjusted * (extendedDist / currentDist);
+
+            // 3) Страховка: если кисть всё же подошла близко к голове, мягко отводим её
+            //    вниз-вправо, чтобы клинок не прошёл через голову.
+            if (_head != null)
+            {
+                Vector3 headPos = _head.position;
+                Vector3 toHead = targetPos - headPos;
+                const float minHandClearance = 0.46f;
+                if (toHead.sqrMagnitude < minHandClearance * minHandClearance)
+                {
+                    Vector3 fallback = (rootRight * 0.7f - rootUp * 0.65f + rootForward * 0.15f).normalized;
+                    Vector3 away = toHead.sqrMagnitude > 0.0001f ? toHead.normalized : fallback;
+                    Vector3 pushDir = (away + fallback * 0.75f).normalized;
+                    if (pushDir.sqrMagnitude < 0.0001f) pushDir = fallback;
+                    targetPos = headPos + pushDir * minHandClearance;
+                    Vector3 fromShoulder = targetPos - shoulder;
+                    float maxReach = armLength * 0.96f;
+                    if (fromShoulder.sqrMagnitude > maxReach * maxReach)
+                        targetPos = shoulder + fromShoulder.normalized * maxReach;
+                }
+            }
+
+            // 3) Доворачиваем кисть минимальным поворотом, чтобы клинок смотрел
+            //    вниз-вперёд-вправо и на махе не заходил в голову. Сама рука
+            //    продолжает двигаться по беговой анимации.
+            Vector3 animatedBladeDir = _rightHand.rotation * _weaponBladeLocal;
+            Vector3 safeBladeDir = (rootForward * 0.50f + rootRight * 0.18f - rootUp * 0.85f).normalized;
+            Quaternion targetRot = Quaternion.FromToRotation(animatedBladeDir, safeBladeDir) * _rightHand.rotation;
 
             _animator.SetIKPosition(AvatarIKGoal.RightHand, targetPos);
             _animator.SetIKRotation(AvatarIKGoal.RightHand, targetRot);
