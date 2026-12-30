@@ -28,6 +28,7 @@ namespace Game.RPG
         private Animator _animator;
         private Transform _playerRoot;
         private Transform _hips;
+        private Transform _chest;
 
         private readonly List<HolsterEntry> _entries = new List<HolsterEntry>();
         private readonly List<DesiredEntry> _desired = new List<DesiredEntry>();
@@ -56,20 +57,35 @@ namespace Game.RPG
                 HolsterEntry entry = _entries[i];
                 if (entry == null || entry.Visual == null || entry.Weapon == null) continue;
 
-                bool inHand = _combat.IsCurrentWeaponInHand && _combat.CurrentWeapon == entry.Weapon;
-                bool shouldBeActive = !inHand;
+                bool backMounted = WeaponHolsterPose.UsesBackMount(entry.Weapon);
+                bool inHand = !backMounted && _combat.IsCurrentWeaponInHand && _combat.CurrentWeapon == entry.Weapon;
+                bool shouldBeActive = backMounted || !inHand;
                 if (entry.Visual.activeSelf != shouldBeActive)
                     entry.Visual.SetActive(shouldBeActive);
 
-                if (inHand) continue;
+                if (shouldBeActive == false) continue;
 
-                WeaponHolsterPose.GetPose(
-                    entry.Weapon.AttackStyle,
-                    _playerRoot,
-                    _hips,
-                    entry.StyleIndex,
-                    out Vector3 position,
-                    out Quaternion rotation);
+                Vector3 position;
+                Quaternion rotation;
+                if (backMounted)
+                {
+                    WeaponHolsterPose.GetBackPose(
+                        _playerRoot,
+                        _chest,
+                        entry.Visual.transform.localScale,
+                        out position,
+                        out rotation);
+                }
+                else
+                {
+                    WeaponHolsterPose.GetPose(
+                        entry.Weapon.AttackStyle,
+                        _playerRoot,
+                        _hips,
+                        entry.StyleIndex,
+                        out position,
+                        out rotation);
+                }
                 entry.Visual.transform.SetPositionAndRotation(position, rotation);
             }
         }
@@ -99,7 +115,11 @@ namespace Game.RPG
                     }
                 }
                 if (_hips == null && _animator != null)
+                {
                     _hips = _animator.GetBoneTransform(HumanBodyBones.Hips);
+                    _chest = _animator.GetBoneTransform(HumanBodyBones.UpperChest);
+                    if (_chest == null) _chest = _animator.GetBoneTransform(HumanBodyBones.Chest);
+                }
                 if (_hips == null && _playerRoot != null)
                 {
                     foreach (Transform t in _playerRoot.GetComponentsInChildren<Transform>(true))
@@ -107,6 +127,18 @@ namespace Game.RPG
                         if (t.name == "mixamorig:Hips" && t.gameObject.activeInHierarchy)
                         {
                             _hips = t;
+                            break;
+                        }
+                    }
+                }
+                if (_chest == null && _playerRoot != null)
+                {
+                    foreach (Transform t in _playerRoot.GetComponentsInChildren<Transform>(true))
+                    {
+                        if ((t.name == "mixamorig:Spine2" || t.name == "mixamorig:Spine1") &&
+                            t.gameObject.activeInHierarchy)
+                        {
+                            _chest = t;
                             break;
                         }
                     }
@@ -132,6 +164,8 @@ namespace Game.RPG
                     collider.enabled = false;
                 foreach (Rigidbody body in instance.GetComponentsInChildren<Rigidbody>(true))
                     Destroy(body);
+                foreach (Animator animator in instance.GetComponentsInChildren<Animator>(true))
+                    animator.enabled = false;
 
                 Transform visualTransform = instance.transform;
                 Vector3 scale = desired.Weapon.HandLocalScale;
@@ -162,7 +196,8 @@ namespace Game.RPG
             {
                 PlayerInventory.InventorySlot slot = slots[i];
                 if (slot == null || slot.HotbarIndex < 0) continue;
-                if (slot.Item is WeaponItemSO hotbarWeapon)
+                if (slot.Item is WeaponItemSO hotbarWeapon &&
+                    !WeaponHolsterPose.UsesBackMount(hotbarWeapon))
                     TryAddDesired(hotbarWeapon);
             }
         }
@@ -179,6 +214,7 @@ namespace Game.RPG
             for (int i = 0; i < _desired.Count; i++)
             {
                 if (_desired[i].Weapon != null &&
+                    (WeaponHolsterPose.UsesBackMount(_desired[i].Weapon) == WeaponHolsterPose.UsesBackMount(weapon)) &&
                     _desired[i].Weapon.AttackStyle == weapon.AttackStyle)
                     styleIndex++;
             }

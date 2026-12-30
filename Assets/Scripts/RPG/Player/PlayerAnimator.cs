@@ -133,6 +133,8 @@ namespace Game.RPG
         private float _knifeAttackStartTime;
         private Vector3 _knifeAttackForward = Vector3.forward;
         private Vector3 _knifeAttackRight = Vector3.right;
+        private bool _knifeAttackMoving;
+        private float _knifeAttackBodyOffset;
         private const float KnifeAttackStepLength = 0.17f;
         private const float KnifeAttackLeftTurnoutDegrees = 11f;
 
@@ -362,6 +364,8 @@ namespace Game.RPG
             _weaponBladeLocal = Vector3.zero;
             _weaponActionActive = false;
             _knifeAttackActive = false;
+            _knifeAttackMoving = false;
+            _knifeAttackBodyOffset = 0f;
             _idleFootFlatWeight = 0f;
             _locomotionGroundOffset = 0f;
             transform.localPosition = _baseLocalPosition;
@@ -488,7 +492,20 @@ namespace Game.RPG
             }
 
             float totalGroundOffset = _appliedVisualOffsetY + (_visualRootMotionActive ? 0f : _locomotionGroundOffset);
-            transform.localPosition = _baseLocalPosition + Vector3.up * totalGroundOffset;
+            Vector3 bodyOffset = Vector3.zero;
+            if (_knifeAttackActive && _knifeAttackBodyOffset > 0.0001f)
+            {
+                Vector3 forward = _knifeAttackForward;
+                if (transform.parent != null)
+                    forward = transform.parent.InverseTransformDirection(forward);
+                forward.y = 0f;
+                if (forward.sqrMagnitude > 0.0001f)
+                {
+                    forward.Normalize();
+                    bodyOffset = forward * _knifeAttackBodyOffset;
+                }
+            }
+            transform.localPosition = _baseLocalPosition + Vector3.up * totalGroundOffset + bodyOffset;
             transform.localRotation = _baseLocalRotation * Quaternion.Euler(0f, _appliedAttackYaw, 0f);
             ApplyCrouchUprightFix();
             // Поворот стоп делаем после Animator/IK: цель IK-поворота для стоп
@@ -538,7 +555,7 @@ namespace Game.RPG
                 _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
             }
 
-            if (_knifeAttackActive)
+            if (_knifeAttackActive && !_knifeAttackMoving)
             {
                 ApplyKnifeAttackLegIK();
                 return;
@@ -795,17 +812,10 @@ namespace Game.RPG
             }
         }
 
-        private void ApplyKnifeAttackLegIK()
+        private static float EvaluateKnifeStep(float progress, out float lift)
         {
-            if (_rightFoot == null || _leftFoot == null) return;
-            float progress = Mathf.Clamp01((Time.time - _knifeAttackStartTime) / KnifeAttackDuration);
-            Vector3 rootForward = _knifeAttackForward.sqrMagnitude > 0.0001f
-                ? _knifeAttackForward
-                : transform.forward;
-
-            // Небольшой шаг правой ногой вперёд на выпаде и возврат обратно.
             float step = 0f;
-            float lift = 0f;
+            lift = 0f;
             if (progress >= 0.16f && progress < 0.48f)
             {
                 float k = Smooth01((progress - 0.16f) / 0.32f);
@@ -822,11 +832,64 @@ namespace Game.RPG
                 step = 1f - k;
                 lift = Mathf.Sin(k * Mathf.PI) * 0.065f;
             }
+            return step;
+        }
+
+        // Тело догоняет шагнувшую правую ногу и затем возвращается обратно.
+        private static float EvaluateKnifeBodyStep(float progress)
+        {
+            if (progress >= 0.30f && progress < 0.58f)
+                return Smooth01((progress - 0.30f) / 0.28f);
+            if (progress >= 0.58f && progress < 0.68f)
+                return 1f;
+            if (progress >= 0.70f && progress < 0.98f)
+                return 1f - Smooth01((progress - 0.70f) / 0.28f);
+            return 0f;
+        }
+
+        private void UpdateKnifeAttackPose(float speed)
+        {
+            if (!_knifeAttackActive)
+            {
+                _knifeAttackMoving = false;
+                _knifeAttackBodyOffset = 0f;
+                return;
+            }
+
+            bool movingNow = controller != null &&
+                             (controller.MoveInput.sqrMagnitude > 0.04f || speed > 0.35f);
+            if (movingNow)
+                _knifeAttackMoving = true;
+
+            if (_knifeAttackMoving)
+            {
+                _knifeAttackBodyOffset = 0f;
+                return;
+            }
+
+            float progress = Mathf.Clamp01((Time.time - _knifeAttackStartTime) / KnifeAttackDuration);
+            _knifeAttackBodyOffset = KnifeAttackStepLength * EvaluateKnifeBodyStep(progress);
+        }
+
+        private void ApplyKnifeAttackLegIK()
+        {
+            if (_rightFoot == null || _leftFoot == null) return;
+            float progress = Mathf.Clamp01((Time.time - _knifeAttackStartTime) / KnifeAttackDuration);
+            Vector3 rootForward = _knifeAttackForward.sqrMagnitude > 0.0001f
+                ? _knifeAttackForward
+                : transform.forward;
+
+            // Небольшой шаг правой ногой вперёд на выпаде и возврат обратно.
+            float step = EvaluateKnifeStep(progress, out float lift);
+
+            // Body offset применяется в LateUpdate к визуальной модели, поэтому
+            // компенсируем его в IK-целях, чтобы опорная нога осталась на месте.
+            float bodyOffset = _knifeAttackMoving ? 0f : _knifeAttackBodyOffset;
 
             Vector3 rightFootBasePos = _rightFoot.position;
             Quaternion rightFootBaseRot = _rightFoot.rotation;
             Vector3 rightFootTarget = rightFootBasePos
-                + rootForward * (KnifeAttackStepLength * step)
+                + rootForward * (KnifeAttackStepLength * step - bodyOffset)
                 + Vector3.up * lift;
             _animator.SetIKPosition(AvatarIKGoal.RightFoot, rightFootTarget);
             _animator.SetIKRotation(AvatarIKGoal.RightFoot, rightFootBaseRot);
@@ -838,7 +901,8 @@ namespace Game.RPG
             Quaternion leftFootBaseRot = _leftFoot.rotation;
             float turnout = KnifeAttackLeftTurnoutDegrees * step;
             Quaternion leftFootTargetRot = Quaternion.AngleAxis(-turnout, Vector3.up) * leftFootBaseRot;
-            _animator.SetIKPosition(AvatarIKGoal.LeftFoot, leftFootBasePos);
+            Vector3 leftFootTarget = leftFootBasePos - rootForward * bodyOffset;
+            _animator.SetIKPosition(AvatarIKGoal.LeftFoot, leftFootTarget);
             _animator.SetIKRotation(AvatarIKGoal.LeftFoot, leftFootTargetRot);
             _animator.SetIKPositionWeight(AvatarIKGoal.LeftFoot, 1f);
             _animator.SetIKRotationWeight(AvatarIKGoal.LeftFoot, step > 0.001f ? 1f : 0f);
@@ -1418,6 +1482,7 @@ namespace Game.RPG
             float speed = horizontal.magnitude;
 
             UpdateCrouchWalkCycle(speed);
+            UpdateKnifeAttackPose(speed);
 
             // Параметры (оставлены для просмотра/расширения контроллера)
             _animator.SetFloat(_speedHash, speed, 0.08f, Time.deltaTime);
@@ -1770,6 +1835,8 @@ namespace Game.RPG
             _weaponActionActive = false;
             _weaponActionDuration = 0f;
             _knifeAttackActive = false;
+            _knifeAttackMoving = false;
+            _knifeAttackBodyOffset = 0f;
 
             transform.localPosition = _baseLocalPosition;
             transform.localRotation = _baseLocalRotation;
@@ -1824,6 +1891,14 @@ namespace Game.RPG
                 _knifeAttackActive = true;
                 _knifeAttackStartTime = Time.time;
                 GetPlayerAxes(out _knifeAttackForward, out _knifeAttackRight);
+                _knifeAttackMoving = controller != null && controller.MoveInput.sqrMagnitude > 0.04f;
+                if (!_knifeAttackMoving && rb != null)
+                {
+                    Vector3 planar = rb.linearVelocity;
+                    planar.y = 0f;
+                    _knifeAttackMoving = planar.sqrMagnitude > 0.1225f;
+                }
+                _knifeAttackBodyOffset = 0f;
                 return;
             }
 
@@ -1843,6 +1918,8 @@ namespace Game.RPG
         public void StopAttack()
         {
             _knifeAttackActive = false;
+            _knifeAttackMoving = false;
+            _knifeAttackBodyOffset = 0f;
             if (_lock == AnimLock.Attack)
             {
                 _lock = AnimLock.None;

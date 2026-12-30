@@ -176,10 +176,16 @@ namespace Game.RPG
         private bool CanStartWeaponAction()
         {
             if (playerController == null || currentWeapon == null) return false;
+            if (IsRangedWeapon(currentWeapon)) return false;
             if (playerController.IsDead || playerController.IsRolling || playerController.IsRecovering ||
                 playerController.IsStunned || playerController.IsLanding || !playerController.IsGrounded)
                 return false;
             return true;
+        }
+
+        private static bool IsRangedWeapon(WeaponItemSO weapon)
+        {
+            return weapon != null && weapon.Grip == WeaponGrip.Ranged;
         }
 
         private void OnAttackPerformed(InputAction.CallbackContext ctx)
@@ -193,6 +199,8 @@ namespace Game.RPG
             if (!playerController.IsGrounded) return;
 
             if (IsWeaponActionInProgress) return;
+            // Лук носится за спиной и пока не имеет анимаций стрельбы/доставания.
+            if (IsRangedWeapon(currentWeapon)) return;
 
             // Пока оружие на бедре, первый клик только достаёт его.
             if (currentWeapon != null && !IsWeaponDrawn)
@@ -228,6 +236,7 @@ namespace Game.RPG
                 return;
 
             if (IsWeaponActionInProgress) return;
+            if (IsRangedWeapon(currentWeapon)) return;
 
             // ПКМ, пока оружие на бедре, тоже сначала только достаёт оружие.
             if (currentWeapon != null && !IsWeaponDrawn)
@@ -253,6 +262,7 @@ namespace Game.RPG
         private void StartWeaponAction(WeaponAction action)
         {
             if (playerController == null || currentWeapon == null) return;
+            if (IsRangedWeapon(currentWeapon)) return;
             if (action == WeaponAction.Draw && IsWeaponDrawn) return;
             if (action == WeaponAction.Sheathe && !IsWeaponDrawn) return;
 
@@ -339,6 +349,7 @@ namespace Game.RPG
                 playerController.IsStunned || playerController.IsLanding || !playerController.IsGrounded)
                 return false;
             if (IsWeaponActionInProgress) return false;
+            if (IsRangedWeapon(currentWeapon)) return false;
 
             if (comboIndex < 0) comboIndex = 0;
             int maxHits = Mathf.Clamp(maxComboHits, 1, 5);

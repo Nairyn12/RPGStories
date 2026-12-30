@@ -447,15 +447,6 @@ namespace Game.RPG
                 return;
             }
 
-            // Удар ножом — строго на месте: шаг делает только правая нога,
-            // корень персонажа не скользит и не меняет направление удара.
-            if (playerCombat != null && playerCombat.IsKnifeAttacking)
-            {
-                IsSprinting = false;
-                _rb.linearVelocity = new Vector3(0f, _rb.linearVelocity.y, 0f);
-                return;
-            }
-
             Vector3 camForward = cameraTransform ? cameraTransform.forward : Vector3.forward;
             Vector3 camRight = cameraTransform ? cameraTransform.right : Vector3.right;
             camForward.y = 0f; camRight.y = 0f;
@@ -502,8 +493,10 @@ namespace Game.RPG
         {
             if (IsDead || _isRolling) return;
 
-            // Во время выпада ножом не разворачиваем корпус вслед за камерой.
-            if (playerCombat != null && playerCombat.IsKnifeAttacking) return;
+            // Стоячий выпад ножом не разворачиваем вслед за камерой, чтобы
+            // направление удара и шага не менялось. На ходу — как с мечом.
+            if (playerCombat != null && playerCombat.IsKnifeAttacking &&
+                _moveInput.sqrMagnitude <= 0.04f) return;
 
             if (combatState != null && combatState.IsInCombat)
             {
