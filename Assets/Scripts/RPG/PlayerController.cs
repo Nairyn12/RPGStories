@@ -181,7 +181,7 @@ namespace Game.RPG
                 if (hovered == null || hovered.Slot == null || hovered.Slot.Item == null)
                     return;
 
-                if (!hovered.Slot.Item.CanBeInHotbar)
+                if (!inventory.CanPlaceInHotbar(hovered.Slot.Item))
                 {
                     if (ModalManager.Instance != null)
                         ModalManager.Instance.ShowToast(

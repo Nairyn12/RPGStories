@@ -24,6 +24,10 @@ namespace Game.RPG
         private Transform _mixamoRoot;
         private Transform _alphaSurfaceTransform;
         private SkinnedMeshRenderer _alphaSurface;
+        private Mesh _alphaSourceMesh;
+        private Bounds _alphaSourceLocalBounds;
+        private int[] _alphaTriangleHideMask;
+        private readonly Dictionary<int, Mesh> _alphaMaskMeshes = new Dictionary<int, Mesh>();
         private readonly List<Renderer> _alphaRenderers = new List<Renderer>();
         private readonly Dictionary<string, Transform> _mixamoBones = new Dictionary<string, Transform>();
         private readonly Dictionary<string, Matrix4x4> _alphaBindposes = new Dictionary<string, Matrix4x4>();
@@ -77,8 +81,17 @@ namespace Game.RPG
 
             // Базовая модель игрока (Mixamo/Alpha) всегда остаётся видимой и
             // анимируется своим Animator-ом. Одежда лишь надевается поверх неё
-            // и следует за теми же костями.
+            // и следует за теми же костями. Участки тела, закрытые одеждой,
+            // отключаются в копии меша Alpha, чтобы ткань не просвечивала и
+            // не приходилось раздувать одежду.
             SetAlphaVisible(true);
+
+            int alphaMask = 0;
+            if (bodyPrefab != null) alphaMask |= MaskShirt;
+            if (pantsPrefab != null) alphaMask |= MaskPants;
+            if (glovesPrefab != null) alphaMask |= MaskGloves;
+            if (bootsPrefab != null) alphaMask |= MaskBoots;
+            ApplyAlphaMask(alphaMask);
 
             bool hasAnyClothing = bodyPrefab != null || pantsPrefab != null ||
                                   glovesPrefab != null || bootsPrefab != null || helmetPrefab != null;
@@ -133,6 +146,8 @@ namespace Game.RPG
             }
             if (_alphaSurface == null || _alphaSurface.sharedMesh == null) return false;
 
+            _alphaSourceMesh = _alphaSurface.sharedMesh;
+            _alphaSourceLocalBounds = _alphaSurface.localBounds;
             Transform[] bones = _alphaSurface.bones;
             Matrix4x4[] bindposes = _alphaSurface.sharedMesh.bindposes;
             int count = Mathf.Min(bones.Length, bindposes.Length);
@@ -177,10 +192,133 @@ namespace Game.RPG
             return new InventorySlotData { Item = invSlot.Item };
         }
 
+        private const int MaskShirt = 1;
+        private const int MaskPants = 2;
+        private const int MaskGloves = 4;
+        private const int MaskBoots = 8;
+
+        // Границы скрытия участков тела Alpha под одеждой (в rest-координатах
+        // Alpha, T-поза): края одежды перекрывают срез с запасом.
+        private const float SleeveHideCutX = 0.35f;
+        private const float GauntletHideCutX = 0.60f;
+        private const float PantsHemHideCutY = 0.15f;
+        private const float BootTopHideCutY = 0.24f;
+
         private void SetAlphaVisible(bool visible)
         {
             for (int i = 0; i < _alphaRenderers.Count; i++)
                 if (_alphaRenderers[i] != null) _alphaRenderers[i].enabled = visible;
+        }
+
+        private void ApplyAlphaMask(int mask)
+        {
+            if (_alphaSurface == null || _alphaSourceMesh == null) return;
+            if (mask == 0)
+            {
+                _alphaSurface.sharedMesh = _alphaSourceMesh;
+                _alphaSurface.localBounds = _alphaSourceLocalBounds;
+                return;
+            }
+
+            Mesh masked = GetAlphaMaskedMesh(mask);
+            if (masked == null) return;
+            _alphaSurface.sharedMesh = masked;
+            _alphaSurface.localBounds = masked.bounds;
+        }
+
+        private Mesh GetAlphaMaskedMesh(int mask)
+        {
+            Mesh cached;
+            if (_alphaMaskMeshes.TryGetValue(mask, out cached)) return cached;
+            BuildAlphaTriangleMasks();
+            if (_alphaTriangleHideMask == null) return null;
+
+            int[] sourceTriangles = _alphaSourceMesh.triangles;
+            int triangleCount = _alphaTriangleHideMask.Length;
+            var kept = new List<int>(sourceTriangles.Length);
+            for (int t = 0; t < triangleCount; t++)
+            {
+                if ((_alphaTriangleHideMask[t] & mask) != 0) continue;
+                kept.Add(sourceTriangles[t * 3]);
+                kept.Add(sourceTriangles[t * 3 + 1]);
+                kept.Add(sourceTriangles[t * 3 + 2]);
+            }
+
+            Mesh copy = Instantiate(_alphaSourceMesh);
+            copy.SetTriangles(kept, 0);
+            copy.RecalculateBounds();
+            _alphaMaskMeshes[mask] = copy;
+            _createdMeshes.Add(copy);
+            return copy;
+        }
+
+        private void BuildAlphaTriangleMasks()
+        {
+            if (_alphaTriangleHideMask != null) return;
+            int[] triangles = _alphaSourceMesh.triangles;
+            int triangleCount = triangles.Length / 3;
+            _alphaTriangleHideMask = new int[triangleCount];
+            if (!_alphaSourceMesh.isReadable || _alphaSurface.bones == null)
+            {
+                Debug.LogWarning("[EquipmentVisuals] Меш Alpha недоступен для чтения — маскирование тела отключено.");
+                return;
+            }
+
+            Vector3[] verts = _alphaSourceMesh.vertices;
+            BoneWeight[] weights = _alphaSourceMesh.boneWeights;
+            Transform[] bones = _alphaSurface.bones;
+            if (weights.Length != verts.Length || verts.Length == 0) return;
+
+            float[] boneSums = new float[bones.Length];
+            for (int t = 0; t < triangleCount; t++)
+            {
+                for (int b = 0; b < bones.Length; b++) boneSums[b] = 0f;
+                Vector3 centroid = Vector3.zero;
+                for (int k = 0; k < 3; k++)
+                {
+                    int vi = triangles[t * 3 + k];
+                    centroid += verts[vi];
+                    BoneWeight w = weights[vi];
+                    if (w.weight0 > 0f && w.boneIndex0 >= 0 && w.boneIndex0 < bones.Length) boneSums[w.boneIndex0] += w.weight0;
+                    if (w.weight1 > 0f && w.boneIndex1 >= 0 && w.boneIndex1 < bones.Length) boneSums[w.boneIndex1] += w.weight1;
+                    if (w.weight2 > 0f && w.boneIndex2 >= 0 && w.boneIndex2 < bones.Length) boneSums[w.boneIndex2] += w.weight2;
+                    if (w.weight3 > 0f && w.boneIndex3 >= 0 && w.boneIndex3 < bones.Length) boneSums[w.boneIndex3] += w.weight3;
+                }
+                centroid /= 3f;
+
+                int bestBone = 0;
+                float bestWeight = -1f;
+                for (int b = 0; b < bones.Length; b++)
+                {
+                    if (boneSums[b] > bestWeight) { bestWeight = boneSums[b]; bestBone = b; }
+                }
+                string boneName = bones[bestBone] != null ? bones[bestBone].name : "";
+                float ax = Mathf.Abs(centroid.x);
+                int hide = 0;
+
+                bool isSpine = boneName == "mixamorig:Spine" || boneName == "mixamorig:Spine1" || boneName == "mixamorig:Spine2";
+                bool isHips = boneName == "mixamorig:Hips";
+                bool isShoulderOrArm = boneName == "mixamorig:LeftShoulder" || boneName == "mixamorig:RightShoulder" ||
+                                       boneName == "mixamorig:LeftArm" || boneName == "mixamorig:RightArm";
+                bool isForeArmOrHand = boneName.Contains("ForeArm") || boneName.Contains("Hand");
+                bool isUpLeg = boneName == "mixamorig:LeftUpLeg" || boneName == "mixamorig:RightUpLeg";
+                bool isLeg = boneName == "mixamorig:LeftLeg" || boneName == "mixamorig:RightLeg";
+                bool isFoot = boneName == "mixamorig:LeftFoot" || boneName == "mixamorig:RightFoot" ||
+                              boneName == "mixamorig:LeftToeBase" || boneName == "mixamorig:RightToeBase";
+
+                if (isSpine) hide |= MaskShirt;
+                if (isHips) hide |= MaskShirt | MaskPants;
+                if (isShoulderOrArm && ax < SleeveHideCutX) hide |= MaskShirt;
+                if ((isShoulderOrArm || isForeArmOrHand) && ax > GauntletHideCutX) hide |= MaskGloves;
+                if (isUpLeg || isLeg)
+                {
+                    if (centroid.y > PantsHemHideCutY) hide |= MaskPants;
+                    if (isLeg && centroid.y < BootTopHideCutY) hide |= MaskBoots;
+                }
+                if (isFoot) hide |= MaskBoots;
+
+                _alphaTriangleHideMask[t] = hide;
+            }
         }
 
         private void ClearActiveVisuals()
@@ -251,27 +389,57 @@ namespace Game.RPG
 
         private static FitSettings GetFitSettings(string prefabName)
         {
-            // Подгонка под более крупную комплекцию Mixamo/Alpha: Polytope-одежда
-            // на нём сидит узковато и сдвинута назад, поэтому немного расширяем
-            // её по бокам/глубине и раздвигаем вперёд. Нижняя часть куртки
-            // (полы) раздувается сильнее, чтобы штаны не пробивали ткань.
+            // Одежда Polytope уже подогнана под человеческий скелет; раньше её
+            // приходилось сильно раздувать, чтобы она перекрывала тело Alpha.
+            // Теперь закрытые одеждой участки Alpha отключаются, поэтому
+            // оставляем почти исходный объём (рубаху делаем чуть уже).
             switch (prefabName)
             {
                 case "PT_Male_Armor_cloth_00_body":
-                    return new FitSettings(new Vector3(0f, 0.005f, 0.025f), new Vector3(1.15f, 1.10f, 1.34f), 0.062f);
+                    return new FitSettings(new Vector3(0f, 0f, 0.005f), new Vector3(0.95f, 1f, 1f), 0.006f);
                 case "PT_Male_Armor_cloth_00_legs":
-                    return new FitSettings(new Vector3(0f, 0.04f, 0.004f), new Vector3(1.38f, 1.12f, 1.54f), 0.060f);
+                    return new FitSettings(new Vector3(0f, 0.005f, 0f), new Vector3(1f, 1f, 1f), 0.006f);
                 case "PT_Male_Armor_cloth_00_boots":
-                    return new FitSettings(new Vector3(0f, 0.01f, 0.02f), new Vector3(1.20f, 1.12f, 1.20f), 0.030f);
+                    return new FitSettings(Vector3.zero, Vector3.one, 0.006f);
                 case "PT_Male_Armor_cloth_00_gauntlets":
-                    return new FitSettings(new Vector3(0f, 0f, 0.03f), new Vector3(1.03f, 1.12f, 1.34f), 0.040f);
+                    return new FitSettings(Vector3.zero, Vector3.one, 0.006f);
                 case "PT_Male_Armor_05_C_body":
-                    return new FitSettings(new Vector3(0f, 0.005f, 0.02f), new Vector3(1.13f, 1.07f, 1.26f), 0.048f,
-                        0.03f, 1.02f, 0.72f);
+                    return new FitSettings(new Vector3(0f, 0f, 0.005f), new Vector3(0.98f, 1f, 1f), 0.008f);
                 case "PT_Male_Armor_05_C_helmet":
-                    return new FitSettings(new Vector3(0f, 0f, 0.005f), new Vector3(1.10f, 1.05f, 1.08f), 0.015f);
+                    return new FitSettings(Vector3.zero, Vector3.one, 0.006f);
                 default:
-                    return new FitSettings(Vector3.zero, Vector3.one, 0.01f);
+                    return new FitSettings(Vector3.zero, Vector3.one, 0.006f);
+            }
+        }
+
+        /// <summary>
+        /// В меше рубахи Polytope есть готовые руки/кисти из тела Polytope
+        /// (треугольники со «скиновым» UV-свотчем). Убираем их, чтобы на
+        /// персонаже оставались только его собственные руки Mixamo, а от
+        /// рубахи шли лишь торс, подол и короткие рукава.
+        /// </summary>
+        private static void StripShirtForeignArms(Mesh mesh)
+        {
+            Vector2[] uv = mesh.uv;
+            Vector3[] verts = mesh.vertices;
+            int[] tris = mesh.triangles;
+            if (uv == null || uv.Length == 0 || verts == null || tris == null || tris.Length == 0) return;
+            var kept = new List<int>(tris.Length);
+            for (int t = 0; t < tris.Length; t += 3)
+            {
+                int i0 = tris[t], i1 = tris[t + 1], i2 = tris[t + 2];
+                Vector2 u0 = uv[i0], u1 = uv[i1], u2 = uv[i2];
+                Vector2 uc = (u0 + u1 + u2) / 3f;
+                float cx = (verts[i0].x + verts[i1].x + verts[i2].x) / 3f;
+                bool skinSwatch = uc.x < 0.06f && uc.y < 0.08f;
+                bool beyondSleeve = Mathf.Abs(cx) > 0.45f;
+                if (skinSwatch || beyondSleeve) continue;
+                kept.Add(i0); kept.Add(i1); kept.Add(i2);
+            }
+            if (kept.Count != tris.Length)
+            {
+                mesh.SetTriangles(kept, 0);
+                mesh.RecalculateBounds();
             }
         }
 
@@ -294,6 +462,8 @@ namespace Game.RPG
             if (!_remappedMeshes.TryGetValue(sourceMesh, out remapped))
             {
                 remapped = Instantiate(sourceMesh);
+                if (prefab.name == "PT_Male_Armor_cloth_00_body")
+                    StripShirtForeignArms(remapped);
                 string[] sourceBoneNames = new string[src.bones.Length];
                 Matrix4x4[] newBindposes = new Matrix4x4[src.bones.Length];
                 Vector3[] restOffsets = new Vector3[src.bones.Length];

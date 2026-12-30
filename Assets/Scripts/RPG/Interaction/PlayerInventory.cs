@@ -146,6 +146,17 @@ namespace Game.RPG
                 || item is RingItemSO;
         }
 
+        /// <summary>
+        /// Можно ли положить предмет в ячейку быстрого доступа. Туда должен
+        /// помещаться любой предмет, который можно надеть на персонажа,
+        /// даже если у ассета не выставлен флажок CanBeInHotbar.
+        /// </summary>
+        public bool CanPlaceInHotbar(ItemDataSO item)
+        {
+            if (item == null) return false;
+            return item.CanBeInHotbar || IsEquippable(item);
+        }
+
         private EquipmentType FreeRingSlot()
         {
             if (GetEquippedSlot(EquipmentType.Ring1) == null) return EquipmentType.Ring1;

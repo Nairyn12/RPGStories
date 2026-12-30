@@ -175,7 +175,7 @@ namespace Game.RPG
             {
                 if (invSlotUI.Slot != null && invSlotUI.Slot.Item != null)
                 {
-                    if (!invSlotUI.Slot.Item.CanBeInHotbar)
+                    if (!_inventory.CanPlaceInHotbar(invSlotUI.Slot.Item))
                     {
                         if (ModalManager.Instance != null)
                             ModalManager.Instance.ShowToast(
