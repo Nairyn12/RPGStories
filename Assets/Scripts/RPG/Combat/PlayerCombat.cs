@@ -480,6 +480,7 @@ namespace Game.RPG
                     Debug.Log("[Bow] Натяжение лука.");
                 }
 
+                if (combatState != null) combatState.RefreshCombat();
                 _bowDrawTimer += Time.deltaTime;
                 float k = Mathf.Clamp01(_bowDrawTimer / Mathf.Max(0.05f, bowTensionDuration));
                 _bowTension = Mathf.SmoothStep(0f, 1f, k);

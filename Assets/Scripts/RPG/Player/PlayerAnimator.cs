@@ -123,6 +123,9 @@ namespace Game.RPG
         private float _bowAimWeight;
         private const float BowHoldBlendDuration = 0.16f;
         private const float BowAimBlendDuration = 0.10f;
+        private const float BowStanceYawDegrees = 70f;
+        private const float BowStanceLeftFootYawDegrees = 5f;
+        private const float BowStanceRightFootYawDegrees = 45f;
 
         // Процедурные анимации оружия: доставание/убирание и удар ножом.
         private bool _weaponActionActive;
@@ -512,11 +515,12 @@ namespace Game.RPG
                 }
             }
             transform.localPosition = _baseLocalPosition + Vector3.up * totalGroundOffset + bodyOffset;
-            transform.localRotation = _baseLocalRotation * Quaternion.Euler(0f, _appliedAttackYaw, 0f);
+            transform.localRotation = _baseLocalRotation * Quaternion.Euler(0f, _appliedAttackYaw + GetBowStanceYaw(), 0f);
             ApplyCrouchUprightFix();
             // Поворот стоп делаем после Animator/IK: цель IK-поворота для стоп
             // зависит от настроек аватара, а прямая доводка кости даёт ровную стопу.
             ApplyIdleFootFlatten();
+            ApplyBowBodyPose();
             ApplyRunWeaponWristFix();
         }
 
@@ -936,6 +940,56 @@ namespace Game.RPG
             return Quaternion.LookRotation(z, y);
         }
 
+        private float GetBowStanceYaw()
+        {
+            return BowStanceYawDegrees * Mathf.Clamp01(_bowAimWeight);
+        }
+
+        private void ApplyBowStanceRootRotation()
+        {
+            transform.localRotation = _baseLocalRotation * Quaternion.Euler(0f, _appliedAttackYaw + GetBowStanceYaw(), 0f);
+        }
+
+        private void ApplyBowBodyPose()
+        {
+            float weight = Mathf.Clamp01(_bowAimWeight);
+            if (weight <= 0.0001f) return;
+
+            float stanceYaw = BowStanceYawDegrees * weight;
+
+            // Голова и шея разворачиваются обратно к цели, чтобы персонаж смотрел на неё,
+            // хотя корпус и ноги стоят боком.
+            if (_neck != null)
+                _neck.rotation = Quaternion.AngleAxis(-stanceYaw * 0.45f, Vector3.up) * _neck.rotation;
+            if (_head != null)
+                _head.rotation = Quaternion.AngleAxis(-stanceYaw * 0.45f, Vector3.up) * _head.rotation;
+
+            // Стопы в лучной стойке: передняя (левая) направлена почти на цель,
+            // задняя (правая) остаётся под углом.
+            if (_leftFoot != null)
+            {
+                float delta = -(BowStanceYawDegrees - BowStanceLeftFootYawDegrees) * weight;
+                _leftFoot.rotation = Quaternion.AngleAxis(delta, Vector3.up) * _leftFoot.rotation;
+            }
+            if (_rightFoot != null)
+            {
+                float delta = -(BowStanceYawDegrees - BowStanceRightFootYawDegrees) * weight;
+                _rightFoot.rotation = Quaternion.AngleAxis(delta, Vector3.up) * _rightFoot.rotation;
+            }
+        }
+
+        private Vector2 GetStanceLocalInput(Vector2 input)
+        {
+            float stanceYaw = GetBowStanceYaw();
+            if (Mathf.Abs(stanceYaw) < 0.5f || input.sqrMagnitude < 0.0001f) return input;
+            float rad = stanceYaw * Mathf.Deg2Rad;
+            float cos = Mathf.Cos(rad);
+            float sin = Mathf.Sin(rad);
+            return new Vector2(
+                input.x * cos - input.y * sin,
+                input.x * sin + input.y * cos);
+        }
+
         private void ApplyBowIK()
         {
             if (combat == null || combat.CurrentWeapon == null ||
@@ -973,7 +1027,7 @@ namespace Game.RPG
             Vector3 aimGrip = leftShoulder
                 + rootForward * (leftArmLength * 0.92f)
                 + rootRight * (leftArmLength * 0.04f)
-                + Vector3.up * (leftArmLength * 0.05f + aimDirection.y * 0.22f);
+                + Vector3.up * (leftArmLength * 0.12f + aimDirection.y * 0.22f);
 
             Vector3 bowPosition = Vector3.Lerp(readyGrip, aimGrip, aimWeight);
             Quaternion bowRotation = Quaternion.Slerp(
@@ -996,7 +1050,7 @@ namespace Game.RPG
             _animator.SetIKRotation(AvatarIKGoal.LeftHand, leftHandRotation);
             _animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, holdWeight);
             _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, holdWeight);
-            Vector3 leftHintDir = -rootRight * 0.55f - rootForward * 0.20f - Vector3.up * 0.18f;
+            Vector3 leftHintDir = -rootRight * 0.35f - rootForward * 0.05f - Vector3.up * 0.32f;
             _animator.SetIKHintPosition(
                 AvatarIKHint.LeftElbow,
                 _leftUpperArm.position + leftHintDir.normalized * 0.42f);
@@ -1005,10 +1059,15 @@ namespace Game.RPG
             if (aimWeight > 0.0001f && _rightHand != null && _rightUpperArm != null)
             {
                 Vector3 nockWorld = bowPosition + bowRotation * combat.BowNockLocalPosition;
+                // Кисть тянет тетиву перед туловищем к голове/шее.
                 _animator.SetIKPosition(AvatarIKGoal.RightHand, nockWorld);
                 _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0f);
                 _animator.SetIKPositionWeight(AvatarIKGoal.RightHand, aimWeight);
-                Vector3 rightHintDir = rootRight * 0.55f - rootForward * 0.12f + Vector3.up * 0.05f;
+                Vector3 bodyRight = transform.right;
+                bodyRight.y = 0f;
+                if (bodyRight.sqrMagnitude < 0.0001f) bodyRight = rootRight;
+                bodyRight.Normalize();
+                Vector3 rightHintDir = bodyRight * 0.50f + Vector3.up * 0.12f;
                 _animator.SetIKHintPosition(
                     AvatarIKHint.RightElbow,
                     _rightUpperArm.position + rightHintDir.normalized * 0.44f);
@@ -1036,6 +1095,7 @@ namespace Game.RPG
                 _bowAimWeight,
                 aiming ? 1f : 0f,
                 Time.deltaTime / Mathf.Max(0.01f, BowAimBlendDuration));
+            ApplyBowStanceRootRotation();
         }
 
         private void ApplyWeaponRunArmIK()
@@ -1797,7 +1857,7 @@ namespace Game.RPG
             }
             else if (combat != null && combat.IsInCombat)
             {
-                Vector2 input = controller.MoveInput;
+                Vector2 input = GetStanceLocalInput(controller.MoveInput);
                 bool hasInput = input.sqrMagnitude > 0.04f;
 
                 if (speed > 0.3f || hasInput)
