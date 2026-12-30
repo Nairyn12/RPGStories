@@ -121,11 +121,47 @@ namespace Game.RPG
         private float _runWeaponArmWeight;
         private float _bowHoldWeight;
         private float _bowAimWeight;
+        private float _bowAimYaw;
+        private float _bowAimPitch;
+        private float _bowAimYawVelocity;
+        private float _bowAimPitchVelocity;
+        private float _bowBodyExtraYaw;
+        private float _bowBodyExtraYawVelocity;
         private const float BowHoldBlendDuration = 0.16f;
-        private const float BowAimBlendDuration = 0.10f;
-        private const float BowStanceYawDegrees = 70f;
+        private const float BowAimBlendDuration = 0.18f;
+        private const float BowStanceYawDegrees = 65f;
+        private const float BowMaxTorsoTwistDegrees = 45f;
+        private const float BowMaxBodyPitchDegrees = 35f;
+        private const float BowAimYawSmoothTime = 0.07f;
+        private const float BowAimPitchSmoothTime = 0.08f;
+        private const float BowAimYawMaxSpeed = 360f;
+        private const float BowAimPitchMaxSpeed = 240f;
+        private const float BowBodyTurnSmoothTime = 0.15f;
+        private const float BowBodyTurnMaxSpeed = 150f;
         private const float BowStanceLeftFootYawDegrees = 5f;
         private const float BowStanceRightFootYawDegrees = 45f;
+        private const float BowFootStepHeight = 0.085f;
+        private const float BowFootStepSpeed = 1.25f;
+        private float _lastPlanarSpeed;
+
+        private bool _bowFootPlantInit;
+        private bool _bowFootStepActive;
+        private int _bowFootStepFoot;
+        private int _bowLastStepFoot;
+        private float _bowFootStepTimer;
+        private float _bowFootStepDuration;
+        private float _bowFootStepCooldown;
+        private Vector3 _bowLeftFootPlanted;
+        private Vector3 _bowRightFootPlanted;
+        private Vector3 _bowFootStepStart;
+        private Vector3 _bowFootStepEnd;
+        private float _bowFootStepLift;
+        private bool _bowLeftFootIkActive;
+        private bool _bowRightFootIkActive;
+        private Vector3 _bowLeftFootIkTarget;
+        private Vector3 _bowRightFootIkTarget;
+        private float _bowLeftFootIkLift;
+        private float _bowRightFootIkLift;
 
         // Процедурные анимации оружия: доставание/убирание и удар ножом.
         private bool _weaponActionActive;
@@ -370,6 +406,14 @@ namespace Game.RPG
             _runWeaponArmWeight = 0f;
             _bowHoldWeight = 0f;
             _bowAimWeight = 0f;
+            _bowAimYaw = 0f;
+            _bowAimPitch = 0f;
+            _bowAimYawVelocity = 0f;
+            _bowAimPitchVelocity = 0f;
+            _bowBodyExtraYaw = 0f;
+            _bowBodyExtraYawVelocity = 0f;
+            _lastPlanarSpeed = 0f;
+            ResetBowFootPlanting();
             _weaponBladeLocal = Vector3.zero;
             _weaponActionActive = false;
             _knifeAttackActive = false;
@@ -520,7 +564,7 @@ namespace Game.RPG
             // Поворот стоп делаем после Animator/IK: цель IK-поворота для стоп
             // зависит от настроек аватара, а прямая доводка кости даёт ровную стопу.
             ApplyIdleFootFlatten();
-            ApplyBowBodyPose();
+            ApplyBowFootOrientation();
             ApplyRunWeaponWristFix();
         }
 
@@ -537,6 +581,10 @@ namespace Game.RPG
         private void OnAnimatorIK(int layerIndex)
         {
             if (_animator == null) return;
+            // Unity вызывает OnAnimatorIK для каждого слоя с включённым IK Pass.
+            // Вся ручная IK и доворот корпуса должны считаться один раз за кадр,
+            // иначе повороты/цели применяются дважды.
+            if (layerIndex != 0) return;
 
             bool hasBow = combat != null && combat.CurrentWeapon != null &&
                           combat.CurrentWeapon.Grip == WeaponGrip.Ranged;
@@ -552,6 +600,9 @@ namespace Game.RPG
                 _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0f);
                 _animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, 0f);
             }
+
+            if (bowArms)
+                ApplyBowBodyPose();
 
             if (_weaponActionActive)
             {
@@ -604,6 +655,7 @@ namespace Game.RPG
                 mudScale = MudFootSinkAllowance;
             }
 
+            UpdateBowFootPlanting();
             ApplyFootIK(AvatarIKGoal.LeftFoot, _leftFoot, _leftToes, mudScale);
             ApplyFootIK(AvatarIKGoal.RightFoot, _rightFoot, _rightToes, mudScale);
         }
@@ -942,7 +994,23 @@ namespace Game.RPG
 
         private float GetBowStanceYaw()
         {
-            return BowStanceYawDegrees * Mathf.Clamp01(_bowAimWeight);
+            return (BowStanceYawDegrees + _bowBodyExtraYaw) * Mathf.Clamp01(_bowAimWeight);
+        }
+
+        private float GetBowTorsoTwistYaw()
+        {
+            float twist = Mathf.Clamp(
+                _bowAimYaw - _bowBodyExtraYaw,
+                -BowMaxTorsoTwistDegrees,
+                BowMaxTorsoTwistDegrees);
+            return twist * Mathf.Clamp01(_bowAimWeight);
+        }
+
+        private Vector3 GetBowAimDirection(Vector3 rootForward, Vector3 rootRight)
+        {
+            return Quaternion.AngleAxis(_bowAimYaw, Vector3.up)
+                * Quaternion.AngleAxis(-_bowAimPitch, rootRight)
+                * rootForward;
         }
 
         private void ApplyBowStanceRootRotation()
@@ -950,22 +1018,94 @@ namespace Game.RPG
             transform.localRotation = _baseLocalRotation * Quaternion.Euler(0f, _appliedAttackYaw + GetBowStanceYaw(), 0f);
         }
 
+        // Прямая запись bone.rotation внутри OnAnimatorIK либо затирается
+        // гуманоидным решателем, либо суммируется с IK-пасом. Поэтому считаем
+        // желаемые мировые повороты всей цепочки и отдаём только локальные
+        // повороты через SetBoneLocalRotation.
+        private void SetHumanoidBoneWorld(HumanBodyBones boneId, Quaternion desiredWorld, Quaternion parentDesiredWorld)
+        {
+            if (_animator == null) return;
+            _animator.SetBoneLocalRotation(
+                boneId,
+                Quaternion.Inverse(parentDesiredWorld) * desiredWorld);
+        }
+
+        // Выполняется в OnAnimatorIK до ручного IK: наклон/доворот туловища
+        // должен успеть переместить плечи, чтобы руки и лук строились уже
+        // относительно наклонённого корпуса.
         private void ApplyBowBodyPose()
         {
             float weight = Mathf.Clamp01(_bowAimWeight);
             if (weight <= 0.0001f) return;
 
-            float stanceYaw = BowStanceYawDegrees * weight;
+            Transform root = rb != null ? rb.transform : (transform.parent != null ? transform.parent : transform);
+            Vector3 rootForward = root.forward;
+            rootForward.y = 0f;
+            if (rootForward.sqrMagnitude < 0.0001f) rootForward = Vector3.forward;
+            rootForward.Normalize();
 
-            // Голова и шея разворачиваются обратно к цели, чтобы персонаж смотрел на неё,
-            // хотя корпус и ноги стоят боком.
-            if (_neck != null)
-                _neck.rotation = Quaternion.AngleAxis(-stanceYaw * 0.45f, Vector3.up) * _neck.rotation;
-            if (_head != null)
-                _head.rotation = Quaternion.AngleAxis(-stanceYaw * 0.45f, Vector3.up) * _head.rotation;
+            float torsoTwist = GetBowTorsoTwistYaw();
+            float bodyPitch = Mathf.Clamp(
+                _bowAimPitch,
+                -BowMaxBodyPitchDegrees,
+                BowMaxBodyPitchDegrees) * weight;
+
+            Vector3 aimFlat = Quaternion.AngleAxis(_bowAimYaw, Vector3.up) * rootForward;
+            aimFlat.y = 0f;
+            if (aimFlat.sqrMagnitude < 0.0001f) aimFlat = rootForward;
+            aimFlat.Normalize();
+            Vector3 aimRight = Vector3.Cross(Vector3.up, aimFlat).normalized;
+
+            // Голова и шея смотрят точно в точку прицела: компенсируют боковую
+            // стойку корпуса по горизонтали и добирают наклон по вертикали.
+            float chestYawRelativeRoot = GetBowStanceYaw() + torsoTwist;
+            float desiredHeadYaw = _bowAimYaw * weight;
+            float headYawDelta = Mathf.DeltaAngle(0f, desiredHeadYaw - chestYawRelativeRoot);
+            float pitchSign = -1f;
+            float pitchSpine = pitchSign * bodyPitch * 0.26f;
+            float pitchSpine1 = pitchSign * bodyPitch * 0.30f;
+            float pitchChest = pitchSign * bodyPitch * 0.26f;
+            float pitchNeck = pitchSign * bodyPitch * 0.09f;
+            float pitchHead = pitchSign * bodyPitch * 0.09f;
+
+            // Горизонтальный доворот: позвоночник/грудь поворачиваются вслед за
+            // направлением на точку под прицелом, пока хватает запаса ±45°.
+            // Наклон вверх/вниз идёт в плоскости выстрела, ноги остаются на земле.
+            Quaternion deltaSpine = Quaternion.AngleAxis(pitchSpine, aimRight)
+                * Quaternion.AngleAxis(torsoTwist * 0.30f, Vector3.up);
+            Quaternion deltaSpine1 = Quaternion.AngleAxis(pitchSpine1, aimRight)
+                * Quaternion.AngleAxis(torsoTwist * 0.35f, Vector3.up) * deltaSpine;
+            Quaternion deltaChest = Quaternion.AngleAxis(pitchChest, aimRight)
+                * Quaternion.AngleAxis(torsoTwist * 0.35f, Vector3.up) * deltaSpine1;
+            Quaternion deltaNeck = Quaternion.AngleAxis(pitchNeck, aimRight)
+                * Quaternion.AngleAxis(headYawDelta * 0.45f, Vector3.up) * deltaChest;
+            Quaternion deltaHead = Quaternion.AngleAxis(pitchHead, aimRight)
+                * Quaternion.AngleAxis(headYawDelta * 0.55f, Vector3.up) * deltaNeck;
+
+            Quaternion hipsWorld = _hips != null
+                ? _hips.rotation
+                : (_spine != null && _spine.parent != null ? _spine.parent.rotation : Quaternion.identity);
+            Quaternion spineWorld = _spine != null ? deltaSpine * _spine.rotation : Quaternion.identity;
+            Quaternion spine1World = _spine1 != null ? deltaSpine1 * _spine1.rotation : Quaternion.identity;
+            Quaternion chestWorld = _chest != null ? deltaChest * _chest.rotation : Quaternion.identity;
+            Quaternion neckWorld = _neck != null ? deltaNeck * _neck.rotation : Quaternion.identity;
+            Quaternion headWorld = _head != null ? deltaHead * _head.rotation : Quaternion.identity;
+
+            SetHumanoidBoneWorld(HumanBodyBones.Spine, spineWorld, hipsWorld);
+            SetHumanoidBoneWorld(HumanBodyBones.Chest, spine1World, spineWorld);
+            SetHumanoidBoneWorld(HumanBodyBones.UpperChest, chestWorld, spine1World);
+            SetHumanoidBoneWorld(HumanBodyBones.Neck, neckWorld, chestWorld);
+            SetHumanoidBoneWorld(HumanBodyBones.Head, headWorld, neckWorld);
+        }
+
+        private void ApplyBowFootOrientation()
+        {
+            float weight = Mathf.Clamp01(_bowAimWeight);
+            if (weight <= 0.0001f) return;
 
             // Стопы в лучной стойке: передняя (левая) направлена почти на цель,
-            // задняя (правая) остаётся под углом.
+            // задняя (правая) остаётся под углом. Доп. доворот всего тела они
+            // наследуют от корня визуальной модели.
             if (_leftFoot != null)
             {
                 float delta = -(BowStanceYawDegrees - BowStanceLeftFootYawDegrees) * weight;
@@ -1007,10 +1147,15 @@ namespace Game.RPG
             rootForward.Normalize();
             Vector3 rootRight = Vector3.Cross(Vector3.up, rootForward).normalized;
 
-            Camera cam = Camera.main;
-            Vector3 aimDirection = cam != null ? cam.transform.forward : rootForward;
+            // Направление берём не от камеры, а от персонажа к точке под центральным
+            // прицелом — тогда корпус и лук доворачиваются именно к цели.
+            Vector3 aimDirection = GetBowAimDirection(rootForward, rootRight);
             if (aimDirection.sqrMagnitude < 0.0001f) aimDirection = rootForward;
             aimDirection.Normalize();
+            Vector3 aimFlat = new Vector3(aimDirection.x, 0f, aimDirection.z);
+            if (aimFlat.sqrMagnitude < 0.0001f) aimFlat = rootForward;
+            aimFlat.Normalize();
+            Vector3 aimRight = Vector3.Cross(Vector3.up, aimFlat).normalized;
 
             float leftArmLength = Mathf.Max(
                 0.2f,
@@ -1024,10 +1169,12 @@ namespace Game.RPG
                 + rootForward * (leftArmLength * 0.46f)
                 - rootRight * (leftArmLength * 0.06f)
                 - Vector3.up * (leftArmLength * 0.42f);
+            // Смещение по aimRight уводит линию тетивы от центра головы к правой
+            // щеке/скуле: кисть тянет тетиву перед лицом, а не за головой.
             Vector3 aimGrip = leftShoulder
-                + rootForward * (leftArmLength * 0.92f)
-                + rootRight * (leftArmLength * 0.04f)
-                + Vector3.up * (leftArmLength * 0.12f + aimDirection.y * 0.22f);
+                + aimDirection * (leftArmLength * 0.88f)
+                + aimRight * (leftArmLength * 0.43f)
+                + Vector3.up * (leftArmLength * 0.22f);
 
             Vector3 bowPosition = Vector3.Lerp(readyGrip, aimGrip, aimWeight);
             Quaternion bowRotation = Quaternion.Slerp(
@@ -1059,19 +1206,29 @@ namespace Game.RPG
             if (aimWeight > 0.0001f && _rightHand != null && _rightUpperArm != null)
             {
                 Vector3 nockWorld = bowPosition + bowRotation * combat.BowNockLocalPosition;
-                // Кисть тянет тетиву перед туловищем к голове/шее.
+                // Кисть тянет тетиву к правой щеке/шее перед туловищем.
                 _animator.SetIKPosition(AvatarIKGoal.RightHand, nockWorld);
                 _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0f);
                 _animator.SetIKPositionWeight(AvatarIKGoal.RightHand, aimWeight);
-                Vector3 bodyRight = transform.right;
-                bodyRight.y = 0f;
-                if (bodyRight.sqrMagnitude < 0.0001f) bodyRight = rootRight;
-                bodyRight.Normalize();
-                Vector3 rightHintDir = bodyRight * 0.50f + Vector3.up * 0.12f;
+
+                // Локоть уводим назад-вправо от кисти на уровне плеча. Поляру
+                // проецируем на плоскость, перпендикулярную линии плечо–кисть,
+                // иначе при близкой к плечу кисти IK задирает локоть вверх к голове.
+                Vector3 bodyForward = transform.forward;
+                bodyForward.y = 0f;
+                if (bodyForward.sqrMagnitude < 0.0001f) bodyForward = rootForward;
+                bodyForward.Normalize();
+                Vector3 shoulderToHand = nockWorld - _rightUpperArm.position;
+                Vector3 armAxis = shoulderToHand.sqrMagnitude > 0.0001f
+                    ? shoulderToHand.normalized
+                    : -aimFlat;
+                Vector3 preferredPole = -aimFlat * 0.75f - bodyForward * 0.25f - Vector3.up * 0.45f;
+                Vector3 rightPole = Vector3.ProjectOnPlane(preferredPole, armAxis);
+                if (rightPole.sqrMagnitude < 0.0001f) rightPole = -Vector3.up;
                 _animator.SetIKHintPosition(
                     AvatarIKHint.RightElbow,
-                    _rightUpperArm.position + rightHintDir.normalized * 0.44f);
-                _animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, 0.45f * aimWeight);
+                    _rightUpperArm.position + rightPole.normalized * 0.44f);
+                _animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, 0.95f * aimWeight);
             }
             else
             {
@@ -1081,20 +1238,211 @@ namespace Game.RPG
             }
         }
 
+        private void ResetBowFootPlanting()
+        {
+            _bowFootPlantInit = false;
+            _bowFootStepActive = false;
+            _bowFootStepFoot = 0;
+            _bowLastStepFoot = 0;
+            _bowFootStepTimer = 0f;
+            _bowFootStepDuration = 0f;
+            _bowFootStepCooldown = 0f;
+            _bowFootStepLift = 0f;
+            _bowLeftFootIkActive = false;
+            _bowRightFootIkActive = false;
+            _bowLeftFootIkLift = 0f;
+            _bowRightFootIkLift = 0f;
+        }
+
+        // Пока персонаж стоит и доворачивается корпусом/всем телом в лучной стойке,
+        // стопы остаются на земле, а при нехватке угла поочерёдно переступают
+        // небольшими шагами в сторону доворота.
+        private void UpdateBowFootPlanting()
+        {
+            bool active = _bowAimWeight > 0.04f &&
+                          controller != null &&
+                          controller.IsGrounded &&
+                          !controller.IsDead &&
+                          !controller.IsCrouching &&
+                          _lock == AnimLock.None &&
+                          !_visualRootMotionActive &&
+                          !_attackRootMotionActive &&
+                          _lastPlanarSpeed < 0.25f &&
+                          controller.MoveInput.sqrMagnitude < 0.04f &&
+                          _leftFoot != null && _rightFoot != null;
+
+            if (!active)
+            {
+                _bowLeftFootIkActive = false;
+                _bowRightFootIkActive = false;
+                _bowLeftFootIkLift = 0f;
+                _bowRightFootIkLift = 0f;
+                _bowFootPlantInit = false;
+                _bowFootStepActive = false;
+                _bowFootStepFoot = 0;
+                _bowFootStepTimer = 0f;
+                _bowFootStepLift = 0f;
+                return;
+            }
+
+            if (!_bowFootPlantInit)
+            {
+                _bowLeftFootPlanted = _leftFoot.position;
+                _bowRightFootPlanted = _rightFoot.position;
+                _bowFootPlantInit = true;
+                _bowFootStepActive = false;
+                _bowFootStepFoot = 0;
+                _bowFootStepTimer = 0f;
+                _bowFootStepCooldown = 0f;
+                _bowFootStepLift = 0f;
+            }
+
+            GetPlayerAxes(out Vector3 rootForward, out Vector3 rootRight);
+            float bodyYaw = GetBowStanceYaw();
+            Vector3 bodyForward = Quaternion.AngleAxis(bodyYaw, Vector3.up) * rootForward;
+            bodyForward.y = 0f;
+            if (bodyForward.sqrMagnitude < 0.0001f) bodyForward = rootForward;
+            bodyForward.Normalize();
+            Vector3 bodyRight = Vector3.Cross(Vector3.up, bodyForward).normalized;
+
+            Vector3 basePosition = transform.position;
+            Vector3 desiredLeft = basePosition - bodyRight * 0.32f + bodyForward * 0.04f;
+            Vector3 desiredRight = basePosition + bodyRight * 0.30f + bodyForward * 0.04f;
+
+            float dt = Time.deltaTime;
+            _bowFootStepCooldown = Mathf.Max(0f, _bowFootStepCooldown - dt);
+
+            if (_bowFootStepActive)
+            {
+                _bowFootStepTimer += dt;
+                float k = Mathf.Clamp01(_bowFootStepTimer / Mathf.Max(0.05f, _bowFootStepDuration));
+                float eased = Smooth01(k);
+                Vector3 pos = Vector3.Lerp(_bowFootStepStart, _bowFootStepEnd, eased);
+                pos.y = _bowFootStepFoot == 1 ? _bowLeftFootPlanted.y : _bowRightFootPlanted.y;
+                if (_bowFootStepFoot == 1) _bowLeftFootPlanted = pos;
+                else _bowRightFootPlanted = pos;
+                _bowFootStepLift = Mathf.Sin(k * Mathf.PI) * BowFootStepHeight;
+                if (k >= 1f)
+                {
+                    _bowFootStepActive = false;
+                    _bowFootStepFoot = 0;
+                    _bowFootStepLift = 0f;
+                    _bowFootStepCooldown = 0.025f;
+                }
+            }
+            else
+            {
+                float dL = Vector3.Distance(
+                    new Vector3(_bowLeftFootPlanted.x, 0f, _bowLeftFootPlanted.z),
+                    new Vector3(desiredLeft.x, 0f, desiredLeft.z));
+                float dR = Vector3.Distance(
+                    new Vector3(_bowRightFootPlanted.x, 0f, _bowRightFootPlanted.z),
+                    new Vector3(desiredRight.x, 0f, desiredRight.z));
+
+                if (_bowFootStepCooldown <= 0f && Mathf.Max(dL, dR) > 0.012f)
+                {
+                    int foot;
+                    if (Mathf.Abs(dL - dR) < 0.03f && _bowLastStepFoot != 0)
+                        foot = _bowLastStepFoot == 1 ? 2 : 1;
+                    else
+                        foot = dL >= dR ? 1 : 2;
+
+                    Vector3 start = foot == 1 ? _bowLeftFootPlanted : _bowRightFootPlanted;
+                    Vector3 end = foot == 1 ? desiredLeft : desiredRight;
+                    float dist = Vector3.Distance(
+                        new Vector3(start.x, 0f, start.z),
+                        new Vector3(end.x, 0f, end.z));
+                    _bowFootStepStart = new Vector3(start.x, start.y, start.z);
+                    _bowFootStepEnd = new Vector3(end.x, start.y, end.z);
+                    _bowFootStepFoot = foot;
+                    _bowLastStepFoot = foot;
+                    _bowFootStepActive = true;
+                    _bowFootStepTimer = 0f;
+                    _bowFootStepDuration = Mathf.Clamp(dist / BowFootStepSpeed, 0.11f, 0.24f);
+                    _bowFootStepLift = 0f;
+                }
+            }
+
+            _bowLeftFootIkActive = true;
+            _bowRightFootIkActive = true;
+            _bowLeftFootIkTarget = _bowLeftFootPlanted;
+            _bowRightFootIkTarget = _bowRightFootPlanted;
+            _bowLeftFootIkLift = _bowFootStepActive && _bowFootStepFoot == 1 ? _bowFootStepLift : 0f;
+            _bowRightFootIkLift = _bowFootStepActive && _bowFootStepFoot == 2 ? _bowFootStepLift : 0f;
+        }
+
         private void UpdateBowWeights()
         {
             bool hasBow = combat != null && combat.CurrentWeapon != null &&
                           combat.CurrentWeapon.Grip == WeaponGrip.Ranged;
             bool inHand = hasBow && combat.IsCurrentWeaponInHand;
             bool aiming = inHand && combat.IsBowAiming;
+
+            float dt = Time.deltaTime;
             _bowHoldWeight = Mathf.MoveTowards(
                 _bowHoldWeight,
                 inHand ? 1f : 0f,
-                Time.deltaTime / Mathf.Max(0.01f, BowHoldBlendDuration));
+                dt / Mathf.Max(0.01f, BowHoldBlendDuration));
             _bowAimWeight = Mathf.MoveTowards(
                 _bowAimWeight,
                 aiming ? 1f : 0f,
-                Time.deltaTime / Mathf.Max(0.01f, BowAimBlendDuration));
+                dt / Mathf.Max(0.01f, BowAimBlendDuration));
+
+            float rawYaw = 0f;
+            float rawPitch = 0f;
+            if (aiming)
+            {
+                GetPlayerAxes(out Vector3 rootForward, out Vector3 rootRight);
+                Vector3 pivot = _chest != null
+                    ? _chest.position
+                    : transform.position + Vector3.up * 1.35f;
+                Vector3 aimPoint = combat.ResolveAimPoint();
+                Vector3 toAim = aimPoint - pivot;
+                Vector3 flat = new Vector3(toAim.x, 0f, toAim.z);
+                if (flat.sqrMagnitude > 0.0001f && toAim.sqrMagnitude > 0.0001f)
+                {
+                    rawYaw = Mathf.Clamp(
+                        Vector3.SignedAngle(rootForward, flat.normalized, Vector3.up),
+                        -120f, 120f);
+                    rawPitch = Mathf.Clamp(
+                        Mathf.Atan2(toAim.y, flat.magnitude) * Mathf.Rad2Deg,
+                        -70f, 70f);
+                }
+            }
+
+            _bowAimYaw = Mathf.SmoothDampAngle(
+                _bowAimYaw,
+                rawYaw,
+                ref _bowAimYawVelocity,
+                BowAimYawSmoothTime,
+                BowAimYawMaxSpeed,
+                dt);
+            _bowAimPitch = Mathf.SmoothDampAngle(
+                _bowAimPitch,
+                rawPitch,
+                ref _bowAimPitchVelocity,
+                BowAimPitchSmoothTime,
+                BowAimPitchMaxSpeed,
+                dt);
+
+            float twist = Mathf.Clamp(
+                _bowAimYaw,
+                -BowMaxTorsoTwistDegrees,
+                BowMaxTorsoTwistDegrees);
+            float extraTarget = aiming ? _bowAimYaw - twist : 0f;
+            _bowBodyExtraYaw = Mathf.SmoothDampAngle(
+                _bowBodyExtraYaw,
+                extraTarget,
+                ref _bowBodyExtraYawVelocity,
+                BowBodyTurnSmoothTime,
+                BowBodyTurnMaxSpeed,
+                dt);
+            if (Mathf.Abs(_bowBodyExtraYaw) < 0.02f && Mathf.Abs(extraTarget) < 0.01f)
+            {
+                _bowBodyExtraYaw = 0f;
+                _bowBodyExtraYawVelocity = 0f;
+            }
+
             ApplyBowStanceRootRotation();
         }
 
@@ -1253,6 +1601,28 @@ namespace Game.RPG
             if (foot == null)
             {
                 _animator.SetIKPositionWeight(goal, 0f);
+                _animator.SetIKRotationWeight(goal, 0f);
+                return;
+            }
+
+            bool bowTargetActive = goal == AvatarIKGoal.LeftFoot
+                ? _bowLeftFootIkActive
+                : _bowRightFootIkActive;
+            if (bowTargetActive)
+            {
+                Vector3 planted = goal == AvatarIKGoal.LeftFoot
+                    ? _bowLeftFootIkTarget
+                    : _bowRightFootIkTarget;
+                float lift = goal == AvatarIKGoal.LeftFoot
+                    ? _bowLeftFootIkLift
+                    : _bowRightFootIkLift;
+                float bowGroundY = SampleFootGround(planted);
+                Vector3 bowTarget = new Vector3(
+                    planted.x,
+                    bowGroundY + FootSoleThickness + lift,
+                    planted.z);
+                _animator.SetIKPosition(goal, bowTarget);
+                _animator.SetIKPositionWeight(goal, 1f);
                 _animator.SetIKRotationWeight(goal, 0f);
                 return;
             }
@@ -1674,6 +2044,7 @@ namespace Game.RPG
             Vector3 velocity = rb.linearVelocity;
             Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);
             float speed = horizontal.magnitude;
+            _lastPlanarSpeed = speed;
 
             UpdateCrouchWalkCycle(speed);
             UpdateKnifeAttackPose(speed);
@@ -2026,6 +2397,14 @@ namespace Game.RPG
             _runWeaponArmWeight = 0f;
             _bowHoldWeight = 0f;
             _bowAimWeight = 0f;
+            _bowAimYaw = 0f;
+            _bowAimPitch = 0f;
+            _bowAimYawVelocity = 0f;
+            _bowAimPitchVelocity = 0f;
+            _bowBodyExtraYaw = 0f;
+            _bowBodyExtraYawVelocity = 0f;
+            _lastPlanarSpeed = 0f;
+            ResetBowFootPlanting();
             _weaponBladeLocal = Vector3.zero;
             _idleFootFlatWeight = 0f;
             _weaponActionActive = false;

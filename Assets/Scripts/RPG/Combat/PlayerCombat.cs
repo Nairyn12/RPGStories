@@ -557,7 +557,7 @@ namespace Game.RPG
             Debug.Log($"[Bow] Выстрел: урон {totalDamage:F1} (лук {weaponDamage:F1} + стрела {arrowDamage:F1}).");
         }
 
-        private Vector3 ResolveAimPoint()
+        public Vector3 ResolveAimPoint()
         {
             Camera cam = Camera.main;
             Ray aimRay;
