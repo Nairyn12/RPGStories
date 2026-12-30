@@ -34,6 +34,6 @@ MonoBehaviour:
   MeleeScaling: 0.05
   AttackStyle: 1
   EquippedVisualPrefab: {fileID: 7460222126371229677, guid: adee6763852647b4d8838b3a0a91ff8b, type: 3}
-  HandLocalPosition: {x: 0, y: 0.01, z: 0}
-  HandLocalEuler: {x: 0, y: 0, z: 0}
+  HandLocalPosition: {x: 0.052, y: 0.09, z: 0.02}
+  HandLocalEuler: {x: 0, y: 0, z: 90}
   HandLocalScale: {x: 1.15, y: 1.15, z: 1.15}

@@ -208,6 +208,15 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                     ""processors"": """",
                     ""interactions"": """",
                     ""initialStateCheck"": false
+                },
+                {
+                    ""name"": ""Sheathe"",
+                    ""type"": ""Button"",
+                    ""id"": ""b55afdd3-d51c-4d0a-afe9-b5d0b7b0a0fe"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false
                 }
             ],
             ""bindings"": [
@@ -540,6 +549,28 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                     ""action"": ""ToggleStats"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""b1d29caa-6342-4808-8368-c867b6adaec0"",
+                    ""path"": ""<Keyboard>/h"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Sheathe"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""cc72ca6c-8341-460a-b6b7-60001fa45fe6"",
+                    ""path"": ""<Gamepad>/rightStickPress"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Sheathe"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
                 }
             ]
         },
@@ -777,6 +808,7 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         m_Player_ToggleJournal = m_Player.FindAction("ToggleJournal", throwIfNotFound: true);
         m_Player_Pickpocket = m_Player.FindAction("Pickpocket", throwIfNotFound: true);
         m_Player_ToggleStats = m_Player.FindAction("ToggleStats", throwIfNotFound: true);
+        m_Player_Sheathe = m_Player.FindAction("Sheathe", throwIfNotFound: true);
         // Hotbar
         m_Hotbar = asset.FindActionMap("Hotbar", throwIfNotFound: true);
         m_Hotbar_Slot1 = m_Hotbar.FindAction("Slot1", throwIfNotFound: true);
@@ -886,6 +918,7 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
     private readonly InputAction m_Player_ToggleJournal;
     private readonly InputAction m_Player_Pickpocket;
     private readonly InputAction m_Player_ToggleStats;
+    private readonly InputAction m_Player_Sheathe;
     /// <summary>
     /// Provides access to input actions defined in input action map "Player".
     /// </summary>
@@ -949,6 +982,10 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         /// Provides access to the underlying input action "Player/ToggleStats".
         /// </summary>
         public InputAction @ToggleStats => m_Wrapper.m_Player_ToggleStats;
+        /// <summary>
+        /// Provides access to the underlying input action "Player/Sheathe".
+        /// </summary>
+        public InputAction @Sheathe => m_Wrapper.m_Player_Sheathe;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -1014,6 +1051,9 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
             @ToggleStats.started += instance.OnToggleStats;
             @ToggleStats.performed += instance.OnToggleStats;
             @ToggleStats.canceled += instance.OnToggleStats;
+            @Sheathe.started += instance.OnSheathe;
+            @Sheathe.performed += instance.OnSheathe;
+            @Sheathe.canceled += instance.OnSheathe;
         }
 
         /// <summary>
@@ -1064,6 +1104,9 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
             @ToggleStats.started -= instance.OnToggleStats;
             @ToggleStats.performed -= instance.OnToggleStats;
             @ToggleStats.canceled -= instance.OnToggleStats;
+            @Sheathe.started -= instance.OnSheathe;
+            @Sheathe.performed -= instance.OnSheathe;
+            @Sheathe.canceled -= instance.OnSheathe;
         }
 
         /// <summary>
@@ -1475,6 +1518,13 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnToggleStats(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "Sheathe" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnSheathe(InputAction.CallbackContext context);
     }
     /// <summary>
     /// Interface to implement callback methods for all input action callbacks associated with input actions defined by "Hotbar" which allows adding and removing callbacks.

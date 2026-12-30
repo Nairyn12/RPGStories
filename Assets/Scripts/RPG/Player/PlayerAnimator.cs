@@ -113,8 +113,24 @@ namespace Game.RPG
         private Transform _rightUpperArm;
         private Transform _rightLowerArm;
         private Transform _rightHand;
+        private Transform _leftUpperArm;
+        private Transform _leftLowerArm;
+        private Transform _leftHand;
+        private Transform _hips;
         private Vector3 _weaponBladeLocal;
         private float _runWeaponArmWeight;
+
+        // Процедурные анимации оружия: доставание/убирание и удар ножом.
+        private bool _weaponActionActive;
+        private bool _weaponActionDrawing;
+        private float _weaponActionStartTime;
+        private float _weaponActionDuration;
+        private WeaponAttackStyle _weaponActionStyle;
+        private Vector3 _weaponActionWeaponLocalPos;
+        private Quaternion _weaponActionWeaponLocalRot = Quaternion.identity;
+
+        private bool _knifeAttackActive;
+        private float _knifeAttackStartTime;
 
         // Animator parameters
         private int _speedHash;
@@ -142,7 +158,6 @@ namespace Game.RPG
         private int _combatBackHash;
         private int _strafeLeftHash;
         private int _strafeRightHash;
-        private int _attackKnifeHash;
         private int _attackMoveFwdHash;
         private int _attackMoveBackHash;
         private int _attackMoveLeftHash;
@@ -193,9 +208,8 @@ namespace Game.RPG
 
         private static readonly float[] AttackStateSpeeds = { 1.35f, 1.35f, 1.35f, 1.5f, 1.0f };
 
-        private const string KnifeAttackClipName = "PunchRight";
-        private const float KnifeAttackStateSpeed = 2f;
-        private const float KnifeAttackFallbackLength = 0.97f;
+        // Нож: спокойный одиночный выпад правой рукой с балансировкой левой.
+        private const float KnifeAttackDuration = 0.9f;
 
         private const float RollStateSpeed = 1.8f;
         private const float LandingStateSpeed = 1.0f;
@@ -253,7 +267,6 @@ namespace Game.RPG
             _combatBackHash = Animator.StringToHash("CombatBack");
             _strafeLeftHash = Animator.StringToHash("StrafeLeft");
             _strafeRightHash = Animator.StringToHash("StrafeRight");
-            _attackKnifeHash = Animator.StringToHash("AttackKnife");
             _attackMoveFwdHash = Animator.StringToHash("AttackMoveFwd");
             _attackMoveBackHash = Animator.StringToHash("AttackMoveBack");
             _attackMoveLeftHash = Animator.StringToHash("AttackMoveLeft");
@@ -297,6 +310,7 @@ namespace Game.RPG
                 else if (t.name == "mixamorig:Spine2") _chest = t;
                 else if (t.name == "mixamorig:Neck") _neck = t;
                 else if (t.name == "mixamorig:Head") _head = t;
+                else if (t.name == "mixamorig:Hips") _hips = t;
 
                 for (int i = 0; i < names.Length; i++)
                 {
@@ -317,6 +331,10 @@ namespace Game.RPG
                 _rightUpperArm = _animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
                 _rightLowerArm = _animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
                 _rightHand = _animator.GetBoneTransform(HumanBodyBones.RightHand);
+                _leftUpperArm = _animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+                _leftLowerArm = _animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+                _leftHand = _animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                if (_hips == null) _hips = _animator.GetBoneTransform(HumanBodyBones.Hips);
             }
         }
 
@@ -338,6 +356,8 @@ namespace Game.RPG
             _crouchWalkPhase = 0f;
             _runWeaponArmWeight = 0f;
             _weaponBladeLocal = Vector3.zero;
+            _weaponActionActive = false;
+            _knifeAttackActive = false;
             _idleFootFlatWeight = 0f;
             _locomotionGroundOffset = 0f;
             transform.localPosition = _baseLocalPosition;
@@ -487,7 +507,32 @@ namespace Game.RPG
         {
             if (_animator == null) return;
 
-            ApplyWeaponRunArmIK();
+            bool customArms = _weaponActionActive || _knifeAttackActive;
+            if (!customArms)
+            {
+                ApplyWeaponRunArmIK();
+            }
+            else
+            {
+                _animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 0f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0f);
+                _animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, 0f);
+            }
+
+            if (_weaponActionActive)
+            {
+                ApplyWeaponActionIK();
+            }
+            else if (_knifeAttackActive)
+            {
+                ApplyKnifeAttackIK();
+            }
+
+            if (!_knifeAttackActive)
+            {
+                _animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
+            }
 
             // Ноги шага в приседе выставляем до foot IK, только один раз за кадр.
             if (layerIndex == 0)
@@ -519,6 +564,220 @@ namespace Game.RPG
             ApplyFootIK(AvatarIKGoal.RightFoot, _rightFoot, _rightToes, mudScale);
         }
 
+        private static float Smooth01(float value)
+        {
+            value = Mathf.Clamp01(value);
+            return value * value * (3f - 2f * value);
+        }
+
+        private static Vector3 EvaluateBezier(Vector3 p0, Vector3 control, Vector3 p2, float t)
+        {
+            float inv = 1f - t;
+            return inv * inv * p0 + 2f * inv * t * control + t * t * p2;
+        }
+
+        private void GetPlayerAxes(out Vector3 forward, out Vector3 right)
+        {
+            Transform root = rb != null ? rb.transform : transform;
+            forward = root.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.0001f) forward = Vector3.forward;
+            forward.Normalize();
+            right = Vector3.Cross(Vector3.up, forward).normalized;
+        }
+
+        private Quaternion GetHandRotationForWeaponBlade(Vector3 bladeDirection, Vector3 flatSideDirection)
+        {
+            if (bladeDirection.sqrMagnitude < 0.0001f) return _rightHand != null ? _rightHand.rotation : Quaternion.identity;
+            Vector3 blade = bladeDirection.normalized;
+            Vector3 flat = flatSideDirection - Vector3.Dot(flatSideDirection, blade) * blade;
+            if (flat.sqrMagnitude < 0.0001f) flat = Vector3.Cross(blade, Vector3.up);
+            if (flat.sqrMagnitude < 0.0001f) flat = Vector3.right;
+
+            // Модель оружия направлена осью +Y (клинок) и +Z (плоская сторона).
+            Quaternion weaponWorldRotation = Quaternion.LookRotation(flat.normalized, blade);
+            Quaternion weaponLocalRotation = combat != null && combat.CurrentWeapon != null
+                ? Quaternion.Euler(combat.CurrentWeapon.HandLocalEuler)
+                : Quaternion.identity;
+            return weaponWorldRotation * Quaternion.Inverse(weaponLocalRotation);
+        }
+
+        private void ApplyWeaponActionIK()
+        {
+            if (!_weaponActionActive || _rightHand == null || _rightUpperArm == null || _rightLowerArm == null)
+                return;
+
+            float duration = Mathf.Max(0.05f, _weaponActionDuration);
+            float progress = Mathf.Clamp01((Time.time - _weaponActionStartTime) / duration);
+            float eased = Smooth01(progress);
+
+            Vector3 animatedHandPos = _rightHand.position;
+            Quaternion animatedHandRot = _rightHand.rotation;
+
+            Transform playerRoot = rb != null ? rb.transform : transform;
+            GetPlayerAxes(out Vector3 rootForward, out Vector3 rootRight);
+
+            WeaponHolsterPose.GetPose(
+                _weaponActionStyle,
+                playerRoot,
+                _hips,
+                0,
+                out Vector3 holsterPosition,
+                out Quaternion holsterRotation);
+
+            Quaternion holsterHandRot = holsterRotation * Quaternion.Inverse(_weaponActionWeaponLocalRot);
+            Vector3 holsterHandPos = holsterPosition - holsterHandRot * _weaponActionWeaponLocalPos;
+
+            Vector3 startPos;
+            Quaternion startRot;
+            Vector3 endPos;
+            Quaternion endRot;
+            if (_weaponActionDrawing)
+            {
+                startPos = holsterHandPos;
+                startRot = holsterHandRot;
+                endPos = animatedHandPos;
+                endRot = animatedHandRot;
+            }
+            else
+            {
+                startPos = animatedHandPos;
+                startRot = animatedHandRot;
+                endPos = holsterHandPos;
+                endRot = holsterHandRot;
+            }
+
+            Vector3 mid = (startPos + endPos) * 0.5f;
+            Vector3 control;
+            if (_weaponActionStyle == WeaponAttackStyle.Knife)
+                control = mid + rootRight * 0.10f + rootForward * 0.10f + Vector3.up * 0.04f;
+            else
+                control = mid + rootRight * 0.12f + rootForward * 0.22f + Vector3.up * 0.10f;
+
+            Vector3 handPos = EvaluateBezier(startPos, control, endPos, eased);
+            Quaternion handRot = Quaternion.Slerp(startRot, endRot, eased);
+
+            _animator.SetIKPosition(AvatarIKGoal.RightHand, handPos);
+            _animator.SetIKRotation(AvatarIKGoal.RightHand, handRot);
+            _animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 1f);
+            _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 1f);
+
+            Vector3 hintDir = _weaponActionStyle == WeaponAttackStyle.Knife
+                ? (rootRight * 0.65f - rootForward * 0.25f - Vector3.up * 0.30f)
+                : (rootRight * 0.55f + rootForward * 0.25f - Vector3.up * 0.15f);
+            if (hintDir.sqrMagnitude < 0.0001f) hintDir = rootRight;
+            _animator.SetIKHintPosition(
+                AvatarIKHint.RightElbow,
+                _rightUpperArm.position + hintDir.normalized * 0.45f);
+            _animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, 0.35f);
+        }
+
+        private void ApplyKnifeAttackIK()
+        {
+            if (!_knifeAttackActive || _rightUpperArm == null || _rightLowerArm == null || _rightHand == null)
+                return;
+
+            float progress = Mathf.Clamp01((Time.time - _knifeAttackStartTime) / KnifeAttackDuration);
+            GetPlayerAxes(out Vector3 rootForward, out Vector3 rootRight);
+
+            Vector3 animRightPos = _rightHand.position;
+            Quaternion animRightRot = _rightHand.rotation;
+
+            float rightArmLength = Mathf.Max(
+                0.2f,
+                Vector3.Distance(_rightUpperArm.position, _rightLowerArm.position) +
+                Vector3.Distance(_rightLowerArm.position, _rightHand.position));
+
+            Vector3 rightShoulder = _rightUpperArm.position;
+            Vector3 windupPos = rightShoulder
+                - rootForward * (rightArmLength * 0.20f)
+                + rootRight * (rightArmLength * 0.10f)
+                - Vector3.up * (rightArmLength * 0.38f);
+            Vector3 lungePos = rightShoulder
+                + rootForward * (rightArmLength * 0.94f)
+                + rootRight * (rightArmLength * 0.05f)
+                - Vector3.up * (rightArmLength * 0.12f);
+
+            Vector3 lungeBladeDir = (rootForward + Vector3.up * 0.05f).normalized;
+            Quaternion lungeRot = GetHandRotationForWeaponBlade(lungeBladeDir, rootRight);
+
+            Vector3 rightPos;
+            Quaternion rightRot;
+            if (progress < 0.25f)
+            {
+                float k = Smooth01(progress / 0.25f);
+                rightPos = Vector3.Lerp(animRightPos, windupPos, k);
+                rightRot = animRightRot;
+            }
+            else if (progress < 0.55f)
+            {
+                float k = Smooth01((progress - 0.25f) / 0.30f);
+                rightPos = Vector3.Lerp(windupPos, lungePos, k);
+                rightRot = Quaternion.Slerp(animRightRot, lungeRot, k);
+            }
+            else if (progress < 0.68f)
+            {
+                rightPos = lungePos;
+                rightRot = lungeRot;
+            }
+            else
+            {
+                float k = Smooth01((progress - 0.68f) / 0.32f);
+                rightPos = Vector3.Lerp(lungePos, animRightPos, k);
+                rightRot = Quaternion.Slerp(lungeRot, animRightRot, k);
+            }
+
+            _animator.SetIKPosition(AvatarIKGoal.RightHand, rightPos);
+            _animator.SetIKRotation(AvatarIKGoal.RightHand, rightRot);
+            _animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 1f);
+            _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 1f);
+            _animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, 0f);
+
+            if (_leftUpperArm != null && _leftLowerArm != null && _leftHand != null)
+            {
+                float leftArmLength = Mathf.Max(
+                    0.2f,
+                    Vector3.Distance(_leftUpperArm.position, _leftLowerArm.position) +
+                    Vector3.Distance(_leftLowerArm.position, _leftHand.position));
+                Vector3 leftShoulder = _leftUpperArm.position;
+                Vector3 animLeftPos = _leftHand.position;
+
+                Vector3 leftGuardPos = leftShoulder
+                    - rootRight * (leftArmLength * 0.18f)
+                    + rootForward * (leftArmLength * 0.28f)
+                    - Vector3.up * (leftArmLength * 0.10f);
+                Vector3 leftBalancePos = leftShoulder
+                    - rootRight * (leftArmLength * 0.80f)
+                    - rootForward * (leftArmLength * 0.28f)
+                    + Vector3.up * (leftArmLength * 0.02f);
+
+                Vector3 leftPos;
+                if (progress < 0.25f)
+                {
+                    float k = Smooth01(progress / 0.25f);
+                    leftPos = Vector3.Lerp(animLeftPos, leftGuardPos, k);
+                }
+                else if (progress < 0.55f)
+                {
+                    float k = Smooth01((progress - 0.25f) / 0.30f);
+                    leftPos = Vector3.Lerp(leftGuardPos, leftBalancePos, k);
+                }
+                else if (progress < 0.68f)
+                {
+                    leftPos = leftBalancePos;
+                }
+                else
+                {
+                    float k = Smooth01((progress - 0.68f) / 0.32f);
+                    leftPos = Vector3.Lerp(leftBalancePos, animLeftPos, k);
+                }
+
+                _animator.SetIKPosition(AvatarIKGoal.LeftHand, leftPos);
+                _animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 1f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
+            }
+        }
+
         private void ApplyWeaponRunArmIK()
         {
             if (_animator == null) return;
@@ -530,14 +789,7 @@ namespace Game.RPG
                 return;
             }
 
-            if (_weaponBladeLocal.sqrMagnitude < 0.0001f)
-            {
-                Transform sword = _rightHand.Find("Sword");
-                _weaponBladeLocal = sword != null
-                    ? (sword.localRotation * Vector3.up).normalized
-                    : Vector3.left;
-                if (_weaponBladeLocal.sqrMagnitude < 0.0001f) _weaponBladeLocal = Vector3.left;
-            }
+            _weaponBladeLocal = GetCurrentWeaponBladeLocal();
 
             Transform root = rb != null ? rb.transform : transform;
             Vector3 rootForward = root.forward;
@@ -600,18 +852,29 @@ namespace Game.RPG
             _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0f);
         }
 
+        private Vector3 GetCurrentWeaponBladeLocal()
+        {
+            if (combat != null && combat.CurrentWeapon != null)
+            {
+                Vector3 blade = Quaternion.Euler(combat.CurrentWeapon.HandLocalEuler) * Vector3.up;
+                if (blade.sqrMagnitude > 0.0001f) return blade.normalized;
+            }
+            Transform sword = _rightHand != null ? _rightHand.Find("Sword") : null;
+            if (sword != null)
+            {
+                Vector3 blade = sword.localRotation * Vector3.up;
+                if (blade.sqrMagnitude > 0.0001f) return blade.normalized;
+            }
+            return Vector3.left;
+        }
+
         private void ApplyRunWeaponWristFix()
         {
+            if (_weaponActionActive || _knifeAttackActive) return;
+            if (combat == null || !combat.IsWeaponDrawn || combat.IsWeaponActionInProgress) return;
             float weight = Mathf.Clamp01(_runWeaponArmWeight);
             if (weight <= 0.0001f || _rightHand == null || _rightLowerArm == null) return;
-            if (_weaponBladeLocal.sqrMagnitude < 0.0001f)
-            {
-                Transform sword = _rightHand.Find("Sword");
-                _weaponBladeLocal = sword != null
-                    ? (sword.localRotation * Vector3.up).normalized
-                    : Vector3.left;
-                if (_weaponBladeLocal.sqrMagnitude < 0.0001f) _weaponBladeLocal = Vector3.left;
-            }
+            _weaponBladeLocal = GetCurrentWeaponBladeLocal();
 
             Transform root = rb != null ? rb.transform : transform;
             Vector3 rootForward = root.forward;
@@ -651,6 +914,8 @@ namespace Game.RPG
         private void UpdateRunWeaponArmWeight()
         {
             bool runWithWeapon = combat != null && combat.CurrentWeapon != null &&
+                                 combat.IsWeaponDrawn && !combat.IsWeaponActionInProgress &&
+                                 !_knifeAttackActive && !_weaponActionActive &&
                                  _lock == AnimLock.None && _currentStateHash == _runHash &&
                                  controller != null && controller.IsGrounded && !controller.IsDead &&
                                  !_visualRootMotionActive && !_attackRootMotionActive;
@@ -1036,10 +1301,28 @@ namespace Game.RPG
         public float GetAttackDuration(int comboIndex)
         {
             if (IsKnifeAttack())
-                return GetScaledLength(KnifeAttackClipName, KnifeAttackStateSpeed, KnifeAttackFallbackLength);
+                return KnifeAttackDuration;
 
             int idx = Mathf.Clamp(comboIndex, 0, AttackClipNames.Length - 1);
             return GetScaledLength(AttackClipNames[idx], AttackStateSpeeds[idx], 0.9f);
+        }
+
+        public void PlayWeaponAction(bool drawing, WeaponItemSO weapon, float duration)
+        {
+            if (weapon == null) return;
+            _weaponActionActive = true;
+            _weaponActionDrawing = drawing;
+            _weaponActionStyle = weapon.AttackStyle;
+            _weaponActionWeaponLocalPos = weapon.HandLocalPosition;
+            _weaponActionWeaponLocalRot = Quaternion.Euler(weapon.HandLocalEuler);
+            _weaponActionStartTime = Time.time;
+            _weaponActionDuration = Mathf.Max(0.05f, duration);
+        }
+
+        public void CancelWeaponAction()
+        {
+            _weaponActionActive = false;
+            _weaponActionDuration = 0f;
         }
 
         public float RollDuration => GetScaledLength(RollClipName, RollStateSpeed, 0.87f);
@@ -1173,7 +1456,7 @@ namespace Game.RPG
         {
             if (_attackLayerIndex < 0 || _animator == null) return;
 
-            float target = _lock == AnimLock.Attack ? 1f : 0f;
+            float target = _lock == AnimLock.Attack && !_knifeAttackActive ? 1f : 0f;
             if (Mathf.Approximately(_attackLayerWeight, target)) return;
 
             _attackLayerWeight = Mathf.MoveTowards(
@@ -1418,6 +1701,9 @@ namespace Game.RPG
             _runWeaponArmWeight = 0f;
             _weaponBladeLocal = Vector3.zero;
             _idleFootFlatWeight = 0f;
+            _weaponActionActive = false;
+            _weaponActionDuration = 0f;
+            _knifeAttackActive = false;
 
             transform.localPosition = _baseLocalPosition;
             transform.localRotation = _baseLocalRotation;
@@ -1466,7 +1752,19 @@ namespace Game.RPG
             _attackYawBlendDuration = 0f;
             _attackYawResumeTime = float.PositiveInfinity;
 
-            int attackStateHash = IsKnifeAttack() ? _attackKnifeHash : _attackHashes[idx];
+            if (IsKnifeAttack())
+            {
+                // Нож: чистый выпад правой рукой и баланс левой, без PunchRight
+                // и без лишних движений второй рукой из клипа.
+                _knifeAttackActive = true;
+                _knifeAttackStartTime = Time.time;
+                if (!comboContinuation)
+                    _currentStateHash = 0; // базовый слой подберёт шаг/стойку в Update
+                return;
+            }
+
+            _knifeAttackActive = false;
+            int attackStateHash = _attackHashes[idx];
 
             if (_attackLayerIndex >= 0)
             {
@@ -1482,6 +1780,7 @@ namespace Game.RPG
 
         public void StopAttack()
         {
+            _knifeAttackActive = false;
             if (_lock == AnimLock.Attack)
             {
                 _lock = AnimLock.None;

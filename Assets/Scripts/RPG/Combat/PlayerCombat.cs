@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 namespace Game.RPG
@@ -16,31 +17,33 @@ namespace Game.RPG
         [SerializeField] private WeaponItemSO currentWeapon;
 
         [Header("Combo Settings")]
-        [Tooltip("Максимум ударов в серии")]
+        [Tooltip("Максимальное число ударов в серии")]
         [SerializeField] private int maxComboHits = 5;
-        [Tooltip("Доля длины анимации, с которой начинается окно для следующего нажатия")]
-        [Range(0f, 1f)]
-        [SerializeField] private float comboWindowStart = 0.55f;
-        [Tooltip("Доля длины анимации, после которой поставленный в очередь удар стартует сразу")]
-        [Range(0f, 1f)]
-        [SerializeField] private float comboEarlyStart = 0.82f;
-        [Tooltip("Доля длины анимации до момента включения хитбокса")]
-        [Range(0f, 1f)]
-        [SerializeField] private float hitboxWindup = 0.30f;
-        [Tooltip("Доля длины анимации, сколько хитбокс активен")]
-        [Range(0f, 1f)]
-        [SerializeField] private float hitboxActive = 0.55f;
-        [Tooltip("Урон, если оружие не назначено")]
+        [Tooltip("Доля анимации, после которой можно поставить следующий удар в очередь")]
+        [Range(0f, 1f)] [SerializeField] private float comboWindowStart = 0.55f;
+        [Tooltip("Доля анимации, после которой следующий удар из очереди начнётся досрочно")]
+        [Range(0f, 1f)] [SerializeField] private float comboEarlyStart = 0.82f;
+        [Tooltip("Момент включения хитбокса (доля длительности удара)")]
+        [Range(0f, 1f)] [SerializeField] private float hitboxWindup = 0.30f;
+        [Tooltip("Длительность активного хитбокса (доля длительности удара)")]
+        [Range(0f, 1f)] [SerializeField] private float hitboxActive = 0.55f;
+        [Tooltip("Урон без оружия")]
         [SerializeField] private float defaultDamage = 10f;
 
         [Header("Weapon Visual")]
-        [Tooltip("Сокет правой руки. Если не задан, ищется кость RightHand у активного Animator.")]
+        [Tooltip("Кость руки, к которой крепится визуал оружия")]
         [SerializeField] private Transform weaponVisualSocket;
-        [Tooltip("Заглушка оружия в руке (кубики), которая скрывается, когда у предмета есть 3D-модель.")]
+        [Tooltip("Штатный визуал меча (для оружия без кастомной модели)")]
         [SerializeField] private Transform defaultWeaponVisual;
 
+        [Header("Draw / Sheathe")]
+        [SerializeField] private float swordDrawDuration = 0.85f;
+        [SerializeField] private float swordSheatheDuration = 0.80f;
+        [SerializeField] private float knifeDrawDuration = 0.55f;
+        [SerializeField] private float knifeSheatheDuration = 0.50f;
+
         [Header("Block Settings")]
-        [Tooltip("Сколько стамины тратится за один сдержанный удар")]
+        [Tooltip("Сколько выносливости снимает один заблокированный удар")]
         [SerializeField] private float blockStaminaCostPerHit = 15f;
 
         public bool IsAttacking { get; private set; }
@@ -51,9 +54,26 @@ namespace Game.RPG
         public WeaponItemSO CurrentWeapon => currentWeapon;
         public GameObject CurrentWeaponVisual => _weaponVisualInstance;
 
+        /// <summary>Оружие в руке (достано и не убрано).</summary>
+        public bool IsWeaponDrawn { get; private set; }
+        /// <summary>Идёт анимация доставания или убирания оружия.</summary>
+        public bool IsWeaponActionInProgress => _weaponAction != WeaponAction.None;
+        public bool IsDrawingWeapon => _weaponAction == WeaponAction.Draw;
+        public bool IsSheathingWeapon => _weaponAction == WeaponAction.Sheathe;
+        /// <summary>Визуал текущего оружия сейчас должен находиться в руке, а не на бедре.</summary>
+        public bool IsCurrentWeaponInHand => IsWeaponDrawn || _weaponAction != WeaponAction.None;
+
+        private enum WeaponAction
+        {
+            None,
+            Draw,
+            Sheathe
+        }
+
         private const string WeaponDamageSourceId = "combat_weapon_damage";
 
         private PlayerControls _controls;
+        private PlayerWeaponHolsterVisuals _holsterVisuals;
         private float _lastAttackTime = -999f;
         private float _attackDuration;
         private float _attackTimer;
@@ -62,6 +82,11 @@ namespace Game.RPG
         private bool _hitboxTriggered;
         private GameObject _weaponVisualInstance;
         private Renderer[] _defaultWeaponRenderers;
+
+        private WeaponAction _weaponAction = WeaponAction.None;
+        private float _weaponActionTimer;
+        private float _weaponActionDuration;
+        private bool _blockNeedsRelease;
 
         private void Awake()
         {
@@ -75,8 +100,30 @@ namespace Game.RPG
             if (playerAnimator == null) playerAnimator = FindFirstObjectByType<PlayerAnimator>();
             if (playerHealth == null) playerHealth = FindFirstObjectByType<PlayerHealth>();
 
+            _holsterVisuals = GetComponent<PlayerWeaponHolsterVisuals>();
+            if (_holsterVisuals == null) _holsterVisuals = gameObject.AddComponent<PlayerWeaponHolsterVisuals>();
+            _holsterVisuals.Initialize(this);
+
             ApplyWeaponDamageModifier();
             RefreshWeaponVisual();
+        }
+
+        private void Start()
+        {
+            // Синхронизируем оружие в руках с реально надетым в слот оружия.
+            // Стартовый нож лежит в инвентаре и появляется на бедре, когда его
+            // надевают или кладут в хотбар.
+            PlayerInventory inventory = FindFirstObjectByType<PlayerInventory>();
+            WeaponItemSO equipped = null;
+            if (inventory != null)
+            {
+                var slot = inventory.GetEquippedSlot(EquipmentType.Weapon);
+                if (slot != null) equipped = slot.Item as WeaponItemSO;
+            }
+            if (currentWeapon != equipped)
+                EquipWeapon(equipped);
+            else
+                RefreshWeaponVisualState();
         }
 
         private void OnEnable()
@@ -84,6 +131,9 @@ namespace Game.RPG
             if (_controls == null) _controls = new PlayerControls();
             _controls.Player.Enable();
             _controls.Player.Attack.performed += OnAttackPerformed;
+            _controls.Player.Block.performed += OnBlockPerformed;
+            _controls.Player.Sheathe.performed += OnSheathePerformed;
+            _blockNeedsRelease = _controls.Player.Block.IsPressed();
         }
 
         private void OnDisable()
@@ -91,16 +141,21 @@ namespace Game.RPG
             if (_controls != null)
             {
                 _controls.Player.Attack.performed -= OnAttackPerformed;
+                _controls.Player.Block.performed -= OnBlockPerformed;
+                _controls.Player.Sheathe.performed -= OnSheathePerformed;
                 _controls.Player.Disable();
             }
             IsBlocking = false;
             IsAttacking = false;
+            _blockNeedsRelease = false;
+            CancelWeaponActionInternal();
             if (playerAnimator != null) playerAnimator.StopAttack();
             if (hitbox != null) hitbox.ForceDeactivate();
         }
 
         private void Update()
         {
+            UpdateWeaponAction();
             UpdateBlocking();
             UpdateAttack();
         }
@@ -110,19 +165,41 @@ namespace Game.RPG
             DialogueRunner.IsDialogueActive ||
             Time.timeScale == 0f;
 
+        private static bool IsMouseOverUi(InputAction.CallbackContext ctx)
+        {
+            return ctx.control != null && ctx.control.device is Mouse &&
+                   EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        }
+
+        private bool CanStartWeaponAction()
+        {
+            if (playerController == null || currentWeapon == null) return false;
+            if (playerController.IsDead || playerController.IsRolling || playerController.IsRecovering ||
+                playerController.IsStunned || playerController.IsLanding || !playerController.IsGrounded)
+                return false;
+            return true;
+        }
+
         private void OnAttackPerformed(InputAction.CallbackContext ctx)
         {
             if (GameplayBlocked) return;
-            bool fromMouse = ctx.control != null && ctx.control.device is Mouse;
-            if (fromMouse && UnityEngine.EventSystems.EventSystem.current != null &&
-                UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject()) return;
+            if (IsMouseOverUi(ctx)) return;
 
             if (playerController == null) return;
             if (playerController.IsDead || playerController.IsRolling || playerController.IsRecovering ||
                 playerController.IsStunned || playerController.IsLanding) return;
             if (!playerController.IsGrounded) return;
 
-            // Во время серии учитываем только НОВОЕ нажатие в окне продолжения.
+            if (IsWeaponActionInProgress) return;
+
+            // Пока оружие на бедре, первый клик только достаёт его.
+            if (currentWeapon != null && !IsWeaponDrawn)
+            {
+                StartWeaponAction(WeaponAction.Draw);
+                return;
+            }
+
+            // Если идёт атака, ставим следующий удар в очередь.
             if (IsAttacking)
             {
                 if (_attackDuration > 0f && _attackTimer >= _attackDuration * comboWindowStart)
@@ -132,6 +209,120 @@ namespace Game.RPG
 
             if (Time.time < _lastAttackTime + GetAttackCooldown()) return;
             StartAttack(0);
+        }
+
+        private void OnBlockPerformed(InputAction.CallbackContext ctx)
+        {
+            if (GameplayBlocked) return;
+            if (IsMouseOverUi(ctx))
+            {
+                _blockNeedsRelease = true;
+                return;
+            }
+
+            if (playerController == null) return;
+            if (playerController.IsDead || playerController.IsRolling || playerController.IsRecovering ||
+                playerController.IsStunned || playerController.IsLanding || !playerController.IsGrounded)
+                return;
+
+            if (IsWeaponActionInProgress) return;
+
+            // ПКМ, пока оружие на бедре, тоже сначала только достаёт оружие.
+            if (currentWeapon != null && !IsWeaponDrawn)
+            {
+                StartWeaponAction(WeaponAction.Draw);
+                _blockNeedsRelease = true;
+            }
+        }
+
+        private void OnSheathePerformed(InputAction.CallbackContext ctx)
+        {
+            if (GameplayBlocked) return;
+            if (playerController == null) return;
+            if (currentWeapon == null || !IsWeaponDrawn || IsWeaponActionInProgress) return;
+            if (playerController.IsDead || playerController.IsRolling || playerController.IsRecovering ||
+                playerController.IsStunned || playerController.IsLanding || !playerController.IsGrounded)
+                return;
+            if (IsAttacking) return;
+
+            StartWeaponAction(WeaponAction.Sheathe);
+        }
+
+        private void StartWeaponAction(WeaponAction action)
+        {
+            if (playerController == null || currentWeapon == null) return;
+            if (action == WeaponAction.Draw && IsWeaponDrawn) return;
+            if (action == WeaponAction.Sheathe && !IsWeaponDrawn) return;
+
+            if (IsAttacking) EndAttack();
+            IsBlocking = false;
+
+            _weaponAction = action;
+            _weaponActionTimer = 0f;
+            _weaponActionDuration = GetWeaponActionDuration(action, currentWeapon);
+
+            if (action == WeaponAction.Draw)
+            {
+                if (combatState != null) combatState.EnterCombat();
+                _blockNeedsRelease = _controls != null && _controls.Player.Block.IsPressed();
+            }
+
+            RefreshWeaponVisualState();
+            if (playerAnimator != null)
+                playerAnimator.PlayWeaponAction(action == WeaponAction.Draw, currentWeapon, _weaponActionDuration);
+
+            Debug.Log($"[Combat] {(action == WeaponAction.Draw ? "Достаём" : "Убираем")} оружие: {currentWeapon.ItemName} ({_weaponActionDuration:F2}с)");
+        }
+
+        private float GetWeaponActionDuration(WeaponAction action, WeaponItemSO weapon)
+        {
+            bool knife = weapon != null && weapon.AttackStyle == WeaponAttackStyle.Knife;
+            if (action == WeaponAction.Draw)
+                return Mathf.Max(0.15f, knife ? knifeDrawDuration : swordDrawDuration);
+            return Mathf.Max(0.15f, knife ? knifeSheatheDuration : swordSheatheDuration);
+        }
+
+        private void UpdateWeaponAction()
+        {
+            if (_weaponAction == WeaponAction.None) return;
+
+            if (playerController != null && playerController.IsDead)
+            {
+                CancelWeaponActionInternal();
+                return;
+            }
+
+            _weaponActionTimer += Time.deltaTime;
+            if (_weaponActionTimer < _weaponActionDuration) return;
+
+            WeaponAction finished = _weaponAction;
+            _weaponAction = WeaponAction.None;
+            _weaponActionTimer = 0f;
+            _weaponActionDuration = 0f;
+
+            if (finished == WeaponAction.Draw)
+            {
+                IsWeaponDrawn = true;
+                Debug.Log($"[Combat] Оружие в руке: {(currentWeapon != null ? currentWeapon.ItemName : "нет")}");
+            }
+            else if (finished == WeaponAction.Sheathe)
+            {
+                IsWeaponDrawn = false;
+                Debug.Log("[Combat] Оружие убрано на бедро");
+            }
+
+            if (playerAnimator != null) playerAnimator.CancelWeaponAction();
+            RefreshWeaponVisualState();
+        }
+
+        private void CancelWeaponActionInternal()
+        {
+            if (_weaponAction == WeaponAction.None) return;
+            _weaponAction = WeaponAction.None;
+            _weaponActionTimer = 0f;
+            _weaponActionDuration = 0f;
+            if (playerAnimator != null) playerAnimator.CancelWeaponAction();
+            RefreshWeaponVisualState();
         }
 
         private float GetAttackCooldown()
@@ -145,6 +336,7 @@ namespace Game.RPG
             if (playerController.IsDead || playerController.IsRolling || playerController.IsRecovering ||
                 playerController.IsStunned || playerController.IsLanding || !playerController.IsGrounded)
                 return false;
+            if (IsWeaponActionInProgress) return false;
 
             if (comboIndex < 0) comboIndex = 0;
             int maxHits = Mathf.Clamp(maxComboHits, 1, 5);
@@ -176,7 +368,7 @@ namespace Game.RPG
             if (hitbox != null) hitbox.ForceDeactivate();
             if (playerAnimator != null) playerAnimator.PlayAttack(comboIndex);
 
-            Debug.Log($"[Combat] Удар {comboIndex + 1}/{maxHits} (длина {_attackDuration:F2}с)");
+            Debug.Log($"[Combat] Атака {comboIndex + 1}/{maxHits} (длительность {_attackDuration:F2}с)");
             return true;
         }
 
@@ -224,7 +416,7 @@ namespace Game.RPG
             damage = Mathf.Max(0f, damage);
             float activeTime = Mathf.Max(0.08f, _attackDuration * hitboxActive);
             hitbox.Activate(gameObject, damage, activeTime);
-            Debug.Log($"[Combat] Удар {_comboIndex + 1}: урон {damage:F1}");
+            Debug.Log($"[Combat] Атака {_comboIndex + 1}: урон {damage:F1}");
         }
 
         private void EndAttack()
@@ -239,7 +431,7 @@ namespace Game.RPG
         }
 
         /// <summary>
-        /// Прерывает текущую атаку (например, при получении урона).
+        /// Принудительное прерывание атаки (блокировка, удар врага).
         /// </summary>
         public void CancelAttack()
         {
@@ -249,7 +441,14 @@ namespace Game.RPG
 
         private void UpdateBlocking()
         {
-            bool wantBlock = _controls != null && _controls.Player.Block != null && _controls.Player.Block.IsPressed();
+            bool pressed = _controls != null && _controls.Player.Block != null && _controls.Player.Block.IsPressed();
+            if (_blockNeedsRelease)
+            {
+                if (!pressed) _blockNeedsRelease = false;
+            }
+
+            bool weaponReady = currentWeapon == null || IsWeaponDrawn;
+            bool wantBlock = pressed && !_blockNeedsRelease && weaponReady && !IsWeaponActionInProgress;
 
             bool canBlock = wantBlock &&
                             !GameplayBlocked &&
@@ -266,8 +465,7 @@ namespace Game.RPG
         }
 
         /// <summary>
-        /// Пытается заблокировать входящий удар. true — урон полностью поглощён.
-        /// false — стамины не хватило, блок пробит и урон проходит.
+        /// Вызывается из PlayerHealth при получении урона. Возвращает true, если удар заблокирован.
         /// </summary>
         public bool TryBlockIncomingDamage()
         {
@@ -277,7 +475,7 @@ namespace Game.RPG
             if (absorbed)
                 Debug.Log("[Block] Удар заблокирован.");
             else
-                Debug.Log("[Block] Блок пробит: недостаточно стамины.");
+                Debug.Log("[Block] Не хватило выносливости для блока.");
             return absorbed;
         }
 
@@ -288,15 +486,86 @@ namespace Game.RPG
 
         public void EquipWeapon(WeaponItemSO newWeapon)
         {
+            if (IsAttacking) EndAttack();
+            if (_weaponAction != WeaponAction.None)
+            {
+                _weaponAction = WeaponAction.None;
+                _weaponActionTimer = 0f;
+                _weaponActionDuration = 0f;
+                if (playerAnimator != null) playerAnimator.CancelWeaponAction();
+            }
+
             currentWeapon = newWeapon;
+            IsWeaponDrawn = false;
+            IsBlocking = false;
+            _blockNeedsRelease = false;
             ApplyWeaponDamageModifier();
             RefreshWeaponVisual();
             Debug.Log($"[Combat] Экипировано оружие: {(newWeapon != null ? newWeapon.ItemName : "нет")}");
         }
 
         /// <summary>
-        /// Урон текущего оружия хранится в общем стате Damage. Модификатор
-        /// пересоздаётся при смене оружия, чтобы урон не задваивался.
+        /// Визуал оружия в руке создаётся сразу, но включается только когда оружие
+        /// достано (или проигрывается анимация доставания/убирания).
+        /// </summary>
+        private void RefreshWeaponVisual()
+        {
+            ResolveWeaponVisualReferences();
+
+            if (_weaponVisualInstance != null)
+            {
+                _weaponVisualInstance.SetActive(false);
+                Destroy(_weaponVisualInstance);
+                _weaponVisualInstance = null;
+            }
+
+            bool hasCustomVisual = currentWeapon != null &&
+                                   currentWeapon.EquippedVisualPrefab != null &&
+                                   weaponVisualSocket != null;
+
+            if (hasCustomVisual)
+            {
+                _weaponVisualInstance = Instantiate(currentWeapon.EquippedVisualPrefab, weaponVisualSocket);
+                _weaponVisualInstance.name = currentWeapon.EquippedVisualPrefab.name + "_Equipped";
+                Transform visualTransform = _weaponVisualInstance.transform;
+                visualTransform.localPosition = currentWeapon.HandLocalPosition;
+                visualTransform.localRotation = Quaternion.Euler(currentWeapon.HandLocalEuler);
+                visualTransform.localScale = currentWeapon.HandLocalScale == Vector3.zero
+                    ? Vector3.one
+                    : currentWeapon.HandLocalScale;
+
+                foreach (Collider col in _weaponVisualInstance.GetComponentsInChildren<Collider>(true))
+                    col.enabled = false;
+                foreach (Rigidbody body in _weaponVisualInstance.GetComponentsInChildren<Rigidbody>(true))
+                    Destroy(body);
+            }
+
+            RefreshWeaponVisualState();
+        }
+
+        private void RefreshWeaponVisualState()
+        {
+            bool inHand = IsCurrentWeaponInHand;
+
+            if (_weaponVisualInstance != null)
+                _weaponVisualInstance.SetActive(inHand);
+
+            bool hasCustomVisual = currentWeapon != null &&
+                                   currentWeapon.EquippedVisualPrefab != null &&
+                                   weaponVisualSocket != null;
+            bool showDefaultVisual = !hasCustomVisual && currentWeapon != null && inHand;
+            if (_defaultWeaponRenderers != null)
+            {
+                for (int i = 0; i < _defaultWeaponRenderers.Length; i++)
+                {
+                    if (_defaultWeaponRenderers[i] != null)
+                        _defaultWeaponRenderers[i].enabled = showDefaultVisual;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Применяет базовый урон оружия к характеристике Damage.
         /// </summary>
         private void ApplyWeaponDamageModifier()
         {
@@ -348,50 +617,6 @@ namespace Game.RPG
 
             if (defaultWeaponVisual != null && _defaultWeaponRenderers == null)
                 _defaultWeaponRenderers = defaultWeaponVisual.GetComponentsInChildren<Renderer>(true);
-        }
-
-        private void RefreshWeaponVisual()
-        {
-            ResolveWeaponVisualReferences();
-
-            if (_weaponVisualInstance != null)
-            {
-                _weaponVisualInstance.SetActive(false);
-                Destroy(_weaponVisualInstance);
-                _weaponVisualInstance = null;
-            }
-
-            bool hasCustomVisual = currentWeapon != null &&
-                                   currentWeapon.EquippedVisualPrefab != null &&
-                                   weaponVisualSocket != null;
-
-            if (hasCustomVisual)
-            {
-                _weaponVisualInstance = Instantiate(currentWeapon.EquippedVisualPrefab, weaponVisualSocket);
-                _weaponVisualInstance.name = currentWeapon.EquippedVisualPrefab.name + "_Equipped";
-                Transform visualTransform = _weaponVisualInstance.transform;
-                visualTransform.localPosition = currentWeapon.HandLocalPosition;
-                visualTransform.localRotation = Quaternion.Euler(currentWeapon.HandLocalEuler);
-                visualTransform.localScale = currentWeapon.HandLocalScale == Vector3.zero
-                    ? Vector3.one
-                    : currentWeapon.HandLocalScale;
-
-                // Модель в руке не должна участвовать в физике/рейкастах взаимодействия.
-                foreach (Collider col in _weaponVisualInstance.GetComponentsInChildren<Collider>(true))
-                    col.enabled = false;
-                foreach (Rigidbody body in _weaponVisualInstance.GetComponentsInChildren<Rigidbody>(true))
-                    Destroy(body);
-            }
-
-            bool showDefaultVisual = !hasCustomVisual && currentWeapon != null;
-            if (_defaultWeaponRenderers != null)
-            {
-                for (int i = 0; i < _defaultWeaponRenderers.Length; i++)
-                {
-                    if (_defaultWeaponRenderers[i] != null)
-                        _defaultWeaponRenderers[i].enabled = showDefaultVisual;
-                }
-            }
         }
     }
 }
