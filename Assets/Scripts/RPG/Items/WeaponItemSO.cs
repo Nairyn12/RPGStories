@@ -9,6 +9,12 @@ namespace Game.RPG
         Ranged
     }
 
+    public enum WeaponAttackStyle
+    {
+        Sword,
+        Knife
+    }
+
     [CreateAssetMenu(fileName = "Weapon_", menuName = "RPG/Items/Weapon")]
     public class WeaponItemSO : ItemDataSO
     {
@@ -36,6 +42,10 @@ namespace Game.RPG
             float meleeSkill = stats.GetStat(StatType.Melee);
             return damage * (1f + (meleeSkill * MeleeScaling));
         }
+
+        [Header("Animations")]
+        [Tooltip("Набор анимаций атаки для этого типа оружия")]
+        public WeaponAttackStyle AttackStyle = WeaponAttackStyle.Sword;
 
         [Header("Visuals")]
         [Tooltip("Префаб 3D-модели оружия для отображения в правой руке при экипировке")]

@@ -142,6 +142,7 @@ namespace Game.RPG
         private int _combatBackHash;
         private int _strafeLeftHash;
         private int _strafeRightHash;
+        private int _attackKnifeHash;
         private int _attackMoveFwdHash;
         private int _attackMoveBackHash;
         private int _attackMoveLeftHash;
@@ -191,6 +192,10 @@ namespace Game.RPG
         };
 
         private static readonly float[] AttackStateSpeeds = { 1.35f, 1.35f, 1.35f, 1.5f, 1.0f };
+
+        private const string KnifeAttackClipName = "PunchRight";
+        private const float KnifeAttackStateSpeed = 2f;
+        private const float KnifeAttackFallbackLength = 0.97f;
 
         private const float RollStateSpeed = 1.8f;
         private const float LandingStateSpeed = 1.0f;
@@ -248,6 +253,7 @@ namespace Game.RPG
             _combatBackHash = Animator.StringToHash("CombatBack");
             _strafeLeftHash = Animator.StringToHash("StrafeLeft");
             _strafeRightHash = Animator.StringToHash("StrafeRight");
+            _attackKnifeHash = Animator.StringToHash("AttackKnife");
             _attackMoveFwdHash = Animator.StringToHash("AttackMoveFwd");
             _attackMoveBackHash = Animator.StringToHash("AttackMoveBack");
             _attackMoveLeftHash = Animator.StringToHash("AttackMoveLeft");
@@ -1021,8 +1027,17 @@ namespace Game.RPG
             return GetClipLength(clipName, fallback * speed) / Mathf.Max(0.01f, speed);
         }
 
+        private bool IsKnifeAttack()
+        {
+            return combat != null && combat.CurrentWeapon != null &&
+                   combat.CurrentWeapon.AttackStyle == WeaponAttackStyle.Knife;
+        }
+
         public float GetAttackDuration(int comboIndex)
         {
+            if (IsKnifeAttack())
+                return GetScaledLength(KnifeAttackClipName, KnifeAttackStateSpeed, KnifeAttackFallbackLength);
+
             int idx = Mathf.Clamp(comboIndex, 0, AttackClipNames.Length - 1);
             return GetScaledLength(AttackClipNames[idx], AttackStateSpeeds[idx], 0.9f);
         }
@@ -1242,8 +1257,10 @@ namespace Game.RPG
                     float absX = Mathf.Abs(input.x);
                     float absY = Mathf.Abs(input.y);
 
-                    // Спринт в бою (в т.ч. сразу после атаки) должен играть бег, а не ускоренный шаг.
-                    if (controller.IsSprinting && input.y > 0.25f && absX < 0.75f)
+                    // Быстрое движение вперёд в бою (в т.ч. сразу после атаки) должно
+                    // играть бег, а не ускоренный шаг; иначе после удара бег «ломается».
+                    if (input.y > 0.25f && absX < 0.75f &&
+                        (controller.IsSprinting || speed > 2.5f))
                         target = _runHash;
                     else if (absX > 0.25f && absX >= absY)
                         target = input.x < 0f ? _strafeLeftHash : _strafeRightHash;
@@ -1449,15 +1466,17 @@ namespace Game.RPG
             _attackYawBlendDuration = 0f;
             _attackYawResumeTime = float.PositiveInfinity;
 
+            int attackStateHash = IsKnifeAttack() ? _attackKnifeHash : _attackHashes[idx];
+
             if (_attackLayerIndex >= 0)
             {
                 if (!comboContinuation)
                     _currentStateHash = 0; // базовый слой подберёт шаг/стойку в Update
-                _animator.CrossFadeInFixedTime(_attackHashes[idx], AttackCrossFadeDuration, _attackLayerIndex, 0f);
+                _animator.CrossFadeInFixedTime(attackStateHash, AttackCrossFadeDuration, _attackLayerIndex, 0f);
             }
             else
             {
-                ForceCrossFade(_attackHashes[idx], AttackCrossFadeDuration);
+                ForceCrossFade(attackStateHash, AttackCrossFadeDuration);
             }
         }
 

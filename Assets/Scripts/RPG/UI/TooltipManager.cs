@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -17,7 +18,39 @@ namespace Game.RPG
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
+            ConfigureLayout();
             HideTooltip();
+        }
+
+        private void ConfigureLayout()
+        {
+            if (tooltipPanel == null) return;
+
+            ResetTextLayout(titleText);
+            ResetTextLayout(descText);
+            ResetTextLayout(statsText);
+
+            var layout = tooltipPanel.GetComponent<VerticalLayoutGroup>();
+            if (layout == null) layout = tooltipPanel.AddComponent<VerticalLayoutGroup>();
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+
+            var fitter = tooltipPanel.GetComponent<ContentSizeFitter>();
+            if (fitter == null) fitter = tooltipPanel.AddComponent<ContentSizeFitter>();
+            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        }
+
+        private static void ResetTextLayout(TextMeshProUGUI text)
+        {
+            if (text == null) return;
+            text.margin = Vector4.zero;
+            text.enableAutoSizing = false;
+            text.textWrappingMode = TextWrappingModes.Normal;
+            text.overflowMode = TextOverflowModes.Overflow;
+            text.raycastTarget = false;
         }
 
         public void ShowTooltip(ItemDataSO item, Vector2 position)
@@ -34,20 +67,41 @@ namespace Game.RPG
             descText.text = item.Description;
 
             statsText.text = "";
-            if (item is ArmorItemSO armor)
-            {
-                foreach (var mod in armor.Modifiers)
-                    statsText.text += $"{mod.Stat}: +{mod.Value}\n";
-            }
-            else if (item is WeaponItemSO weapon)
-            {
-                statsText.text += $"Урон: {weapon.BaseDamage}\n";
-            }
+            if (item is ArmorItemSO armor) AppendModifiers(armor.Modifiers);
+            else if (item is HelmetItemSO helmet) AppendModifiers(helmet.Modifiers);
+            else if (item is ShieldItemSO shield) AppendModifiers(shield.Modifiers);
+            else if (item is RingItemSO ring) AppendModifiers(ring.Modifiers);
+            else if (item is WeaponItemSO weapon) statsText.text += $"Урон: {weapon.BaseDamage}\n";
 
             if (!string.IsNullOrEmpty(statusLine))
                 statsText.text += statusLine + "\n";
 
             PlaceTooltip(position);
+        }
+
+        private void AppendModifiers(List<StatModifier> modifiers)
+        {
+            if (modifiers == null) return;
+            foreach (var mod in modifiers)
+            {
+                string sign = mod.Value >= 0f ? "+" : "";
+                string suffix = mod.Type == ModifierType.Percent ? "%" : "";
+                statsText.text += $"{DisplayStatName(mod.Stat)}: {sign}{mod.Value}{suffix}\n";
+            }
+        }
+
+        private static string DisplayStatName(StatType stat)
+        {
+            return stat switch
+            {
+                StatType.HealthMax => "Здоровье",
+                StatType.StaminaMax => "Стамина",
+                StatType.ManaMax => "Мана",
+                StatType.Speed => "Скорость",
+                StatType.Damage => "Урон",
+                StatType.Armor => "Броня",
+                _ => stat.ToString()
+            };
         }
 
         public void ShowSkillTooltip(SkillDefinitionSO skill, PlayerStats stats, Vector2 position)
@@ -69,10 +123,11 @@ namespace Game.RPG
 
         private void PlaceTooltip(Vector2 position)
         {
-            // Двигаем панель (небольшой отступ от курсора) и держим её в пределах экрана
+            // Двигаем панель (небольшой отступ от курсора) и держим её в пределах экрана.
             var rt = tooltipPanel.transform as RectTransform;
             if (rt != null)
             {
+                Canvas.ForceUpdateCanvases();
                 LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
 
                 var canvas = tooltipPanel.GetComponentInParent<Canvas>();

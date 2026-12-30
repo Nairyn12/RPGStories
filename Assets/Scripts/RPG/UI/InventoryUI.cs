@@ -47,6 +47,9 @@ namespace Game.RPG
         // ==== Runtime ====
         private List<InventorySlotUI> _spawnedSlots = new();
         private PlayerControls _controls;
+        private PlayerStats _stats;
+        private bool _statsSubscribed;
+        private TextMeshProUGUI _equipStatsText;
         private int _lastKnownSlotCount = -1;
         private bool _newItemsWhileClosed;
 
@@ -66,6 +69,8 @@ namespace Game.RPG
                 inventory.OnEquipBlocked += ShowEquipHint;
                 _lastKnownSlotCount = inventory.Slots.Count;
             }
+
+            ResolveStats();
 
             if (inventoryPanel != null)
             {
@@ -122,6 +127,83 @@ namespace Game.RPG
             PlaceEquipmentSlot(slots, EquipmentType.Ring1, -90f, -95f);
             PlaceEquipmentSlot(slots, EquipmentType.Ring2, 0f, -95f);
             PlaceEquipmentSlot(slots, EquipmentType.Boots, 90f, -95f);
+
+            EnsureEquipStatsUI(equipPanel);
+        }
+
+        private void ResolveStats()
+        {
+            if (_stats == null) _stats = FindFirstObjectByType<PlayerStats>();
+            if (_stats != null && !_statsSubscribed)
+            {
+                _stats.OnStatsChanged += UpdateEquipStats;
+                _statsSubscribed = true;
+            }
+        }
+
+        /// <summary>
+        /// Сводка ключевых показателей под сеткой слотов экипировки:
+        /// здоровье, стамина, мана, скорость, урон и броня.
+        /// </summary>
+        private void EnsureEquipStatsUI(Transform equipPanel)
+        {
+            if (equipPanel == null || _equipStatsText != null) return;
+
+            Transform existing = equipPanel.Find("EquipStats");
+            if (existing != null)
+            {
+                _equipStatsText = existing.GetComponent<TextMeshProUGUI>();
+                if (_equipStatsText != null)
+                {
+                    UpdateEquipStats();
+                    return;
+                }
+            }
+
+            var go = new GameObject("EquipStats", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+            go.layer = 5;
+            go.transform.SetParent(equipPanel, false);
+
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = new Vector2(0.5f, 0f);
+            rt.anchorMax = new Vector2(0.5f, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = new Vector2(0f, 10f);
+            rt.sizeDelta = new Vector2(264f, 68f);
+
+            _equipStatsText = go.GetComponent<TextMeshProUGUI>();
+            _equipStatsText.raycastTarget = false;
+            _equipStatsText.alignment = TextAlignmentOptions.TopLeft;
+            _equipStatsText.fontSize = 12f;
+            _equipStatsText.richText = true;
+            _equipStatsText.textWrappingMode = TextWrappingModes.NoWrap;
+            _equipStatsText.overflowMode = TextOverflowModes.Overflow;
+            _equipStatsText.color = new Color(0.88f, 0.88f, 0.92f, 1f);
+
+            TMP_Text label = equipLabel != null ? equipLabel.GetComponent<TMP_Text>() : null;
+            TMP_FontAsset font = label != null && label.font != null ? label.font : TMP_Settings.defaultFontAsset;
+            if (font != null)
+            {
+                _equipStatsText.font = font;
+                _equipStatsText.fontSharedMaterial = font.material;
+            }
+
+            UpdateEquipStats();
+        }
+
+        private static string FormatStat(float value) => value.ToString("0.#");
+
+        private void UpdateEquipStats()
+        {
+            if (_equipStatsText == null) return;
+            if (_stats == null) ResolveStats();
+            if (_stats == null) return;
+
+            _equipStatsText.text =
+                "<color=#D9B36C><b>ПОКАЗАТЕЛИ</b></color>\n" +
+                $"Здоровье: {FormatStat(_stats.GetStat(StatType.HealthMax))}   Стамина: {FormatStat(_stats.GetStat(StatType.StaminaMax))}\n" +
+                $"Мана: {FormatStat(_stats.GetStat(StatType.ManaMax))}   Скорость: {FormatStat(_stats.GetStat(StatType.Speed))}\n" +
+                $"Урон: {FormatStat(_stats.GetStat(StatType.Damage))}   Броня: {FormatStat(_stats.GetStat(StatType.Armor))}";
         }
 
         private static EquipmentType GetSlotType(EquipmentSlotUI slot)
@@ -179,6 +261,7 @@ namespace Game.RPG
                 inventory.OnInventoryChanged -= MarkDirty;
                 inventory.OnEquipBlocked -= ShowEquipHint;
             }
+            if (_stats != null && _statsSubscribed) _stats.OnStatsChanged -= UpdateEquipStats;
             if (ModalManager.Instance != null) ModalManager.Instance.Unregister(this);
         }
 
@@ -189,6 +272,7 @@ namespace Game.RPG
             if (inventoryPanel != null) inventoryPanel.SetActive(true);
             ApplyPanelChrome();
             UpdateUI();
+            UpdateEquipStats();
 
             // Если предметы добавились, пока инвентарь был закрыт,
             // открываем его на последних ячейках, чтобы новые вещи не терялись.
@@ -340,6 +424,7 @@ namespace Game.RPG
             }
 
             UpdateScrollbarState();
+            UpdateEquipStats();
         }
 
         private void UpdateScrollbarState()

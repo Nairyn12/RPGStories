@@ -27,6 +27,16 @@ namespace Game.RPG
         [SerializeField] private GameObject genericLootBagPrefab;
         [SerializeField] private float dropDistance = 1.5f;
 
+        [Header("Starting Items")]
+        [Tooltip("ID предметов из Resources/Items, которые игрок получает в инвентарь при старте игры.")]
+        [SerializeField] private string[] startingItemIds =
+        {
+            "male_cloth_shirt",
+            "male_cloth_pants",
+            "male_cloth_boots",
+            "simple_knife"
+        };
+
         [SerializeField] private List<InventorySlot> _slots = new();
         public IReadOnlyList<InventorySlot> Slots => _slots;
         private PlayerEquipmentVisuals _equipmentVisuals;
@@ -51,6 +61,29 @@ namespace Game.RPG
             _equipmentVisuals = GetComponent<PlayerEquipmentVisuals>();
             if (_equipmentVisuals == null) _equipmentVisuals = gameObject.AddComponent<PlayerEquipmentVisuals>();
             _equipmentVisuals.Initialize(this, playerTransform);
+        }
+
+        private void Start()
+        {
+            GrantStartingItems();
+        }
+
+        private void GrantStartingItems()
+        {
+            if (startingItemIds == null || startingItemIds.Length == 0) return;
+
+            var allItems = Resources.LoadAll<ItemDataSO>("Items");
+            foreach (string id in startingItemIds)
+            {
+                if (string.IsNullOrWhiteSpace(id)) continue;
+
+                var item = allItems.FirstOrDefault(it =>
+                    it != null && string.Equals(it.ItemId, id, StringComparison.OrdinalIgnoreCase));
+                if (item != null)
+                    AddItem(item, 1);
+                else
+                    Debug.LogWarning($"[Inventory] Стартовый предмет '{id}' не найден в Resources/Items.");
+            }
         }
 
         // ==== ДОБАВЛЕНИЕ / УДАЛЕНИЕ ====
