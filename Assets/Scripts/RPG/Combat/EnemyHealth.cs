@@ -43,6 +43,13 @@ namespace Game.RPG
             {
                 Die();
             }
+            else
+            {
+                // Получивший урон враг должен вступить в бой, даже если игрок
+                // атаковал его со спины и он ещё не успел заметить игрока.
+                var enemyAI = GetComponent<EnemyAI>();
+                if (enemyAI != null) enemyAI.ActivateAggro();
+            }
         }
 
         private void Die()

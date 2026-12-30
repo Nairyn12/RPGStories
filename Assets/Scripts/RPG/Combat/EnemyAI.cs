@@ -28,6 +28,9 @@ namespace Game.RPG
 
         [SerializeField] private GameObject healthBarPrefab;
 
+        public bool IsInCombat => _health != null && !_health.IsDead &&
+                                  (_currentState == State.Chasing || _currentState == State.Attacking);
+
         private void Awake()
         {
             _agent = GetComponent<NavMeshAgent>();
@@ -60,16 +63,28 @@ namespace Game.RPG
             _playerHealth = FindFirstObjectByType<PlayerHealth>();
             _playerCombatState = FindFirstObjectByType<CombatState>();
 
-            // 2. Спавн полоски здоровья
+            // 2. Спавн полоски здоровья в отдельном слое под остальным UI,
+            // чтобы она не рисовалась поверх окон и HUD.
             if (healthBarPrefab != null && _health != null)
             {
                 Canvas canvas = FindFirstObjectByType<Canvas>();
-                if (canvas != null)
+                Canvas rootCanvas = canvas != null ? canvas.rootCanvas : null;
+                if (rootCanvas != null)
                 {
-                    GameObject barObj = Instantiate(healthBarPrefab, canvas.transform);
+                    Transform barsRoot = rootCanvas.transform.Find("EnemyHealthBars");
+                    if (barsRoot == null)
+                    {
+                        var rootGo = new GameObject("EnemyHealthBars", typeof(RectTransform));
+                        rootGo.layer = 5;
+                        barsRoot = rootGo.transform;
+                        barsRoot.SetParent(rootCanvas.transform, false);
+                        barsRoot.SetAsFirstSibling();
+                    }
+
+                    GameObject barObj = Instantiate(healthBarPrefab, barsRoot);
                     if (barObj.TryGetComponent(out EnemyHealthBar bar))
                     {
-                        bar.Initialize(_health, transform);
+                        bar.Initialize(_health, transform, this);
                     }
                 }
             }
