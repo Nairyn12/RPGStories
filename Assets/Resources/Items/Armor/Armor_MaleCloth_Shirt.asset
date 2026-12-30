@@ -27,5 +27,10 @@ MonoBehaviour:
   CanBeInHotbar: 0
   EquipSlot: 2
   PickpocketDifficulty: 1
-  Modifiers: []
+  Modifiers:
+  - Stat: 5
+    Type: 0
+    Value: 2
+    SourceId: male_cloth_shirt_armor
+    Source: 0
   EquippedVisualPrefab: {fileID: 2813152266267462857, guid: f5281e2677a8f104facf37eb878ceb30, type: 3}

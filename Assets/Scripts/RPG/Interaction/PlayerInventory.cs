@@ -515,12 +515,13 @@ namespace Game.RPG
             var data = JsonUtility.FromJson<SaveData>(json);
             if (data == null || data.ItemIds == null) return;
 
-            // 1. Снимаем старые модификаторы
+            // 1. Снимаем старые модификаторы и бонус урона текущего оружия
             foreach (var slot in _slots)
             {
                 if (slot.EquippedSlot != EquipmentType.None)
                     RemoveItemModifiers(slot.Item, slot);
             }
+            if (combat != null) combat.EquipWeapon(null);
 
             _slots.Clear();
 

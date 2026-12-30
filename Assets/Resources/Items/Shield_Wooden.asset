@@ -25,4 +25,9 @@ MonoBehaviour:
   CanBeInHotbar: 0
   EquipSlot: 4
   PickpocketDifficulty: 1
-  Modifiers: []
+  Modifiers:
+  - Stat: 5
+    Type: 0
+    Value: 5
+    SourceId: wooden_shield_armor
+    Source: 0

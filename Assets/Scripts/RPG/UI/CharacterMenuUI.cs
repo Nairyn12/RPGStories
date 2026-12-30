@@ -22,6 +22,8 @@ namespace Game.RPG
         [SerializeField] private Image xpFill;
         [SerializeField] private TextMeshProUGUI xpText;
         [SerializeField] private TextMeshProUGUI skillPointsText;
+        [Tooltip("Сводка боевых статов (урон/броня). Если не задана, создаётся кодом в шапке окна.")]
+        [SerializeField] private TextMeshProUGUI resourcesText;
 
         [Header("Columns")]
         [SerializeField] private Transform attributesContainer;
@@ -111,9 +113,23 @@ namespace Game.RPG
             }
 
             if (font == null && levelText != null) font = levelText.font;
+            EnsureResourcesText();
 
             if (ModalManager.Instance != null)
                 ModalManager.Instance.Register(this);
+        }
+
+        private void EnsureResourcesText()
+        {
+            if (resourcesText != null) return;
+            Transform parent = levelText != null ? levelText.transform.parent : null;
+            if (parent == null && panel != null) parent = panel.transform.Find("Window");
+            if (parent == null) return;
+
+            resourcesText = CreateText(parent, "ResourcesText", string.Empty, 15f,
+                new Color(0.82f, 0.88f, 1f), TextAlignmentOptions.Left,
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(250f, -70f), new Vector2(240f, 28f));
         }
 
         private void OnDestroy()
@@ -214,6 +230,8 @@ namespace Game.RPG
                 skillPointsText.text = stats.SkillPoints > 0
                     ? $"ОП: {stats.SkillPoints}"
                     : "ОП: 0 · нет очков";
+            if (resourcesText != null)
+                resourcesText.text = $"Урон: {stats.GetStat(StatType.Damage):0.#}   Броня: {stats.GetStat(StatType.Armor):0.#}";
 
             if (leveling != null)
             {

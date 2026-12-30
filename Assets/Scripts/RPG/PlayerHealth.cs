@@ -18,6 +18,10 @@ namespace Game.RPG
         private float _lastDamageTime = -999f;
         [SerializeField] private float invulnerabilityDuration = 0.5f;
 
+        [Header("Armor")]
+        [Tooltip("Константа в формуле снижения урона: урон * K / (K + броня). Чем меньше, тем сильнее броня.")]
+        [SerializeField] private float armorFactor = 50f;
+
         private Coroutine _healCoroutine;
 
         public float CurrentHealth => currentHealth;
@@ -64,7 +68,20 @@ namespace Game.RPG
             }
         }
 
-        public void TakeDamage(float amount)
+        /// <summary>
+        /// Итоговый урон после снижения бронёй: amount * K / (K + Armor).
+        /// Броня 0 не меняет урон, рост брони никогда не делает урон отрицательным.
+        /// </summary>
+        public float ApplyArmor(float amount)
+        {
+            if (amount <= 0f) return 0f;
+            float armor = _stats != null ? Mathf.Max(0f, _stats.GetStat(StatType.Armor)) : 0f;
+            if (armor <= 0f) return amount;
+            float factor = Mathf.Max(0.01f, armorFactor);
+            return amount * factor / (factor + armor);
+        }
+
+        public void TakeDamage(float amount, bool ignoreArmor = false)
         {
             if (IsDead || amount <= 0) return;
             if (Time.time < _lastDamageTime + invulnerabilityDuration) return;
@@ -86,8 +103,15 @@ namespace Game.RPG
                 // блок пробит: урон проходит дальше
             }
 
+            float finalDamage = ignoreArmor ? amount : ApplyArmor(amount);
+            if (!ignoreArmor && finalDamage < amount - 0.001f)
+            {
+                float armor = _stats != null ? Mathf.Max(0f, _stats.GetStat(StatType.Armor)) : 0f;
+                Debug.Log($"[Defense] Броня {armor:F1}: урон {amount:F1} → {finalDamage:F1}");
+            }
+
             _lastDamageTime = Time.time;
-            currentHealth = Mathf.Max(currentHealth - amount, 0);
+            currentHealth = Mathf.Max(currentHealth - finalDamage, 0);
             NotifyHealthChanged();
             OnDamaged?.Invoke();
             RpgAudio.PlayHit(transform.position, 0.72f);

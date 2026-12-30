@@ -12,17 +12,23 @@ namespace Game.RPG
         [SerializeField] private float baseStamina = 50f;
         [SerializeField] private float baseMana = 30f;
         [SerializeField] private float baseSpeed = 5f;
+        [SerializeField] private float baseDamage = 10f;
+        [SerializeField] private float baseArmor = 0f;
 
         [Header("Per-Level Growth")]
         [SerializeField] private float healthPerLevel = 10f;
         [SerializeField] private float staminaPerLevel = 5f;
         [SerializeField] private float manaPerLevel = 2f;
+        [SerializeField] private float damagePerLevel = 1f;
+        [SerializeField] private float armorPerLevel = 0.5f;
 
         [Header("Attribute Scaling")]
         [SerializeField] private float speedPerAgility = 0.1f;
         [SerializeField] private float manaPerMagic = 0.5f;
         [SerializeField] private float healthPerEndurance = 0.5f;
         [SerializeField] private float staminaPerEndurance = 0.25f;
+        [SerializeField] private float damagePerCombat = 0.5f;
+        [SerializeField] private float armorPerEndurance = 0.25f;
 
         [Header("Level")]
         [SerializeField] private int level = 0;
@@ -203,6 +209,7 @@ namespace Game.RPG
         private float GetResourceBase(StatType resource)
         {
             float agility = GetAttributeSum(StatType.Agility);
+            float combat = GetAttributeSum(StatType.Combat);
             float magic = GetAttributeSum(StatType.Magic);
             float endurance = GetAttributeSum(StatType.Endurance);
 
@@ -212,6 +219,8 @@ namespace Game.RPG
                 StatType.StaminaMax => baseStamina + (level * staminaPerLevel) + (endurance * staminaPerEndurance),
                 StatType.ManaMax => baseMana + (level * manaPerLevel) + (magic * manaPerMagic),
                 StatType.Speed => baseSpeed + (agility * speedPerAgility),
+                StatType.Damage => baseDamage + (level * damagePerLevel) + (combat * damagePerCombat),
+                StatType.Armor => baseArmor + (level * armorPerLevel) + (endurance * armorPerEndurance),
                 _ => 0f
             };
         }
@@ -274,6 +283,8 @@ namespace Game.RPG
             NotifyStatChanged(StatType.HealthMax);
             NotifyStatChanged(StatType.StaminaMax);
             NotifyStatChanged(StatType.ManaMax);
+            NotifyStatChanged(StatType.Damage);
+            NotifyStatChanged(StatType.Armor);
             OnStatsChanged?.Invoke();
         }
 

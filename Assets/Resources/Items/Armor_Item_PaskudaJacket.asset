@@ -26,9 +26,16 @@ MonoBehaviour:
   MaxStack: 1
   CanBeInHotbar: 1
   EquipSlot: 2
+  PickpocketDifficulty: 1
   Modifiers:
   - Stat: 102
     Type: 0
     Value: 2
     SourceId: paskuda_jacket
     Source: 0
+  - Stat: 5
+    Type: 0
+    Value: 4
+    SourceId: paskuda_jacket_armor
+    Source: 0
+  EquippedVisualPrefab: {fileID: 0}

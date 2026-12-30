@@ -27,5 +27,10 @@ MonoBehaviour:
   CanBeInHotbar: 0
   EquipSlot: 2
   PickpocketDifficulty: 1
-  Modifiers: []
+  Modifiers:
+  - Stat: 5
+    Type: 0
+    Value: 5
+    SourceId: male_leather_jacket_armor
+    Source: 0
   EquippedVisualPrefab: {fileID: 6127890282991699156, guid: 79225588adeca7b47b72298ca489684f, type: 3}

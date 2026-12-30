@@ -51,6 +51,8 @@ namespace Game.RPG
         public WeaponItemSO CurrentWeapon => currentWeapon;
         public GameObject CurrentWeaponVisual => _weaponVisualInstance;
 
+        private const string WeaponDamageSourceId = "combat_weapon_damage";
+
         private PlayerControls _controls;
         private float _lastAttackTime = -999f;
         private float _attackDuration;
@@ -73,6 +75,7 @@ namespace Game.RPG
             if (playerAnimator == null) playerAnimator = FindFirstObjectByType<PlayerAnimator>();
             if (playerHealth == null) playerHealth = FindFirstObjectByType<PlayerHealth>();
 
+            ApplyWeaponDamageModifier();
             RefreshWeaponVisual();
         }
 
@@ -211,9 +214,14 @@ namespace Game.RPG
         private void ActivateHitbox()
         {
             if (hitbox == null) return;
-            float damage = currentWeapon != null && stats != null
-                ? currentWeapon.CalculateDamage(stats)
-                : defaultDamage;
+            float damage;
+            if (currentWeapon != null)
+                damage = currentWeapon.CalculateDamage(stats);
+            else if (stats != null)
+                damage = stats.GetStat(StatType.Damage);
+            else
+                damage = defaultDamage;
+            damage = Mathf.Max(0f, damage);
             float activeTime = Mathf.Max(0.08f, _attackDuration * hitboxActive);
             hitbox.Activate(gameObject, damage, activeTime);
             Debug.Log($"[Combat] Удар {_comboIndex + 1}: урон {damage:F1}");
@@ -281,8 +289,23 @@ namespace Game.RPG
         public void EquipWeapon(WeaponItemSO newWeapon)
         {
             currentWeapon = newWeapon;
+            ApplyWeaponDamageModifier();
             RefreshWeaponVisual();
             Debug.Log($"[Combat] Экипировано оружие: {(newWeapon != null ? newWeapon.ItemName : "нет")}");
+        }
+
+        /// <summary>
+        /// Урон текущего оружия хранится в общем стате Damage. Модификатор
+        /// пересоздаётся при смене оружия, чтобы урон не задваивался.
+        /// </summary>
+        private void ApplyWeaponDamageModifier()
+        {
+            if (stats == null) return;
+            stats.RemoveModifiersBySource(WeaponDamageSourceId);
+            if (currentWeapon == null || currentWeapon.BaseDamage == 0f) return;
+            stats.AddModifier(new StatModifier(
+                StatType.Damage, ModifierType.Flat, currentWeapon.BaseDamage,
+                WeaponDamageSourceId, ModifierSource.Equipment));
         }
 
         private void ResolveWeaponVisualReferences()

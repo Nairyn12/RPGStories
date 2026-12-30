@@ -26,4 +26,10 @@ MonoBehaviour:
   CanBeInHotbar: 0
   EquipSlot: 2
   PickpocketDifficulty: 1
-  Modifiers: []
+  Modifiers:
+  - Stat: 5
+    Type: 0
+    Value: 3
+    SourceId: healer_robe_armor
+    Source: 0
+  EquippedVisualPrefab: {fileID: 0}

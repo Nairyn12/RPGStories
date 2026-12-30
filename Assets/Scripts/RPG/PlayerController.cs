@@ -626,7 +626,7 @@ namespace Game.RPG
             {
                 _processingFallLanding = true;
                 float healthBefore = health.CurrentHealth;
-                health.TakeDamage(damage);
+                health.TakeDamage(damage, ignoreArmor: true);
                 _processingFallLanding = false;
 
                 bool damaged = health.CurrentHealth < healthBefore - 0.001f;

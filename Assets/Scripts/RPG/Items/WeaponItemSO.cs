@@ -29,8 +29,12 @@ namespace Game.RPG
 
         public float CalculateDamage(PlayerStats stats)
         {
+            if (stats == null) return BaseDamage;
+
+            // BaseDamage учитывается в общем стате Damage (добавляется при экипировке).
+            float damage = Mathf.Max(0f, stats.GetStat(StatType.Damage));
             float meleeSkill = stats.GetStat(StatType.Melee);
-            return BaseDamage * (1f + (meleeSkill * MeleeScaling));
+            return damage * (1f + (meleeSkill * MeleeScaling));
         }
 
         [Header("Visuals")]
