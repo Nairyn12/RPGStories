@@ -58,12 +58,12 @@ namespace Game.RPG
                 if (entry == null || entry.Visual == null || entry.Weapon == null) continue;
 
                 bool backMounted = WeaponHolsterPose.UsesBackMount(entry.Weapon);
-                bool inHand = !backMounted && _combat.IsCurrentWeaponInHand && _combat.CurrentWeapon == entry.Weapon;
-                bool shouldBeActive = backMounted || !inHand;
+                bool inHand = _combat.IsCurrentWeaponInHand && _combat.CurrentWeapon == entry.Weapon;
+                bool shouldBeActive = !inHand;
                 if (entry.Visual.activeSelf != shouldBeActive)
                     entry.Visual.SetActive(shouldBeActive);
 
-                if (shouldBeActive == false) continue;
+                if (!shouldBeActive) continue;
 
                 Vector3 position;
                 Quaternion rotation;

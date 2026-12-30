@@ -34,7 +34,8 @@ namespace Game.RPG
             "male_cloth_shirt",
             "male_cloth_pants",
             "male_cloth_boots",
-            "simple_knife"
+            "simple_knife",
+            "simple_bow"
         };
 
         [SerializeField] private List<InventorySlot> _slots = new();

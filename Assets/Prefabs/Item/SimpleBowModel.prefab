@@ -335,6 +335,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8867059041648966812}
+  - component: {fileID: 6540525867929108730}
   m_Layer: 0
   m_Name: SimpleBowModel
   m_TagString: Untagged
@@ -359,6 +360,25 @@ Transform:
   - {fileID: 7289994869407453195}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6540525867929108730
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6882396337904077472}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8c8a196575bbb94483d7719ac392fa1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.RPG::Game.RPG.BowVisual
+  drawClip: {fileID: 637924985187975309, guid: d1aa0f1723229f343af5a87ebe6aa65a, type: 3}
+  maxDrawClipTime: 0.63
+  stringRestLocal: {x: -0.0257, y: -0.2344, z: 0}
+  stringFullLocal: {x: -0.104, y: -0.907, z: 0}
+  stringPullScale: 0.65
+  heldArrowPrefab: {fileID: 2636595825241207931, guid: 161322d516d3db745baef8fad5b085f4, type: 3}
+  arrowScale: 1.4
 --- !u!1 &6919256241034414458
 GameObject:
   m_ObjectHideFlags: 0

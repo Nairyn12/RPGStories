@@ -119,6 +119,10 @@ namespace Game.RPG
         private Transform _hips;
         private Vector3 _weaponBladeLocal;
         private float _runWeaponArmWeight;
+        private float _bowHoldWeight;
+        private float _bowAimWeight;
+        private const float BowHoldBlendDuration = 0.16f;
+        private const float BowAimBlendDuration = 0.10f;
 
         // Процедурные анимации оружия: доставание/убирание и удар ножом.
         private bool _weaponActionActive;
@@ -361,6 +365,8 @@ namespace Game.RPG
             _crouchWalkBlend = 0f;
             _crouchWalkPhase = 0f;
             _runWeaponArmWeight = 0f;
+            _bowHoldWeight = 0f;
+            _bowAimWeight = 0f;
             _weaponBladeLocal = Vector3.zero;
             _weaponActionActive = false;
             _knifeAttackActive = false;
@@ -528,7 +534,10 @@ namespace Game.RPG
         {
             if (_animator == null) return;
 
-            bool customArms = _weaponActionActive || _knifeAttackActive;
+            bool hasBow = combat != null && combat.CurrentWeapon != null &&
+                          combat.CurrentWeapon.Grip == WeaponGrip.Ranged;
+            bool bowArms = hasBow && (_bowHoldWeight > 0.0001f || _bowAimWeight > 0.0001f);
+            bool customArms = _weaponActionActive || _knifeAttackActive || bowArms;
             if (!customArms)
             {
                 ApplyWeaponRunArmIK();
@@ -548,8 +557,12 @@ namespace Game.RPG
             {
                 ApplyKnifeAttackIK();
             }
+            else if (bowArms)
+            {
+                ApplyBowIK();
+            }
 
-            if (!_knifeAttackActive)
+            if (!_knifeAttackActive && !bowArms)
             {
                 _animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
                 _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
@@ -908,6 +921,123 @@ namespace Game.RPG
             _animator.SetIKRotationWeight(AvatarIKGoal.LeftFoot, step > 0.001f ? 1f : 0f);
         }
 
+        private static Quaternion GetBowAimRotation(Vector3 aimDirection, Vector3 up)
+        {
+            if (aimDirection.sqrMagnitude < 0.0001f) aimDirection = Vector3.forward;
+            aimDirection.Normalize();
+            Vector3 y = up - Vector3.Dot(up, aimDirection) * aimDirection;
+            if (y.sqrMagnitude < 0.0001f)
+            {
+                y = Vector3.Cross(aimDirection, Vector3.right);
+                if (y.sqrMagnitude < 0.0001f) y = Vector3.up;
+            }
+            y.Normalize();
+            Vector3 z = Vector3.Cross(aimDirection, y).normalized;
+            return Quaternion.LookRotation(z, y);
+        }
+
+        private void ApplyBowIK()
+        {
+            if (combat == null || combat.CurrentWeapon == null ||
+                _leftUpperArm == null || _leftLowerArm == null || _leftHand == null)
+                return;
+
+            float holdWeight = Mathf.Clamp01(_bowHoldWeight);
+            if (holdWeight <= 0.0001f) return;
+            float aimWeight = Mathf.Clamp01(_bowAimWeight) * holdWeight;
+
+            Transform root = rb != null ? rb.transform : transform;
+            Vector3 rootForward = root.forward;
+            rootForward.y = 0f;
+            if (rootForward.sqrMagnitude < 0.0001f) rootForward = Vector3.forward;
+            rootForward.Normalize();
+            Vector3 rootRight = Vector3.Cross(Vector3.up, rootForward).normalized;
+
+            Camera cam = Camera.main;
+            Vector3 aimDirection = cam != null ? cam.transform.forward : rootForward;
+            if (aimDirection.sqrMagnitude < 0.0001f) aimDirection = rootForward;
+            aimDirection.Normalize();
+
+            float leftArmLength = Mathf.Max(
+                0.2f,
+                Vector3.Distance(_leftUpperArm.position, _leftLowerArm.position) +
+                Vector3.Distance(_leftLowerArm.position, _leftHand.position));
+            Vector3 leftShoulder = _leftUpperArm.position;
+
+            // В покое лук опущен вперёд-влево, при прицеливании поднимается и вытягивается.
+            Vector3 readyDir = (rootForward * 0.58f + rootRight * 0.16f - Vector3.up * 0.32f).normalized;
+            Vector3 readyGrip = leftShoulder
+                + rootForward * (leftArmLength * 0.46f)
+                - rootRight * (leftArmLength * 0.06f)
+                - Vector3.up * (leftArmLength * 0.42f);
+            Vector3 aimGrip = leftShoulder
+                + rootForward * (leftArmLength * 0.92f)
+                + rootRight * (leftArmLength * 0.04f)
+                + Vector3.up * (leftArmLength * 0.05f + aimDirection.y * 0.22f);
+
+            Vector3 bowPosition = Vector3.Lerp(readyGrip, aimGrip, aimWeight);
+            Quaternion bowRotation = Quaternion.Slerp(
+                GetBowAimRotation(readyDir, Vector3.up),
+                GetBowAimRotation(aimDirection, Vector3.up),
+                aimWeight);
+
+            WeaponItemSO weapon = combat.CurrentWeapon;
+            Vector3 handLocalPosition = weapon != null ? weapon.HandLocalPosition : Vector3.zero;
+            Quaternion handLocalRotation = weapon != null
+                ? Quaternion.Euler(weapon.HandLocalEuler)
+                : Quaternion.identity;
+            // Humanoid IK левой кисти для этого рига даёт постоянный доворот +90° вокруг X,
+            // компенсируем его, чтобы лук смотрел точно вдоль aimDirection.
+            Quaternion humanoidHandOffset = Quaternion.Euler(-90f, 0f, 0f);
+            Quaternion leftHandRotation = bowRotation * Quaternion.Inverse(handLocalRotation) * humanoidHandOffset;
+            Vector3 leftHandPosition = bowPosition - leftHandRotation * handLocalPosition;
+
+            _animator.SetIKPosition(AvatarIKGoal.LeftHand, leftHandPosition);
+            _animator.SetIKRotation(AvatarIKGoal.LeftHand, leftHandRotation);
+            _animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, holdWeight);
+            _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, holdWeight);
+            Vector3 leftHintDir = -rootRight * 0.55f - rootForward * 0.20f - Vector3.up * 0.18f;
+            _animator.SetIKHintPosition(
+                AvatarIKHint.LeftElbow,
+                _leftUpperArm.position + leftHintDir.normalized * 0.42f);
+            _animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, 0.35f * holdWeight);
+
+            if (aimWeight > 0.0001f && _rightHand != null && _rightUpperArm != null)
+            {
+                Vector3 nockWorld = bowPosition + bowRotation * combat.BowNockLocalPosition;
+                _animator.SetIKPosition(AvatarIKGoal.RightHand, nockWorld);
+                _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0f);
+                _animator.SetIKPositionWeight(AvatarIKGoal.RightHand, aimWeight);
+                Vector3 rightHintDir = rootRight * 0.55f - rootForward * 0.12f + Vector3.up * 0.05f;
+                _animator.SetIKHintPosition(
+                    AvatarIKHint.RightElbow,
+                    _rightUpperArm.position + rightHintDir.normalized * 0.44f);
+                _animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, 0.45f * aimWeight);
+            }
+            else
+            {
+                _animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 0f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0f);
+                _animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, 0f);
+            }
+        }
+
+        private void UpdateBowWeights()
+        {
+            bool hasBow = combat != null && combat.CurrentWeapon != null &&
+                          combat.CurrentWeapon.Grip == WeaponGrip.Ranged;
+            bool inHand = hasBow && combat.IsCurrentWeaponInHand;
+            bool aiming = inHand && combat.IsBowAiming;
+            _bowHoldWeight = Mathf.MoveTowards(
+                _bowHoldWeight,
+                inHand ? 1f : 0f,
+                Time.deltaTime / Mathf.Max(0.01f, BowHoldBlendDuration));
+            _bowAimWeight = Mathf.MoveTowards(
+                _bowAimWeight,
+                aiming ? 1f : 0f,
+                Time.deltaTime / Mathf.Max(0.01f, BowAimBlendDuration));
+        }
+
         private void ApplyWeaponRunArmIK()
         {
             if (_animator == null) return;
@@ -1002,6 +1132,8 @@ namespace Game.RPG
         {
             if (_weaponActionActive || _knifeAttackActive) return;
             if (combat == null || !combat.IsWeaponDrawn || combat.IsWeaponActionInProgress) return;
+            if (combat.CurrentWeapon != null && combat.CurrentWeapon.Grip == WeaponGrip.Ranged &&
+                _bowHoldWeight > 0.0001f) return;
             float weight = Mathf.Clamp01(_runWeaponArmWeight);
             if (weight <= 0.0001f || _rightHand == null || _rightLowerArm == null) return;
             _weaponBladeLocal = GetCurrentWeaponBladeLocal();
@@ -1044,6 +1176,7 @@ namespace Game.RPG
         private void UpdateRunWeaponArmWeight()
         {
             bool runWithWeapon = combat != null && combat.CurrentWeapon != null &&
+                                 combat.CurrentWeapon.Grip != WeaponGrip.Ranged &&
                                  combat.IsWeaponDrawn && !combat.IsWeaponActionInProgress &&
                                  !_knifeAttackActive && !_weaponActionActive &&
                                  _lock == AnimLock.None && _currentStateHash == _runHash &&
@@ -1475,6 +1608,7 @@ namespace Game.RPG
 
             UpdateAttackLayerWeight();
             UpdateRunWeaponArmWeight();
+            UpdateBowWeights();
             UpdateIdleFootFlatWeight();
 
             Vector3 velocity = rb.linearVelocity;
@@ -1830,6 +1964,8 @@ namespace Game.RPG
             _blockMoveLayerWeight = 0f;
             _attackLayerWeight = 0f;
             _runWeaponArmWeight = 0f;
+            _bowHoldWeight = 0f;
+            _bowAimWeight = 0f;
             _weaponBladeLocal = Vector3.zero;
             _idleFootFlatWeight = 0f;
             _weaponActionActive = false;

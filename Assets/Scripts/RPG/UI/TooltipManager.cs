@@ -72,6 +72,7 @@ namespace Game.RPG
             else if (item is ShieldItemSO shield) AppendModifiers(shield.Modifiers);
             else if (item is RingItemSO ring) AppendModifiers(ring.Modifiers);
             else if (item is WeaponItemSO weapon) statsText.text += $"Урон: {weapon.BaseDamage}\n";
+            else if (item is AmmoItemSO ammo) statsText.text += $"Урон: {ammo.BaseDamage}\n";
 
             if (!string.IsNullOrEmpty(statusLine))
                 statsText.text += statusLine + "\n";

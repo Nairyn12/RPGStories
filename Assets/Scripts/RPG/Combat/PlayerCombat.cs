@@ -33,6 +33,8 @@ namespace Game.RPG
         [Header("Weapon Visual")]
         [Tooltip("Кость руки, к которой крепится визуал оружия")]
         [SerializeField] private Transform weaponVisualSocket;
+        [Tooltip("Кость левой руки для лука")]
+        [SerializeField] private Transform leftHandVisualSocket;
         [Tooltip("Штатный визуал меча (для оружия без кастомной модели)")]
         [SerializeField] private Transform defaultWeaponVisual;
 
@@ -41,6 +43,15 @@ namespace Game.RPG
         [SerializeField] private float swordSheatheDuration = 0.80f;
         [SerializeField] private float knifeDrawDuration = 0.55f;
         [SerializeField] private float knifeSheatheDuration = 0.50f;
+        [SerializeField] private float bowDrawDuration = 0.45f;
+        [SerializeField] private float bowSheatheDuration = 0.40f;
+
+        [Header("Bow")]
+        [SerializeField] private float bowTensionDuration = 0.5f;
+        [SerializeField] private float arrowSpeed = 32f;
+        [SerializeField] private float arrowMaxRange = 80f;
+        [SerializeField] private float arrowGravityScale = 1f;
+        private const float ArrowVisualScale = 1.4f;
 
         [Header("Block Settings")]
         [Tooltip("Сколько выносливости снимает один заблокированный удар")]
@@ -55,6 +66,14 @@ namespace Game.RPG
         public int AttackSerial { get; private set; }
         public WeaponItemSO CurrentWeapon => currentWeapon;
         public GameObject CurrentWeaponVisual => _weaponVisualInstance;
+
+        /// <summary>Идёт натяжение лука.</summary>
+        public bool IsBowAiming => _bowDrawing && IsWeaponDrawn && IsRangedWeapon(currentWeapon);
+        public bool IsBowDrawing => _bowDrawing;
+        public float BowDrawTension => _bowTension;
+        public Vector3 BowNockLocalPosition => _bowVisual != null
+            ? _bowVisual.NockLocalPosition
+            : new Vector3(-0.23f, 0f, 0f);
 
         /// <summary>Оружие в руке (достано и не убрано).</summary>
         public bool IsWeaponDrawn { get; private set; }
@@ -84,11 +103,18 @@ namespace Game.RPG
         private bool _hitboxTriggered;
         private GameObject _weaponVisualInstance;
         private Renderer[] _defaultWeaponRenderers;
+        private BowVisual _bowVisual;
+        private AmmoItemSO _arrowItem;
 
         private WeaponAction _weaponAction = WeaponAction.None;
         private float _weaponActionTimer;
         private float _weaponActionDuration;
         private bool _blockNeedsRelease;
+
+        private bool _bowDrawing;
+        private bool _bowNeedsRelease;
+        private float _bowDrawTimer;
+        private float _bowTension;
 
         private void Awake()
         {
@@ -106,6 +132,7 @@ namespace Game.RPG
             if (_holsterVisuals == null) _holsterVisuals = gameObject.AddComponent<PlayerWeaponHolsterVisuals>();
             _holsterVisuals.Initialize(this);
 
+            ResolveArrowItem();
             ApplyWeaponDamageModifier();
             RefreshWeaponVisual();
         }
@@ -149,6 +176,10 @@ namespace Game.RPG
             }
             IsBlocking = false;
             IsAttacking = false;
+            _bowDrawing = false;
+            _bowNeedsRelease = false;
+            _bowDrawTimer = 0f;
+            _bowTension = 0f;
             _blockNeedsRelease = false;
             CancelWeaponActionInternal();
             if (playerAnimator != null) playerAnimator.StopAttack();
@@ -158,6 +189,7 @@ namespace Game.RPG
         private void Update()
         {
             UpdateWeaponAction();
+            UpdateBowAiming();
             UpdateBlocking();
             UpdateAttack();
         }
@@ -176,7 +208,6 @@ namespace Game.RPG
         private bool CanStartWeaponAction()
         {
             if (playerController == null || currentWeapon == null) return false;
-            if (IsRangedWeapon(currentWeapon)) return false;
             if (playerController.IsDead || playerController.IsRolling || playerController.IsRecovering ||
                 playerController.IsStunned || playerController.IsLanding || !playerController.IsGrounded)
                 return false;
@@ -199,8 +230,14 @@ namespace Game.RPG
             if (!playerController.IsGrounded) return;
 
             if (IsWeaponActionInProgress) return;
-            // Лук носится за спиной и пока не имеет анимаций стрельбы/доставания.
-            if (IsRangedWeapon(currentWeapon)) return;
+            if (IsRangedWeapon(currentWeapon))
+            {
+                // Лук лежит за спиной: первый клик достаёт его в левую руку.
+                // Натяжение и выстрел при взятом луке обрабатываются в UpdateBowAiming.
+                if (!IsWeaponDrawn)
+                    StartWeaponAction(WeaponAction.Draw);
+                return;
+            }
 
             // Пока оружие на бедре, первый клик только достаёт его.
             if (currentWeapon != null && !IsWeaponDrawn)
@@ -262,12 +299,17 @@ namespace Game.RPG
         private void StartWeaponAction(WeaponAction action)
         {
             if (playerController == null || currentWeapon == null) return;
-            if (IsRangedWeapon(currentWeapon)) return;
             if (action == WeaponAction.Draw && IsWeaponDrawn) return;
             if (action == WeaponAction.Sheathe && !IsWeaponDrawn) return;
 
             if (IsAttacking) EndAttack();
             IsBlocking = false;
+
+            bool ranged = IsRangedWeapon(currentWeapon);
+            _bowDrawing = false;
+            _bowDrawTimer = 0f;
+            _bowTension = 0f;
+            _bowNeedsRelease = ranged && action == WeaponAction.Draw;
 
             _weaponAction = action;
             _weaponActionTimer = 0f;
@@ -280,7 +322,7 @@ namespace Game.RPG
             }
 
             RefreshWeaponVisualState();
-            if (playerAnimator != null)
+            if (!ranged && playerAnimator != null)
                 playerAnimator.PlayWeaponAction(action == WeaponAction.Draw, currentWeapon, _weaponActionDuration);
 
             Debug.Log($"[Combat] {(action == WeaponAction.Draw ? "Достаём" : "Убираем")} оружие: {currentWeapon.ItemName} ({_weaponActionDuration:F2}с)");
@@ -288,6 +330,8 @@ namespace Game.RPG
 
         private float GetWeaponActionDuration(WeaponAction action, WeaponItemSO weapon)
         {
+            if (weapon != null && weapon.Grip == WeaponGrip.Ranged)
+                return Mathf.Max(0.15f, action == WeaponAction.Draw ? bowDrawDuration : bowSheatheDuration);
             bool knife = weapon != null && weapon.AttackStyle == WeaponAttackStyle.Knife;
             if (action == WeaponAction.Draw)
                 return Mathf.Max(0.15f, knife ? knifeDrawDuration : swordDrawDuration);
@@ -335,6 +379,213 @@ namespace Game.RPG
             _weaponActionDuration = 0f;
             if (playerAnimator != null) playerAnimator.CancelWeaponAction();
             RefreshWeaponVisualState();
+        }
+
+        // ==========================================
+        // ЛУК
+        // ==========================================
+
+        private void ResolveArrowItem()
+        {
+            if (_arrowItem != null) return;
+            _arrowItem = Resources.Load<AmmoItemSO>("Items/SimpleArrow");
+            if (_arrowItem != null) return;
+
+            ItemDataSO[] allItems = Resources.LoadAll<ItemDataSO>("Items");
+            for (int i = 0; i < allItems.Length; i++)
+            {
+                if (allItems[i] != null &&
+                    string.Equals(allItems[i].ItemId, "simple_arrow", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    _arrowItem = allItems[i] as AmmoItemSO;
+                    break;
+                }
+            }
+        }
+
+        private void UpdateBowAiming()
+        {
+            if (!IsRangedWeapon(currentWeapon))
+            {
+                if (_bowDrawing || _bowNeedsRelease)
+                {
+                    _bowDrawing = false;
+                    _bowNeedsRelease = false;
+                    _bowDrawTimer = 0f;
+                    _bowTension = 0f;
+                }
+                return;
+            }
+
+            if (IsWeaponActionInProgress)
+            {
+                if (_bowDrawing)
+                {
+                    _bowDrawing = false;
+                    _bowDrawTimer = 0f;
+                    _bowTension = 0f;
+                }
+                UpdateBowVisualState();
+                return;
+            }
+
+            if (!IsWeaponDrawn)
+            {
+                _bowDrawing = false;
+                _bowNeedsRelease = false;
+                _bowDrawTimer = 0f;
+                _bowTension = 0f;
+                UpdateBowVisualState();
+                return;
+            }
+
+            bool attackHeld = _controls != null && _controls.Player.Attack != null &&
+                              _controls.Player.Attack.IsPressed();
+            bool blockHeld = _controls != null && _controls.Player.Block != null &&
+                             _controls.Player.Block.IsPressed();
+            bool held = attackHeld || blockHeld;
+
+            if (_bowNeedsRelease)
+            {
+                if (!held) _bowNeedsRelease = false;
+                held = false;
+            }
+
+            bool invalidState = GameplayBlocked ||
+                                playerController == null ||
+                                playerController.IsDead ||
+                                playerController.IsRolling ||
+                                playerController.IsRecovering ||
+                                playerController.IsStunned ||
+                                playerController.IsLanding ||
+                                !playerController.IsGrounded;
+
+            if (invalidState)
+            {
+                _bowDrawing = false;
+                _bowDrawTimer = 0f;
+                _bowTension = 0f;
+                UpdateBowVisualState();
+                return;
+            }
+
+            if (held)
+            {
+                if (!_bowDrawing)
+                {
+                    _bowDrawing = true;
+                    _bowDrawTimer = 0f;
+                    _bowTension = 0f;
+                    if (combatState != null) combatState.EnterCombat();
+                    Debug.Log("[Bow] Натяжение лука.");
+                }
+
+                _bowDrawTimer += Time.deltaTime;
+                float k = Mathf.Clamp01(_bowDrawTimer / Mathf.Max(0.05f, bowTensionDuration));
+                _bowTension = Mathf.SmoothStep(0f, 1f, k);
+            }
+            else if (_bowDrawing)
+            {
+                FireArrow();
+                _bowDrawing = false;
+                _bowDrawTimer = 0f;
+                _bowTension = 0f;
+            }
+            else
+            {
+                _bowTension = 0f;
+            }
+
+            UpdateBowVisualState();
+        }
+
+        private void UpdateBowVisualState()
+        {
+            if (_bowVisual == null && _weaponVisualInstance != null)
+                _bowVisual = _weaponVisualInstance.GetComponent<BowVisual>();
+
+            if (_bowVisual != null && IsRangedWeapon(currentWeapon))
+            {
+                bool inHand = IsCurrentWeaponInHand;
+                _bowVisual.SetTension(inHand ? _bowTension : 0f, inHand && _bowDrawing);
+            }
+        }
+
+        private void FireArrow()
+        {
+            if (currentWeapon == null || !IsRangedWeapon(currentWeapon)) return;
+            ResolveArrowItem();
+
+            if (_arrowItem == null || _arrowItem.ProjectileVisualPrefab == null)
+            {
+                Debug.LogWarning("[Bow] Не найден предмет/модель стрелы Simple Arrow.");
+                return;
+            }
+
+            Vector3 spawnPosition = _bowVisual != null
+                ? _bowVisual.GetArrowWorldPosition()
+                : transform.position + Vector3.up * 1.35f + transform.forward * 0.45f;
+            Quaternion spawnRotation = _bowVisual != null
+                ? _bowVisual.GetArrowWorldRotation()
+                : transform.rotation;
+
+            Vector3 targetPoint = ResolveAimPoint();
+            float weaponDamage = currentWeapon.CalculateDamage(stats);
+            float arrowDamage = _arrowItem.BaseDamage;
+            float totalDamage = Mathf.Max(0f, weaponDamage) + Mathf.Max(0f, arrowDamage);
+
+            GameObject arrowObject = Instantiate(
+                _arrowItem.ProjectileVisualPrefab,
+                spawnPosition,
+                spawnRotation);
+            arrowObject.name = "SimpleArrow_Projectile";
+            arrowObject.transform.localScale = Vector3.one * ArrowVisualScale;
+            foreach (Collider col in arrowObject.GetComponentsInChildren<Collider>(true))
+                col.enabled = false;
+            foreach (Rigidbody body in arrowObject.GetComponentsInChildren<Rigidbody>(true))
+                Destroy(body);
+            foreach (Animator anim in arrowObject.GetComponentsInChildren<Animator>(true))
+                anim.enabled = false;
+
+            ArrowProjectile projectile = arrowObject.GetComponent<ArrowProjectile>();
+            if (projectile == null) projectile = arrowObject.AddComponent<ArrowProjectile>();
+            projectile.Launch(gameObject, totalDamage, targetPoint, arrowSpeed, arrowGravityScale);
+
+            if (combatState != null) combatState.RefreshCombat();
+            RpgAudio.PlaySwing(transform.position);
+            Debug.Log($"[Bow] Выстрел: урон {totalDamage:F1} (лук {weaponDamage:F1} + стрела {arrowDamage:F1}).");
+        }
+
+        private Vector3 ResolveAimPoint()
+        {
+            Camera cam = Camera.main;
+            Ray aimRay;
+            if (cam != null)
+            {
+                aimRay = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+            }
+            else
+            {
+                Vector3 origin = transform.position + Vector3.up * 1.4f;
+                aimRay = new Ray(origin, transform.forward);
+            }
+
+            RaycastHit[] hits = Physics.RaycastAll(
+                aimRay,
+                Mathf.Max(1f, arrowMaxRange),
+                ~0,
+                QueryTriggerInteraction.Ignore);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i].collider;
+                if (col == null) continue;
+                if (col.transform.root == transform.root || col.transform.IsChildOf(transform)) continue;
+                return hits[i].point;
+            }
+
+            return aimRay.GetPoint(Mathf.Max(1f, arrowMaxRange));
         }
 
         private float GetAttackCooldown()
@@ -460,7 +711,8 @@ namespace Game.RPG
                 if (!pressed) _blockNeedsRelease = false;
             }
 
-            bool weaponReady = currentWeapon == null || IsWeaponDrawn;
+            bool weaponReady = currentWeapon == null ||
+                               (IsWeaponDrawn && !IsRangedWeapon(currentWeapon));
             bool wantBlock = pressed && !_blockNeedsRelease && weaponReady && !IsWeaponActionInProgress;
 
             bool canBlock = wantBlock &&
@@ -512,6 +764,10 @@ namespace Game.RPG
             IsWeaponDrawn = false;
             IsBlocking = false;
             _blockNeedsRelease = false;
+            _bowDrawing = false;
+            _bowNeedsRelease = false;
+            _bowDrawTimer = 0f;
+            _bowTension = 0f;
             ApplyWeaponDamageModifier();
             RefreshWeaponVisual();
             Debug.Log($"[Combat] Экипировано оружие: {(newWeapon != null ? newWeapon.ItemName : "нет")}");
@@ -531,14 +787,19 @@ namespace Game.RPG
                 Destroy(_weaponVisualInstance);
                 _weaponVisualInstance = null;
             }
+            _bowVisual = null;
 
+            bool ranged = IsRangedWeapon(currentWeapon);
+            Transform visualSocket = ranged
+                ? (leftHandVisualSocket != null ? leftHandVisualSocket : weaponVisualSocket)
+                : weaponVisualSocket;
             bool hasCustomVisual = currentWeapon != null &&
                                    currentWeapon.EquippedVisualPrefab != null &&
-                                   weaponVisualSocket != null;
+                                   visualSocket != null;
 
             if (hasCustomVisual)
             {
-                _weaponVisualInstance = Instantiate(currentWeapon.EquippedVisualPrefab, weaponVisualSocket);
+                _weaponVisualInstance = Instantiate(currentWeapon.EquippedVisualPrefab, visualSocket);
                 _weaponVisualInstance.name = currentWeapon.EquippedVisualPrefab.name + "_Equipped";
                 Transform visualTransform = _weaponVisualInstance.transform;
                 visualTransform.localPosition = currentWeapon.HandLocalPosition;
@@ -551,6 +812,12 @@ namespace Game.RPG
                     col.enabled = false;
                 foreach (Rigidbody body in _weaponVisualInstance.GetComponentsInChildren<Rigidbody>(true))
                     Destroy(body);
+
+                if (ranged)
+                {
+                    _bowVisual = _weaponVisualInstance.GetComponent<BowVisual>();
+                    if (_bowVisual != null) _bowVisual.SetTension(0f, false);
+                }
             }
 
             RefreshWeaponVisualState();
@@ -565,7 +832,9 @@ namespace Game.RPG
 
             bool hasCustomVisual = currentWeapon != null &&
                                    currentWeapon.EquippedVisualPrefab != null &&
-                                   weaponVisualSocket != null;
+                                   (IsRangedWeapon(currentWeapon)
+                                       ? (leftHandVisualSocket != null || weaponVisualSocket != null)
+                                       : weaponVisualSocket != null);
             bool showDefaultVisual = !hasCustomVisual && currentWeapon != null && inHand;
             if (_defaultWeaponRenderers != null)
             {
@@ -597,7 +866,11 @@ namespace Game.RPG
                 Animator animator = playerAnimator != null ? playerAnimator.GetComponent<Animator>() : null;
                 if (animator == null) animator = GetComponentInChildren<Animator>();
                 if (animator != null && animator.isHuman)
+                {
                     weaponVisualSocket = animator.GetBoneTransform(HumanBodyBones.RightHand);
+                    if (leftHandVisualSocket == null)
+                        leftHandVisualSocket = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                }
 
                 if (weaponVisualSocket == null)
                 {
@@ -606,6 +879,34 @@ namespace Game.RPG
                         if (t.name == "mixamorig:RightHand")
                         {
                             weaponVisualSocket = t;
+                            break;
+                        }
+                    }
+                }
+                if (leftHandVisualSocket == null)
+                {
+                    foreach (Transform t in GetComponentsInChildren<Transform>(true))
+                    {
+                        if (t.name == "mixamorig:LeftHand")
+                        {
+                            leftHandVisualSocket = t;
+                            break;
+                        }
+                    }
+                }
+            }
+            else if (leftHandVisualSocket == null)
+            {
+                Animator animator = playerAnimator != null ? playerAnimator.GetComponent<Animator>() : null;
+                if (animator != null && animator.isHuman)
+                    leftHandVisualSocket = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                if (leftHandVisualSocket == null)
+                {
+                    foreach (Transform t in GetComponentsInChildren<Transform>(true))
+                    {
+                        if (t.name == "mixamorig:LeftHand")
+                        {
+                            leftHandVisualSocket = t;
                             break;
                         }
                     }

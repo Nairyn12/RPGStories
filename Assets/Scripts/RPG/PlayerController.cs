@@ -456,8 +456,9 @@ namespace Game.RPG
             if (desiredDir.sqrMagnitude > 1f) desiredDir.Normalize();
 
             bool isBlocking = playerCombat != null && playerCombat.IsBlocking;
-            bool sprinting = !attacking && desiredDir.sqrMagnitude > 0.01f && _isSprintHeld && !isBlocking &&
-                             stamina != null && stamina.CanSprint;
+            bool isBowAiming = playerCombat != null && playerCombat.IsBowAiming;
+            bool sprinting = !attacking && desiredDir.sqrMagnitude > 0.01f && _isSprintHeld &&
+                             !isBlocking && !isBowAiming && stamina != null && stamina.CanSprint;
 
             if (sprinting && _isCrouching) ToggleCrouch();
 
@@ -471,7 +472,7 @@ namespace Game.RPG
                 else if (isBlocking || inCombat) targetSpeed = walkSpeed;
                 else targetSpeed = jogSpeed;
 
-                if (isBlocking) targetSpeed *= blockMoveSpeedMultiplier;
+                if (isBlocking || isBowAiming) targetSpeed *= blockMoveSpeedMultiplier;
                 targetSpeed *= _speedStatMultiplier;
                 if (_isGrounded)
                 {
