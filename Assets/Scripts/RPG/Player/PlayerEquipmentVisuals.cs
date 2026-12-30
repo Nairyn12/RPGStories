@@ -31,7 +31,6 @@ namespace Game.RPG
         private readonly Dictionary<Mesh, Mesh> _remappedMeshes = new Dictionary<Mesh, Mesh>();
         private readonly List<GameObject> _activeVisuals = new List<GameObject>();
         private readonly List<Mesh> _createdMeshes = new List<Mesh>();
-        private EquipmentVisualCatalog _catalog;
         private bool _refsResolved;
         private bool _subscribed;
 
@@ -76,38 +75,16 @@ namespace Game.RPG
             GameObject bootsPrefab = GetVisualPrefab(EquipmentType.Boots);
             GameObject helmetPrefab = GetVisualPrefab(EquipmentType.Helmet);
 
-            bool hasAnyClothing = bodyPrefab != null || pantsPrefab != null ||
-                                  glovesPrefab != null || bootsPrefab != null || helmetPrefab != null;
-            if (!hasAnyClothing)
-            {
-                SetAlphaVisible(true);
-                return;
-            }
+            // Базовая модель игрока (Mixamo/Alpha) всегда остаётся видимой и
+            // анимируется своим Animator-ом. Одежда лишь надевается поверх неё
+            // и следует за теми же костями.
+            SetAlphaVisible(true);
 
-            if (_catalog == null)
-            {
-                SetAlphaVisible(true);
-                return;
-            }
-            SetAlphaVisible(false);
-
-            // Голова и причёска — базовый слой, чтобы персонаж не был без головы.
-            AddVisual(_catalog.BaseHead);
-            if (helmetPrefab == null) AddVisual(_catalog.BaseHair);
-
-            // Торс/руки: надетый предмет или базовый «нижний слой».
-            if (bodyPrefab != null) AddVisual(bodyPrefab);
-            else AddVisual(_catalog.BaseBody);
-
-            // Ноги: штаны, либо базовые подштанники (если торс закрыт одеждой,
-            // иначе их уже включает BaseBody).
-            if (pantsPrefab != null) AddVisual(pantsPrefab);
-            else if (bodyPrefab != null) AddVisual(_catalog.BaseLegs);
-
-            // Кисти и стопы всегда закрываем: перчатками/обувью или базовыми обмотками.
-            AddVisual(glovesPrefab != null ? glovesPrefab : _catalog.BaseHands);
-            AddVisual(bootsPrefab != null ? bootsPrefab : _catalog.BaseFeet);
-            if (helmetPrefab != null) AddVisual(helmetPrefab);
+            AddVisual(bodyPrefab);
+            AddVisual(pantsPrefab);
+            AddVisual(glovesPrefab);
+            AddVisual(bootsPrefab);
+            AddVisual(helmetPrefab);
         }
 
         private bool ResolveReferences()
@@ -155,7 +132,6 @@ namespace Game.RPG
             }
             if (!_alphaBindposes.ContainsKey("mixamorig:Hips")) return false;
 
-            _catalog = Resources.Load<EquipmentVisualCatalog>("EquipmentVisualCatalog");
             _refsResolved = true;
             return true;
         }
