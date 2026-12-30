@@ -250,7 +250,10 @@ namespace Game.RPG
                 _playerController.enabled = !snap.HasAny;
 
             if (playerHUD != null) playerHUD.SetActive(snap.ShowHUD);
-            if (hotbarPanel != null) hotbarPanel.SetActive(snap.ShowHUD);
+            // Хотбар показываем и поверх инвентаря/журнала, чтобы в него можно
+            // было перетаскивать предметы и видеть назначенные слоты.
+            if (hotbarPanel != null)
+                hotbarPanel.SetActive(!snap.HasSystem && !snap.HasInteractive);
 
             if (logStateChanges)
                 Debug.Log($"[ModalManager] System={_currentSystem}, Info={_currentInfo}, Interactive={_currentInteractive}, Paused={snap.IsPaused}");

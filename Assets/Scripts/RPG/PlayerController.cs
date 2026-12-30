@@ -118,6 +118,7 @@ namespace Game.RPG
         private int _lastInputDirection = -1;
 
         private bool _directionHeld;
+        private bool _hotbarBound;
         private bool _processingFallLanding;
         private Coroutine _landingRoutine;
         private Coroutine _recoveryRoutine;
@@ -169,24 +170,35 @@ namespace Game.RPG
 
         private void UseHotbar(int index)
         {
-            if (GameplayBlocked || inventory == null) return;
+            if (inventory == null) return;
+
+            // В открытом инвентаре цифра назначает предмет из-под курсора
+            // на слот быстрого доступа. Это должно работать и на паузе
+            // (когда PlayerController выключен модальным окном).
             if (InventoryUI.Instance != null && InventoryUI.Instance.IsOpen)
             {
-                if (InventorySlotUI.CurrentlyHoveredSlot != null &&
-                    InventorySlotUI.CurrentlyHoveredSlot.Slot != null &&
-                    InventorySlotUI.CurrentlyHoveredSlot.Slot.Item != null)
-                {
-                    if (!InventorySlotUI.CurrentlyHoveredSlot.Slot.Item.CanBeInHotbar)
-                    {
-                        Debug.LogWarning("[Hotbar] Этот предмет нельзя назначить на быструю клавишу!");
-                        return;
-                    }
+                var hovered = InventorySlotUI.CurrentlyHoveredSlot;
+                if (hovered == null || hovered.Slot == null || hovered.Slot.Item == null)
+                    return;
 
-                    inventory.SetQuickSlot(index, InventorySlotUI.CurrentlyHoveredSlot.Slot);
-                    Debug.Log($"[Hotbar] Предмет назначен на кнопку {index + 1}");
+                if (!hovered.Slot.Item.CanBeInHotbar)
+                {
+                    if (ModalManager.Instance != null)
+                        ModalManager.Instance.ShowToast(
+                            $"{hovered.Slot.Item.ItemName} нельзя положить в хотбар", ToastKind.Warning);
+                    else
+                        Debug.LogWarning("[Hotbar] Этот предмет нельзя назначить на быструю клавишу!");
+                    return;
                 }
+
+                inventory.SetQuickSlot(index, hovered.Slot);
+                if (ModalManager.Instance != null)
+                    ModalManager.Instance.ShowToast($"{hovered.Slot.Item.ItemName} → слот {index + 1}");
+                Debug.Log($"[Hotbar] Предмет назначен на кнопку {index + 1}");
                 return;
             }
+
+            if (GameplayBlocked) return;
 
             if (Time.timeScale > 0f)
             {
@@ -197,23 +209,29 @@ namespace Game.RPG
         private void OnEnable()
         {
             _controls.Player.Enable();
-
-            _directionHeld = Gamepad.current != null && Gamepad.current.dpad.IsActuated();
-            _controls.Hotbar.GamepadDirection.performed += HandleGamepadDirectionPerformed;
-            _controls.Hotbar.GamepadDirection.canceled += HandleGamepadDirectionReleased;
-            _controls.Hotbar.Enable();
-
             _controls.Player.Crouch.performed += HandleCrouchPerformed;
             _controls.Player.JumpOrDodge.performed += HandleJumpOrDodgePerformed;
 
-            _controls.Hotbar.Slot1.performed += HandleSlot1;
-            _controls.Hotbar.Slot2.performed += HandleSlot2;
-            _controls.Hotbar.Slot3.performed += HandleSlot3;
-            _controls.Hotbar.Slot4.performed += HandleSlot4;
-            _controls.Hotbar.Slot5.performed += HandleSlot5;
-            _controls.Hotbar.Slot6.performed += HandleSlot6;
-            _controls.Hotbar.Slot7.performed += HandleSlot7;
-            _controls.Hotbar.Slot8.performed += HandleSlot8;
+            // Хотбар должен работать и при открытом инвентаре: модальные окна
+            // выключают компонент PlayerController, но цифры 1–8 нужны для
+            // назначения предметов на слоты, поэтому его InputAction остаётся
+            // включённым до уничтожения объекта.
+            if (!_hotbarBound)
+            {
+                _directionHeld = Gamepad.current != null && Gamepad.current.dpad.IsActuated();
+                _controls.Hotbar.GamepadDirection.performed += HandleGamepadDirectionPerformed;
+                _controls.Hotbar.GamepadDirection.canceled += HandleGamepadDirectionReleased;
+                _controls.Hotbar.Slot1.performed += HandleSlot1;
+                _controls.Hotbar.Slot2.performed += HandleSlot2;
+                _controls.Hotbar.Slot3.performed += HandleSlot3;
+                _controls.Hotbar.Slot4.performed += HandleSlot4;
+                _controls.Hotbar.Slot5.performed += HandleSlot5;
+                _controls.Hotbar.Slot6.performed += HandleSlot6;
+                _controls.Hotbar.Slot7.performed += HandleSlot7;
+                _controls.Hotbar.Slot8.performed += HandleSlot8;
+                _hotbarBound = true;
+            }
+            _controls.Hotbar.Enable();
         }
 
         private void HandleCrouchPerformed(InputAction.CallbackContext _) { if (!GameplayBlocked) ToggleCrouch(); }
@@ -226,18 +244,6 @@ namespace Game.RPG
                 _controls.Player.Crouch.performed -= HandleCrouchPerformed;
                 _controls.Player.JumpOrDodge.performed -= HandleJumpOrDodgePerformed;
                 _controls.Player.Disable();
-                _controls.Hotbar.GamepadDirection.performed -= HandleGamepadDirectionPerformed;
-                _controls.Hotbar.GamepadDirection.canceled -= HandleGamepadDirectionReleased;
-                _controls.Hotbar.Disable();
-
-                _controls.Hotbar.Slot1.performed -= HandleSlot1;
-                _controls.Hotbar.Slot2.performed -= HandleSlot2;
-                _controls.Hotbar.Slot3.performed -= HandleSlot3;
-                _controls.Hotbar.Slot4.performed -= HandleSlot4;
-                _controls.Hotbar.Slot5.performed -= HandleSlot5;
-                _controls.Hotbar.Slot6.performed -= HandleSlot6;
-                _controls.Hotbar.Slot7.performed -= HandleSlot7;
-                _controls.Hotbar.Slot8.performed -= HandleSlot8;
             }
 
             _moveInput = Vector2.zero;
@@ -721,6 +727,21 @@ namespace Game.RPG
 
         private void OnDestroy()
         {
+            if (_controls != null && _hotbarBound)
+            {
+                _controls.Hotbar.GamepadDirection.performed -= HandleGamepadDirectionPerformed;
+                _controls.Hotbar.GamepadDirection.canceled -= HandleGamepadDirectionReleased;
+                _controls.Hotbar.Slot1.performed -= HandleSlot1;
+                _controls.Hotbar.Slot2.performed -= HandleSlot2;
+                _controls.Hotbar.Slot3.performed -= HandleSlot3;
+                _controls.Hotbar.Slot4.performed -= HandleSlot4;
+                _controls.Hotbar.Slot5.performed -= HandleSlot5;
+                _controls.Hotbar.Slot6.performed -= HandleSlot6;
+                _controls.Hotbar.Slot7.performed -= HandleSlot7;
+                _controls.Hotbar.Slot8.performed -= HandleSlot8;
+                _controls.Hotbar.Disable();
+                _hotbarBound = false;
+            }
             _controls?.Dispose();
             if (health != null)
             {
