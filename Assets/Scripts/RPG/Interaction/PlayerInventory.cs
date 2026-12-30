@@ -29,6 +29,7 @@ namespace Game.RPG
 
         [SerializeField] private List<InventorySlot> _slots = new();
         public IReadOnlyList<InventorySlot> Slots => _slots;
+        private PlayerEquipmentVisuals _equipmentVisuals;
 
         public event Action OnInventoryChanged;
         public event Action OnEquipmentChanged;
@@ -44,6 +45,12 @@ namespace Game.RPG
             // Подстраховка: если висят на разных объектах
             if (stats == null) stats = FindFirstObjectByType<PlayerStats>();
             if (combat == null) combat = FindFirstObjectByType<PlayerCombat>();
+
+            // Визуал надетой одежды/доспехов. Компонент добавляется кодом,
+            // чтобы не менять сцену и работать на существующем игроке.
+            _equipmentVisuals = GetComponent<PlayerEquipmentVisuals>();
+            if (_equipmentVisuals == null) _equipmentVisuals = gameObject.AddComponent<PlayerEquipmentVisuals>();
+            _equipmentVisuals.Initialize(this, playerTransform);
         }
 
         // ==== ДОБАВЛЕНИЕ / УДАЛЕНИЕ ====
@@ -146,10 +153,36 @@ namespace Game.RPG
             return EquipmentType.Ring1;
         }
 
+        private static EquipmentType RequiredSlotFor(ItemDataSO item)
+        {
+            if (item is WeaponItemSO) return EquipmentType.Weapon;
+            if (item is ArmorItemSO armor)
+                return armor.EquipSlot != EquipmentType.None ? armor.EquipSlot : EquipmentType.Armor;
+            if (item is HelmetItemSO) return EquipmentType.Helmet;
+            if (item is ShieldItemSO) return EquipmentType.Shield;
+            if (item is RingItemSO) return EquipmentType.Ring1;
+            return EquipmentType.None;
+        }
+
+        private static string SlotDisplayName(EquipmentType type)
+        {
+            switch (type)
+            {
+                case EquipmentType.Weapon: return "оружия";
+                case EquipmentType.Armor: return "брони";
+                case EquipmentType.Helmet: return "головного убора";
+                case EquipmentType.Shield: return "щита";
+                case EquipmentType.Pants: return "штанов";
+                case EquipmentType.Boots: return "обуви";
+                case EquipmentType.Gloves: return "перчаток";
+                default: return "этого слота";
+            }
+        }
+
         private EquipmentType GetDefaultTargetSlot(ItemDataSO item)
         {
             if (item is WeaponItemSO) return EquipmentType.Weapon;
-            if (item is ArmorItemSO) return EquipmentType.Armor;
+            if (item is ArmorItemSO armor) return armor.EquipSlot != EquipmentType.None ? armor.EquipSlot : EquipmentType.Armor;
             if (item is HelmetItemSO) return EquipmentType.Helmet;
             if (item is ShieldItemSO) return EquipmentType.Shield;
             if (item is RingItemSO) return FreeRingSlot();
@@ -244,9 +277,10 @@ namespace Game.RPG
 
             if (item is ArmorItemSO)
             {
-                if (targetType != EquipmentType.Armor)
+                var required = RequiredSlotFor(item);
+                if (targetType != required)
                 {
-                    reason = "Броня надевается только в слот брони";
+                    reason = $"Этот предмет надевается только в слот {SlotDisplayName(required)}";
                     return false;
                 }
                 return true;

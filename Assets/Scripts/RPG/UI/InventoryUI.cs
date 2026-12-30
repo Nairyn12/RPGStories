@@ -69,6 +69,7 @@ namespace Game.RPG
 
             if (inventoryPanel != null)
             {
+                EnsureEquipmentSlots();
                 inventoryPanel.SetActive(false);
                 _panelBackground = inventoryPanel.GetComponent<UnityEngine.UI.Image>();
                 _panelOutline = inventoryPanel.GetComponent<UnityEngine.UI.Outline>();
@@ -83,6 +84,80 @@ namespace Game.RPG
 
             if (ModalManager.Instance != null)
                 ModalManager.Instance.Register(this);
+        }
+
+        /// <summary>
+        /// В сцене были только слоты Weapon/Shield/Armor/Helmet/Ring1/Ring2.
+        /// Добавляем слоты штанов, обуви и перчаток клонированием существующего
+        /// слота и раскладываем 9 слотов сеткой 3×3, не меняя сцену.
+        /// </summary>
+        private void EnsureEquipmentSlots()
+        {
+            if (inventoryPanel == null) return;
+            Transform equipPanel = inventoryPanel.transform.Find("EquipPanel");
+            if (equipPanel == null) return;
+
+            EquipmentSlotUI template = null;
+            var slots = new Dictionary<EquipmentType, EquipmentSlotUI>();
+            foreach (var slot in equipPanel.GetComponentsInChildren<EquipmentSlotUI>(true))
+            {
+                if (template == null) template = slot;
+                EquipmentType type;
+                if (TryGetSlotType(slot, out type) && !slots.ContainsKey(type))
+                    slots[type] = slot;
+            }
+            if (template == null) return;
+
+            AddMissingSlot(equipPanel, template, slots, EquipmentType.Pants, "PantsSlot");
+            AddMissingSlot(equipPanel, template, slots, EquipmentType.Boots, "BootsSlot");
+            AddMissingSlot(equipPanel, template, slots, EquipmentType.Gloves, "GlovesSlot");
+
+            // Сетка 3×3 внутри EquipPanel (280×440): центры -90/0/90 и 125/15/-95.
+            PlaceEquipmentSlot(slots, EquipmentType.Helmet, -90f, 125f);
+            PlaceEquipmentSlot(slots, EquipmentType.Armor, 0f, 125f);
+            PlaceEquipmentSlot(slots, EquipmentType.Pants, 90f, 125f);
+            PlaceEquipmentSlot(slots, EquipmentType.Weapon, -90f, 15f);
+            PlaceEquipmentSlot(slots, EquipmentType.Shield, 0f, 15f);
+            PlaceEquipmentSlot(slots, EquipmentType.Gloves, 90f, 15f);
+            PlaceEquipmentSlot(slots, EquipmentType.Ring1, -90f, -95f);
+            PlaceEquipmentSlot(slots, EquipmentType.Ring2, 0f, -95f);
+            PlaceEquipmentSlot(slots, EquipmentType.Boots, 90f, -95f);
+        }
+
+        private static EquipmentType GetSlotType(EquipmentSlotUI slot)
+        {
+            var field = typeof(EquipmentSlotUI).GetField("slotType",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            return field != null ? (EquipmentType)field.GetValue(slot) : EquipmentType.None;
+        }
+
+        private static bool TryGetSlotType(EquipmentSlotUI slot, out EquipmentType type)
+        {
+            type = GetSlotType(slot);
+            return type != EquipmentType.None;
+        }
+
+        private static void AddMissingSlot(Transform equipPanel, EquipmentSlotUI template,
+            Dictionary<EquipmentType, EquipmentSlotUI> slots, EquipmentType type, string objectName)
+        {
+            if (slots.ContainsKey(type)) return;
+            GameObject clone = Instantiate(template.gameObject, equipPanel);
+            clone.name = objectName;
+            EquipmentSlotUI ui = clone.GetComponent<EquipmentSlotUI>();
+            if (ui == null) return;
+            ui.SetSlotType(type);
+            ui.UpdateUI();
+            slots[type] = ui;
+        }
+
+        private static void PlaceEquipmentSlot(Dictionary<EquipmentType, EquipmentSlotUI> slots,
+            EquipmentType type, float x, float y)
+        {
+            EquipmentSlotUI ui;
+            if (!slots.TryGetValue(type, out ui) || ui == null) return;
+            RectTransform rt = ui.transform as RectTransform;
+            if (rt == null) return;
+            rt.anchoredPosition = new Vector2(x, y);
         }
 
         private void OnEnable()

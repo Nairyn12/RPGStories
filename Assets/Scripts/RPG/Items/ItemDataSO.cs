@@ -5,7 +5,9 @@ namespace Game.RPG
     public enum ItemType { Weapon, Armor, Consumable, Quest, Misc }
 
     // НОВЫЙ ENUM
-    public enum EquipmentType { None, Weapon, Armor, Helmet, Shield, Ring1, Ring2 }
+    // Новые слоты (Pants, Boots, Gloves) добавлены в конец, чтобы не менять
+    // числовые значения уже сохранённых экипированных предметов.
+    public enum EquipmentType { None, Weapon, Armor, Helmet, Shield, Ring1, Ring2, Pants, Boots, Gloves }
 
     public abstract class ItemDataSO : ScriptableObject
     {

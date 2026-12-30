@@ -34,6 +34,11 @@ namespace Game.RPG
             if (_inventory != null) _inventory.OnEquipmentChanged -= UpdateUI;
         }
 
+        public void SetSlotType(EquipmentType type)
+        {
+            slotType = type;
+        }
+
         public void UpdateUI()
         {
             if (_inventory == null || iconImage == null) return;
