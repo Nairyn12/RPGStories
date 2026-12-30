@@ -131,6 +131,10 @@ namespace Game.RPG
 
         private bool _knifeAttackActive;
         private float _knifeAttackStartTime;
+        private Vector3 _knifeAttackForward = Vector3.forward;
+        private Vector3 _knifeAttackRight = Vector3.right;
+        private const float KnifeAttackStepLength = 0.17f;
+        private const float KnifeAttackLeftTurnoutDegrees = 11f;
 
         // Animator parameters
         private int _speedHash;
@@ -534,6 +538,12 @@ namespace Game.RPG
                 _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
             }
 
+            if (_knifeAttackActive)
+            {
+                ApplyKnifeAttackLegIK();
+                return;
+            }
+
             // Ноги шага в приседе выставляем до foot IK, только один раз за кадр.
             if (layerIndex == 0)
                 ApplyCrouchWalkLegProcedure();
@@ -678,7 +688,12 @@ namespace Game.RPG
                 return;
 
             float progress = Mathf.Clamp01((Time.time - _knifeAttackStartTime) / KnifeAttackDuration);
-            GetPlayerAxes(out Vector3 rootForward, out Vector3 rootRight);
+            Vector3 rootForward = _knifeAttackForward.sqrMagnitude > 0.0001f
+                ? _knifeAttackForward
+                : transform.forward;
+            Vector3 rootRight = _knifeAttackRight.sqrMagnitude > 0.0001f
+                ? _knifeAttackRight
+                : Vector3.Cross(Vector3.up, rootForward);
 
             Vector3 animRightPos = _rightHand.position;
             Quaternion animRightRot = _rightHand.rotation;
@@ -690,13 +705,15 @@ namespace Game.RPG
 
             Vector3 rightShoulder = _rightUpperArm.position;
             Vector3 windupPos = rightShoulder
-                - rootForward * (rightArmLength * 0.20f)
-                + rootRight * (rightArmLength * 0.10f)
-                - Vector3.up * (rightArmLength * 0.38f);
+                - rootForward * (rightArmLength * 0.18f)
+                + rootRight * (rightArmLength * 0.12f)
+                - Vector3.up * (rightArmLength * 0.42f);
+            // Чуть ниже и не в полный распрям: локоть остаётся слегка согнутым,
+            // поэтому рука в выпаде не выглядит «сломанной».
             Vector3 lungePos = rightShoulder
-                + rootForward * (rightArmLength * 0.94f)
-                + rootRight * (rightArmLength * 0.05f)
-                - Vector3.up * (rightArmLength * 0.12f);
+                + rootForward * (rightArmLength * 0.88f)
+                + rootRight * (rightArmLength * 0.04f)
+                - Vector3.up * (rightArmLength * 0.22f);
 
             Vector3 lungeBladeDir = (rootForward + Vector3.up * 0.05f).normalized;
             Quaternion lungeRot = GetHandRotationForWeaponBlade(lungeBladeDir, rootRight);
@@ -776,6 +793,55 @@ namespace Game.RPG
                 _animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 1f);
                 _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
             }
+        }
+
+        private void ApplyKnifeAttackLegIK()
+        {
+            if (_rightFoot == null || _leftFoot == null) return;
+            float progress = Mathf.Clamp01((Time.time - _knifeAttackStartTime) / KnifeAttackDuration);
+            Vector3 rootForward = _knifeAttackForward.sqrMagnitude > 0.0001f
+                ? _knifeAttackForward
+                : transform.forward;
+
+            // Небольшой шаг правой ногой вперёд на выпаде и возврат обратно.
+            float step = 0f;
+            float lift = 0f;
+            if (progress >= 0.16f && progress < 0.48f)
+            {
+                float k = Smooth01((progress - 0.16f) / 0.32f);
+                step = k;
+                lift = Mathf.Sin(k * Mathf.PI) * 0.08f;
+            }
+            else if (progress >= 0.48f && progress < 0.64f)
+            {
+                step = 1f;
+            }
+            else if (progress >= 0.64f && progress < 0.94f)
+            {
+                float k = Smooth01((progress - 0.64f) / 0.30f);
+                step = 1f - k;
+                lift = Mathf.Sin(k * Mathf.PI) * 0.065f;
+            }
+
+            Vector3 rightFootBasePos = _rightFoot.position;
+            Quaternion rightFootBaseRot = _rightFoot.rotation;
+            Vector3 rightFootTarget = rightFootBasePos
+                + rootForward * (KnifeAttackStepLength * step)
+                + Vector3.up * lift;
+            _animator.SetIKPosition(AvatarIKGoal.RightFoot, rightFootTarget);
+            _animator.SetIKRotation(AvatarIKGoal.RightFoot, rightFootBaseRot);
+            _animator.SetIKPositionWeight(AvatarIKGoal.RightFoot, 1f);
+            _animator.SetIKRotationWeight(AvatarIKGoal.RightFoot, 1f);
+
+            // Левая нога остаётся опорной и чуть разворачивает носок/голень наружу.
+            Vector3 leftFootBasePos = _leftFoot.position;
+            Quaternion leftFootBaseRot = _leftFoot.rotation;
+            float turnout = KnifeAttackLeftTurnoutDegrees * step;
+            Quaternion leftFootTargetRot = Quaternion.AngleAxis(-turnout, Vector3.up) * leftFootBaseRot;
+            _animator.SetIKPosition(AvatarIKGoal.LeftFoot, leftFootBasePos);
+            _animator.SetIKRotation(AvatarIKGoal.LeftFoot, leftFootTargetRot);
+            _animator.SetIKPositionWeight(AvatarIKGoal.LeftFoot, 1f);
+            _animator.SetIKRotationWeight(AvatarIKGoal.LeftFoot, step > 0.001f ? 1f : 0f);
         }
 
         private void ApplyWeaponRunArmIK()
@@ -1738,7 +1804,6 @@ namespace Game.RPG
 
         public void PlayAttack(int comboIndex)
         {
-            bool comboContinuation = _lock == AnimLock.Attack;
             SetAnimatorSpeed(1f);
             int idx = Mathf.Clamp(comboIndex, 0, _attackHashes.Length - 1);
             _lock = AnimLock.Attack;
@@ -1758,8 +1823,7 @@ namespace Game.RPG
                 // и без лишних движений второй рукой из клипа.
                 _knifeAttackActive = true;
                 _knifeAttackStartTime = Time.time;
-                if (!comboContinuation)
-                    _currentStateHash = 0; // базовый слой подберёт шаг/стойку в Update
+                GetPlayerAxes(out _knifeAttackForward, out _knifeAttackRight);
                 return;
             }
 
@@ -1768,8 +1832,6 @@ namespace Game.RPG
 
             if (_attackLayerIndex >= 0)
             {
-                if (!comboContinuation)
-                    _currentStateHash = 0; // базовый слой подберёт шаг/стойку в Update
                 _animator.CrossFadeInFixedTime(attackStateHash, AttackCrossFadeDuration, _attackLayerIndex, 0f);
             }
             else
@@ -1785,9 +1847,8 @@ namespace Game.RPG
             {
                 _lock = AnimLock.None;
                 _lockUntil = 0f;
-                _currentStateHash = 0;
-                // Атака теперь может идти на ходу: не гасим горизонтальную скорость
-                // в момент окончания удара, иначе бег после удара дёргается и срывается.
+                // Базовый слой не сбрасываем и не перезапускаем: после удара
+                // локомоция продолжается с того же места без дёрганья ног.
                 StopAttackRootMotion(false);
             }
             else

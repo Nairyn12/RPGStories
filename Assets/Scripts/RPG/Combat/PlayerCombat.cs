@@ -47,6 +47,8 @@ namespace Game.RPG
         [SerializeField] private float blockStaminaCostPerHit = 15f;
 
         public bool IsAttacking { get; private set; }
+        public bool IsKnifeAttacking => IsAttacking && currentWeapon != null &&
+                                        currentWeapon.AttackStyle == WeaponAttackStyle.Knife;
         public bool IsBlocking { get; private set; }
         public bool IsInCombat => combatState != null && combatState.IsInCombat;
         public int CurrentComboIndex => _comboIndex;
