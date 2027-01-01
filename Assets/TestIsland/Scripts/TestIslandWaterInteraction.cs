@@ -103,6 +103,7 @@ namespace Game.TestIsland
 
         private Terrain _terrain;
         private TestIslandWeatherManager _weatherManager;
+        private TestIslandUnderwaterEffect _underwaterEffect;
         private float _rainVisual;
         private float _nextEntityRefresh;
 
@@ -122,9 +123,11 @@ namespace Game.TestIsland
         {
             Instance = this;
             WorldMovementModifier.WaterSpeedMultiplierProvider = GetSpeedMultiplier;
+            WorldMovementModifier.WaterSampleProvider = TryGetWaterSampleInternal;
             ResolveReferences();
             BuildBodies();
             CreateSplashSystem();
+            EnsureUnderwaterEffect();
             RefreshEntities();
         }
 
@@ -133,7 +136,19 @@ namespace Game.TestIsland
             ResolveReferences();
             if (_bodies.Count == 0)
                 BuildBodies();
+            EnsureUnderwaterEffect();
             _nextEntityRefresh = 0f;
+        }
+
+        private void EnsureUnderwaterEffect()
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            if (_underwaterEffect == null)
+                _underwaterEffect = cam.GetComponent<TestIslandUnderwaterEffect>();
+            if (_underwaterEffect == null)
+                _underwaterEffect = cam.gameObject.AddComponent<TestIslandUnderwaterEffect>();
+            _underwaterEffect.SetSkyWeather(skyWeather);
         }
 
         private int GetRipplesOfKind(TestIslandWaterKind kind)
@@ -755,6 +770,58 @@ namespace Game.TestIsland
             if (!instance.TrySampleWaterInternal(worldPosition, out float depth, out _)) return 1f;
             if (depth <= 0.05f) return 1f;
             return Mathf.Lerp(0.93f, 0.45f, Mathf.InverseLerp(0.08f, 1.05f, depth));
+        }
+
+        /// <summary>
+        /// Возвращает параметры водного столба в заданной точке XZ: высоту поверхности и глубину
+        /// от поверхности до террейна. Используется плаванием и подводным эффектом камеры.
+        /// </summary>
+        private bool TryGetWaterSampleInternal(Vector3 worldPosition, out WorldMovementModifier.WaterSample sample)
+        {
+            sample = default;
+            if (_bodies.Count == 0)
+            {
+                ResolveReferences();
+                BuildBodies();
+            }
+            if (_bodies.Count == 0) return false;
+            if (_terrain == null)
+                _terrain = Terrain.activeTerrain != null ? Terrain.activeTerrain : FindFirstObjectByType<Terrain>();
+
+            float bestDepth = -1f;
+            float bestSurface = 0f;
+            for (int i = 0; i < _bodies.Count; i++)
+            {
+                WaterBody body = _bodies[i];
+                if (!TryResolveBodySurface(body, worldPosition, out float surfaceY, out bool checkTerrain))
+                    continue;
+
+                float groundY = worldPosition.y;
+                if (_terrain != null)
+                    groundY = _terrain.SampleHeight(worldPosition) + _terrain.transform.position.y;
+
+                if (checkTerrain && _terrain != null && groundY > surfaceY - 0.03f)
+                    continue;
+
+                float depth = surfaceY - groundY;
+                if (depth < 0.02f || depth > 20f)
+                    continue;
+
+                if (depth > bestDepth)
+                {
+                    bestDepth = depth;
+                    bestSurface = surfaceY;
+                }
+            }
+
+            if (bestDepth < 0f) return false;
+            sample = new WorldMovementModifier.WaterSample
+            {
+                InWater = true,
+                SurfaceY = bestSurface,
+                Depth = bestDepth
+            };
+            return true;
         }
 
         private bool TrySampleWaterInternal(Vector3 worldPosition, out float depth, out TestIslandWaterKind kind)

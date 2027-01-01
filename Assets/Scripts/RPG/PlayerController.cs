@@ -74,8 +74,31 @@ namespace Game.RPG
         [Tooltip("Сколько секунд игрок не может двигаться после обычного приземления")]
         [SerializeField] private float landingLockDuration = 0.5f;
 
+        [Header("Swimming Settings")]
+        [Tooltip("Доля от скорости лёгкого бега при плавании по поверхности")]
+        [SerializeField] private float swimSpeedFactor = 0.5f;
+        [Tooltip("Глубина столба воды (от поверхности до дна), после которой персонаж переходит в плавание — выше груди")]
+        [SerializeField] private float swimEnterDepth = 1.30f;
+        [Tooltip("Глубина выхода из плавания (гистерезис, чтобы не дёргаться на границе)")]
+        [SerializeField] private float swimExitDepth = 1.20f;
+        [Tooltip("Насколько корень персонажа ниже поверхности воды при плавании")]
+        [SerializeField] private float swimFloatRootDepth = 1.12f;
+        [Tooltip("Жёсткость возврата к поверхности воды")]
+        [SerializeField] private float swimBuoyancyStiffness = 6f;
+        [Tooltip("Скорость гашения вертикальной скорости в воде")]
+        [SerializeField] private float swimBuoyancyDamping = 10f;
+        [Tooltip("Предельная вертикальная скорость плавания")]
+        [SerializeField] private float swimMaxVerticalSpeed = 2.2f;
+        [Tooltip("Глубина воды, начиная с которой в воде отключается спринт (по грудь)")]
+        [SerializeField] private float sprintBlockWaterDepth = 1.10f;
+
         public bool IsLanding { get; private set; }
         public bool IsGrounded => _isGrounded;
+        public bool IsSwimming { get; private set; }
+        public bool IsInWater { get; private set; }
+        public bool IsGroundedOrSwimming => _isGrounded || IsSwimming;
+        public bool IsSprintBlockedByWater => IsSwimming ||
+            (IsInWater && _waterColumnDepth >= sprintBlockWaterDepth);
         public bool IsCrouching => _isCrouching;
         public bool IsRolling => _isRolling;
         public bool IsRollInvulnerable => _isRolling && _rollElapsed <= rollInvulnerabilityDuration;
@@ -107,6 +130,11 @@ namespace Game.RPG
 
         private float _speedStatMultiplier = 1f;
         private float _acrobaticsValue = 0f;
+
+        // Вода / плавание
+        private float _waterSurfaceY;
+        private float _waterColumnDepth;
+        private float _waterLandingGraceUntil;
 
         // Перекат
         private bool _isRolling;
@@ -293,6 +321,7 @@ namespace Game.RPG
                 _isSprintHeld = _controls.Player.Sprint.IsPressed();
             }
 
+            UpdateWaterState();
             CheckGround();
             HandleFallTracking();
             HandleDoubleTapRoll();
@@ -324,9 +353,56 @@ namespace Game.RPG
         // ПЕРЕКАТ
         // ==========================================
 
+        private void UpdateWaterState()
+        {
+            bool hasSample = WorldMovementModifier.TryGetWaterSample(transform.position, out WorldMovementModifier.WaterSample sample);
+            _waterSurfaceY = hasSample ? sample.SurfaceY : float.NegativeInfinity;
+            _waterColumnDepth = hasSample ? sample.Depth : 0f;
+            IsInWater = hasSample && transform.position.y < sample.SurfaceY - 0.02f;
+
+            bool canSwim = false;
+            if (hasSample && !IsDead)
+            {
+                float threshold = IsSwimming ? swimExitDepth : swimEnterDepth;
+                bool deepEnough = sample.Depth > threshold;
+                float feetDepth = sample.SurfaceY - transform.position.y;
+                // Входим в воду при касании поверхности (или если уже плывём), но не с моста высоко над водой.
+                bool atSurface = IsSwimming || feetDepth >= -0.15f;
+                canSwim = deepEnough && atSurface;
+            }
+
+            if (canSwim != IsSwimming)
+            {
+                IsSwimming = canSwim;
+                if (_rb != null)
+                    _rb.useGravity = !IsSwimming;
+
+                if (IsSwimming)
+                {
+                    if (_isCrouching) SetCrouchState(false);
+                    if (IsLanding) CancelLandingLock();
+                    _isRolling = false;
+                    IsSprinting = false;
+                    _fallInProgress = false;
+                    _wasGroundedLastFrame = _isGrounded;
+                    _lastGroundedY = transform.position.y;
+                    _fallStartY = transform.position.y;
+                }
+                else
+                {
+                    // Выход на мель: не запускаем анимацию/урон приземления из-за плавного опускания на дно.
+                    _waterLandingGraceUntil = Time.time + 0.6f;
+                    _fallInProgress = false;
+                    _wasGroundedLastFrame = true;
+                    _lastGroundedY = transform.position.y;
+                    _fallStartY = transform.position.y;
+                }
+            }
+        }
+
         private void HandleDoubleTapRoll()
         {
-            if (_isRolling || IsDead || !_isGrounded || IsLanding || _isRecovering || _isStunned ||
+            if (_isRolling || IsDead || !_isGrounded || IsSwimming || IsLanding || _isRecovering || _isStunned ||
                 GameplayBlocked || Time.timeScale == 0f || Time.time < _rollCooldownUntil ||
                 (playerCombat != null && playerCombat.IsAttacking))
             {
@@ -457,28 +533,39 @@ namespace Game.RPG
 
             bool isBlocking = playerCombat != null && playerCombat.IsBlocking;
             bool isBowAiming = playerCombat != null && playerCombat.IsBowAiming;
+            bool waterBlocksSprint = IsSprintBlockedByWater;
             bool sprinting = !attacking && desiredDir.sqrMagnitude > 0.01f && _isSprintHeld &&
-                             !isBlocking && !isBowAiming && stamina != null && stamina.CanSprint;
+                             !isBlocking && !isBowAiming && !IsSwimming && !waterBlocksSprint &&
+                             stamina != null && stamina.CanSprint;
 
             if (sprinting && _isCrouching) ToggleCrouch();
 
             float targetSpeed = 0f;
             if (desiredDir.sqrMagnitude > 0.01f)
             {
-                bool inCombat = combatState != null && combatState.IsInCombat;
-                if (attacking) targetSpeed = attackMoveSpeed;
-                else if (sprinting) targetSpeed = runSpeed;
-                else if (_isCrouching) targetSpeed = crouchSpeed;
-                else if (isBlocking || inCombat) targetSpeed = walkSpeed;
-                else targetSpeed = jogSpeed;
-
-                if (isBlocking || isBowAiming) targetSpeed *= blockMoveSpeedMultiplier;
-                targetSpeed *= _speedStatMultiplier;
-                if (_isGrounded)
+                if (IsSwimming)
                 {
-                    Vector3 movementPos = transform.position;
-                    targetSpeed *= MudFootprintSystem.GetSpeedMultiplier(movementPos);
-                    targetSpeed *= WorldMovementModifier.GetWaterSpeedMultiplier(movementPos);
+                    // Плавание по поверхности: ровно jogSpeed * 0.5 * модификатор Speed,
+                    // без дополнительного глубинного/водного множителя.
+                    targetSpeed = jogSpeed * swimSpeedFactor * _speedStatMultiplier;
+                }
+                else
+                {
+                    bool inCombat = combatState != null && combatState.IsInCombat;
+                    if (attacking) targetSpeed = attackMoveSpeed;
+                    else if (sprinting) targetSpeed = runSpeed;
+                    else if (_isCrouching) targetSpeed = crouchSpeed;
+                    else if (isBlocking || inCombat) targetSpeed = walkSpeed;
+                    else targetSpeed = jogSpeed;
+
+                    if (isBlocking || isBowAiming) targetSpeed *= blockMoveSpeedMultiplier;
+                    targetSpeed *= _speedStatMultiplier;
+                    if (_isGrounded)
+                    {
+                        Vector3 movementPos = transform.position;
+                        targetSpeed *= MudFootprintSystem.GetSpeedMultiplier(movementPos);
+                        targetSpeed *= WorldMovementModifier.GetWaterSpeedMultiplier(movementPos);
+                    }
                 }
             }
 
@@ -487,7 +574,19 @@ namespace Game.RPG
             Vector3 targetVelocity = desiredDir * targetSpeed;
             Vector3 currentVel = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
             Vector3 newVel = Vector3.Lerp(currentVel, targetVelocity, acceleration * Time.fixedDeltaTime);
-            _rb.linearVelocity = new Vector3(newVel.x, _rb.linearVelocity.y, newVel.z);
+            float verticalVelocity = _rb.linearVelocity.y;
+            if (IsSwimming)
+            {
+                float targetY = _waterSurfaceY - swimFloatRootDepth;
+                float error = targetY - _rb.position.y;
+                float desiredVertical = Mathf.Clamp(
+                    error * swimBuoyancyStiffness,
+                    -swimMaxVerticalSpeed,
+                    swimMaxVerticalSpeed);
+                float k = 1f - Mathf.Exp(-Mathf.Max(0.01f, swimBuoyancyDamping) * Time.fixedDeltaTime);
+                verticalVelocity = Mathf.Lerp(verticalVelocity, desiredVertical, k);
+            }
+            _rb.linearVelocity = new Vector3(newVel.x, verticalVelocity, newVel.z);
         }
 
         private void HandleRotation()
@@ -543,7 +642,7 @@ namespace Game.RPG
 
         private void HandleJumpOrDodge()
         {
-            if (IsDead || _isCrouching) return;
+            if (IsDead || _isCrouching || IsSwimming) return;
             if ((playerCombat != null && playerCombat.IsAttacking) || IsLanding || _isRecovering ||
                 _isStunned || _isRolling) return;
             if (!_isGrounded) return;
@@ -587,6 +686,16 @@ namespace Game.RPG
                 return;
             }
             _lastTeleportCheckPosition = currentPosition;
+
+            // В плавании и сразу после выхода на мель не копим падение и не запускаем landing.
+            if (IsSwimming || Time.time < _waterLandingGraceUntil)
+            {
+                _fallInProgress = false;
+                _wasGroundedLastFrame = _isGrounded;
+                _lastGroundedY = currentY;
+                _fallStartY = currentY;
+                return;
+            }
 
             if (_isGrounded)
             {
@@ -719,10 +828,16 @@ namespace Game.RPG
 
         private void ToggleCrouch()
         {
-            if (IsDead) return;
+            if (IsDead || IsSwimming) return;
             if (playerCombat != null && playerCombat.IsAttacking) return;
 
-            _isCrouching = !_isCrouching;
+            SetCrouchState(!_isCrouching);
+        }
+
+        private void SetCrouchState(bool crouching)
+        {
+            if (_isCrouching == crouching) return;
+            _isCrouching = crouching;
 
             if (_capsule != null)
             {

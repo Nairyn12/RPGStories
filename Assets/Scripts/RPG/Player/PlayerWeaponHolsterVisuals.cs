@@ -58,7 +58,7 @@ namespace Game.RPG
                 if (entry == null || entry.Visual == null || entry.Weapon == null) continue;
 
                 bool backMounted = WeaponHolsterPose.UsesBackMount(entry.Weapon);
-                bool inHand = _combat.IsCurrentWeaponInHand && _combat.CurrentWeapon == entry.Weapon;
+                bool inHand = _combat.IsWeaponInHandVisualVisible && _combat.CurrentWeapon == entry.Weapon;
                 bool shouldBeActive = !inHand;
                 if (entry.Visual.activeSelf != shouldBeActive)
                     entry.Visual.SetActive(shouldBeActive);

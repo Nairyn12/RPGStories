@@ -126,10 +126,33 @@ namespace Game.RPG
         private float _bowAimYawVelocity;
         private float _bowAimPitchVelocity;
         private float _bowBodyExtraYaw;
-        private float _bowBodyExtraYawVelocity;
+
+        // Клиповый режим лука: доставание/убирание (Standing Disarm Bow) и
+        // прицеливание/выстрел (Shooting Arrow) полностью управляют руками и корпусом.
+        private enum BowClipMode
+        {
+            None,
+            DrawWeapon,
+            SheatheWeapon,
+            AimRise,
+            AimHold,
+            AimRelease
+        }
+
+        private BowClipMode _bowClipMode = BowClipMode.None;
+        private float _bowClipStartTime;
+        private int _lastBowShotSerial;
+        private bool _wasBowAiming;
+        private const float BowShootHoldNormalized = 0.55f;
+        private const float BowShootRiseSpeed = 5.6f;
+        private const float BowShootReleaseSpeed = 3.2f;
+        private const float BowVisualMaxYawDegrees = 70f;
+        private const float BowVisualMaxPitchDegrees = 25f;
         private const float BowHoldBlendDuration = 0.16f;
         private const float BowAimBlendDuration = 0.18f;
-        private const float BowStanceYawDegrees = 65f;
+        // Клип Shooting Arrow уже стоит боком: левая рука вытянута вдоль локальной -X.
+        // Поворот визуальной модели на +90° направляет эту руку/лук вперёд, к цели.
+        private const float BowStanceYawDegrees = 90f;
         private const float BowMaxTorsoTwistDegrees = 45f;
         private const float BowMaxBodyPitchDegrees = 35f;
         private const float BowAimYawSmoothTime = 0.07f;
@@ -220,6 +243,12 @@ namespace Game.RPG
         private int _hitStateHash;
         private int _deathHash;
         private int _rollHash;
+        private int _bowDisarmHash;
+        private int _bowDrawHash;
+        private int _bowShootHash;
+        private int _bowShootSpeedHash;
+        private int _swimIdleHash;
+        private int _swimMoveHash;
         private int[] _attackHashes;
 
         private int _currentStateHash;
@@ -281,7 +310,13 @@ namespace Game.RPG
         private void Awake()
         {
             _animator = GetComponent<Animator>();
-            if (_animator != null) _animator.applyRootMotion = false;
+            if (_animator != null)
+            {
+                _animator.applyRootMotion = false;
+                // При прицеливании рендереры тела скрываются, но клип Shooting Arrow должен
+                // продолжать обновлять позу и кости (лук привязан к левой руке).
+                _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            }
             _baseLocalPosition = transform.localPosition;
             _baseLocalRotation = transform.localRotation;
 
@@ -329,6 +364,12 @@ namespace Game.RPG
             _hitStateHash = Animator.StringToHash("Hit");
             _deathHash = Animator.StringToHash("Death");
             _rollHash = Animator.StringToHash("Roll");
+            _bowDisarmHash = Animator.StringToHash("BowDisarm");
+            _bowDrawHash = Animator.StringToHash("BowDraw");
+            _bowShootHash = Animator.StringToHash("BowShoot");
+            _bowShootSpeedHash = Animator.StringToHash("BowShootSpeed");
+            _swimIdleHash = Animator.StringToHash("SwimIdle");
+            _swimMoveHash = Animator.StringToHash("SwimMove");
 
             _attackHashes = new int[5];
             for (int i = 0; i < _attackHashes.Length; i++)
@@ -411,9 +452,9 @@ namespace Game.RPG
             _bowAimYawVelocity = 0f;
             _bowAimPitchVelocity = 0f;
             _bowBodyExtraYaw = 0f;
-            _bowBodyExtraYawVelocity = 0f;
             _lastPlanarSpeed = 0f;
             ResetBowFootPlanting();
+            ResetBowClipModeState();
             _weaponBladeLocal = Vector3.zero;
             _weaponActionActive = false;
             _knifeAttackActive = false;
@@ -559,12 +600,26 @@ namespace Game.RPG
                 }
             }
             transform.localPosition = _baseLocalPosition + Vector3.up * totalGroundOffset + bodyOffset;
-            transform.localRotation = _baseLocalRotation * Quaternion.Euler(0f, _appliedAttackYaw + GetBowStanceYaw(), 0f);
+            float bowAimWeight = Mathf.Clamp01(_bowAimWeight);
+            Quaternion baseLocalRotation = _baseLocalRotation * Quaternion.Euler(0f, _appliedAttackYaw, 0f);
+            if (bowAimWeight > 0.0001f)
+            {
+                Quaternion aimWorld = GetClipBowAimWorldRotation();
+                Transform parent = transform.parent;
+                Quaternion aimLocal = parent != null
+                    ? Quaternion.Inverse(parent.rotation) * aimWorld
+                    : aimWorld;
+                transform.localRotation = Quaternion.Slerp(baseLocalRotation, aimLocal, bowAimWeight);
+            }
+            else
+            {
+                transform.localRotation = baseLocalRotation;
+            }
+            ApplyBowAimOrientation();
             ApplyCrouchUprightFix();
             // Поворот стоп делаем после Animator/IK: цель IK-поворота для стоп
             // зависит от настроек аватара, а прямая доводка кости даёт ровную стопу.
             ApplyIdleFootFlatten();
-            ApplyBowFootOrientation();
             ApplyRunWeaponWristFix();
         }
 
@@ -586,10 +641,9 @@ namespace Game.RPG
             // иначе повороты/цели применяются дважды.
             if (layerIndex != 0) return;
 
-            bool hasBow = combat != null && combat.CurrentWeapon != null &&
-                          combat.CurrentWeapon.Grip == WeaponGrip.Ranged;
-            bool bowArms = hasBow && (_bowHoldWeight > 0.0001f || _bowAimWeight > 0.0001f);
-            bool customArms = _weaponActionActive || _knifeAttackActive || bowArms;
+            // Лук теперь полностью анимируется Humanoid-клипами (Standing Disarm Bow / Shooting Arrow):
+            // процедурные IK рук, корпуса и стойки для него отключены.
+            bool customArms = _weaponActionActive || _knifeAttackActive;
             if (!customArms)
             {
                 ApplyWeaponRunArmIK();
@@ -601,9 +655,6 @@ namespace Game.RPG
                 _animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, 0f);
             }
 
-            if (bowArms)
-                ApplyBowBodyPose();
-
             if (_weaponActionActive)
             {
                 ApplyWeaponActionIK();
@@ -612,12 +663,8 @@ namespace Game.RPG
             {
                 ApplyKnifeAttackIK();
             }
-            else if (bowArms)
-            {
-                ApplyBowIK();
-            }
 
-            if (!_knifeAttackActive && !bowArms)
+            if (!_knifeAttackActive)
             {
                 _animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
                 _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
@@ -635,6 +682,7 @@ namespace Game.RPG
 
             bool active = controller != null &&
                           controller.IsGrounded &&
+                          !controller.IsSwimming &&
                           !controller.IsDead &&
                           _lock == AnimLock.None &&
                           !_visualRootMotionActive &&
@@ -655,7 +703,6 @@ namespace Game.RPG
                 mudScale = MudFootSinkAllowance;
             }
 
-            UpdateBowFootPlanting();
             ApplyFootIK(AvatarIKGoal.LeftFoot, _leftFoot, _leftToes, mudScale);
             ApplyFootIK(AvatarIKGoal.RightFoot, _rightFoot, _rightToes, mudScale);
         }
@@ -1011,6 +1058,63 @@ namespace Game.RPG
             return Quaternion.AngleAxis(_bowAimYaw, Vector3.up)
                 * Quaternion.AngleAxis(-_bowAimPitch, rootRight)
                 * rootForward;
+        }
+
+        /// <summary>
+        /// Клип Shooting Arrow держит лук боком: вытянутая левая рука и направление стрельбы
+        /// идут вдоль локальной -X модели. Строим поворот модели так, чтобы локальная -X
+        /// смотрела точно в точку прицела, а локальный +Y оставался вертикальным.
+        /// </summary>
+        public bool IsBowAimClipActive =>
+            _bowClipMode == BowClipMode.AimRise ||
+            _bowClipMode == BowClipMode.AimHold ||
+            _bowClipMode == BowClipMode.AimRelease;
+
+        /// <summary>
+        /// Точная доводка лука в руке по направлению на точку прицела (тетива, стрела и камера
+        /// остаются процедурными). Клип задаёт позу рук/корпуса, а лук смотрит ровно в цель.
+        /// </summary>
+        private void ApplyBowAimOrientation()
+        {
+            if (!IsBowAimClipActive || combat == null) return;
+            Transform bow = combat.CurrentWeaponVisual != null ? combat.CurrentWeaponVisual.transform : null;
+            if (bow == null) return;
+
+            Vector3 aimPoint = combat.ResolveAimPoint();
+            Vector3 aimDir = aimPoint - bow.position;
+            if (aimDir.sqrMagnitude < 0.0001f) return;
+            aimDir.Normalize();
+
+            Vector3 up = Vector3.up;
+            Vector3 yAxis = up - Vector3.Dot(up, aimDir) * aimDir;
+            if (yAxis.sqrMagnitude < 0.0001f)
+                yAxis = Vector3.Cross(aimDir, Vector3.right);
+            if (yAxis.sqrMagnitude < 0.0001f) yAxis = Vector3.up;
+            yAxis.Normalize();
+            Vector3 zAxis = Vector3.Cross(aimDir, yAxis).normalized;
+            bow.rotation = Quaternion.LookRotation(zAxis, yAxis);
+        }
+
+        private Quaternion GetClipBowAimWorldRotation()
+        {
+            Transform root = rb != null ? rb.transform : (transform.parent != null ? transform.parent : transform);
+            Vector3 rootForward = root.forward;
+            rootForward.y = 0f;
+            if (rootForward.sqrMagnitude < 0.0001f) rootForward = Vector3.forward;
+            rootForward.Normalize();
+            Vector3 rootRight = Vector3.Cross(Vector3.up, rootForward).normalized;
+
+            Vector3 aimDir = GetBowAimDirection(rootForward, rootRight);
+            if (aimDir.sqrMagnitude < 0.0001f) aimDir = rootForward;
+            aimDir.Normalize();
+
+            Vector3 xAxis = -aimDir;
+            Vector3 yAxis = Vector3.ProjectOnPlane(Vector3.up, xAxis);
+            if (yAxis.sqrMagnitude < 0.0001f)
+                yAxis = Vector3.ProjectOnPlane(rootForward, xAxis);
+            yAxis.Normalize();
+            Vector3 zAxis = Vector3.Cross(xAxis, yAxis).normalized;
+            return Quaternion.LookRotation(zAxis, yAxis);
         }
 
         private void ApplyBowStanceRootRotation()
@@ -1425,25 +1529,8 @@ namespace Game.RPG
                 BowAimPitchMaxSpeed,
                 dt);
 
-            float twist = Mathf.Clamp(
-                _bowAimYaw,
-                -BowMaxTorsoTwistDegrees,
-                BowMaxTorsoTwistDegrees);
-            float extraTarget = aiming ? _bowAimYaw - twist : 0f;
-            _bowBodyExtraYaw = Mathf.SmoothDampAngle(
-                _bowBodyExtraYaw,
-                extraTarget,
-                ref _bowBodyExtraYawVelocity,
-                BowBodyTurnSmoothTime,
-                BowBodyTurnMaxSpeed,
-                dt);
-            if (Mathf.Abs(_bowBodyExtraYaw) < 0.02f && Mathf.Abs(extraTarget) < 0.01f)
-            {
-                _bowBodyExtraYaw = 0f;
-                _bowBodyExtraYawVelocity = 0f;
-            }
-
-            ApplyBowStanceRootRotation();
+            // Визуальная доводка модели под прицел выполняется в LateUpdate.
+            _bowBodyExtraYaw = 0f;
         }
 
         private void ApplyWeaponRunArmIK()
@@ -1540,8 +1627,7 @@ namespace Game.RPG
         {
             if (_weaponActionActive || _knifeAttackActive) return;
             if (combat == null || !combat.IsWeaponDrawn || combat.IsWeaponActionInProgress) return;
-            if (combat.CurrentWeapon != null && combat.CurrentWeapon.Grip == WeaponGrip.Ranged &&
-                _bowHoldWeight > 0.0001f) return;
+            if (combat.CurrentWeapon != null && combat.CurrentWeapon.Grip == WeaponGrip.Ranged) return;
             float weight = Mathf.Clamp01(_runWeaponArmWeight);
             if (weight <= 0.0001f || _rightHand == null || _rightLowerArm == null) return;
             _weaponBladeLocal = GetCurrentWeaponBladeLocal();
@@ -2016,6 +2102,157 @@ namespace Game.RPG
         {
             _weaponActionActive = false;
             _weaponActionDuration = 0f;
+            if (_bowClipMode != BowClipMode.None)
+                CancelBowClipMode();
+            else
+                SetBowShootSpeed(1f);
+        }
+
+        public float BowWeaponActionDuration => GetClipLength("Standing Disarm Bow", 1.1f);
+
+        public void PlayBowWeaponAction(bool drawing, float duration)
+        {
+            if (_animator == null) return;
+            CancelBowClipMode();
+            _bowClipMode = drawing ? BowClipMode.DrawWeapon : BowClipMode.SheatheWeapon;
+            _bowClipStartTime = Time.time;
+            _wasBowAiming = false;
+            SetAnimatorSpeed(1f);
+            SetBowShootSpeed(1f);
+            _animator.Play(drawing ? _bowDrawHash : _bowDisarmHash, 0, 0f);
+            _currentStateHash = drawing ? _bowDrawHash : _bowDisarmHash;
+        }
+
+        private float GetBowShootClipLength()
+        {
+            return GetClipLength("Shooting Arrow", 5f);
+        }
+
+        private void SetBowShootSpeed(float speed)
+        {
+            if (_animator != null)
+                _animator.SetFloat(_bowShootSpeedHash, speed);
+        }
+
+        private void BeginBowAimRise()
+        {
+            _bowClipMode = BowClipMode.AimRise;
+            _bowClipStartTime = Time.time;
+            SetAnimatorSpeed(1f);
+            SetBowShootSpeed(BowShootRiseSpeed);
+            _animator.Play(_bowShootHash, 0, 0f);
+            _currentStateHash = _bowShootHash;
+        }
+
+        private void BeginBowRelease()
+        {
+            _bowClipMode = BowClipMode.AimRelease;
+            _bowClipStartTime = Time.time;
+            SetAnimatorSpeed(1f);
+            SetBowShootSpeed(BowShootReleaseSpeed);
+            _animator.Play(_bowShootHash, 0, BowShootHoldNormalized);
+            _currentStateHash = _bowShootHash;
+        }
+
+        private void CancelBowClipMode()
+        {
+            _bowClipMode = BowClipMode.None;
+            if (_animator != null)
+                _animator.SetFloat(_bowShootSpeedHash, 1f);
+            _currentStateHash = 0;
+            SetAnimatorSpeed(1f);
+        }
+
+        private void ResetBowClipModeState()
+        {
+            _bowClipMode = BowClipMode.None;
+            _bowClipStartTime = 0f;
+            _lastBowShotSerial = combat != null ? combat.BowShotSerial : 0;
+            _wasBowAiming = false;
+        }
+
+        private bool UpdateBowClipOverride()
+        {
+            if (_animator == null) return false;
+
+            bool hasRanged = combat != null && combat.CurrentWeapon != null &&
+                             combat.CurrentWeapon.Grip == WeaponGrip.Ranged;
+            int shotSerial = combat != null ? combat.BowShotSerial : 0;
+            bool aimingNow = hasRanged && combat.IsBowAiming;
+            bool shotFired = shotSerial != _lastBowShotSerial;
+            if (shotFired) _lastBowShotSerial = shotSerial;
+
+            if (_bowClipMode == BowClipMode.DrawWeapon || _bowClipMode == BowClipMode.SheatheWeapon)
+            {
+                bool stillAction = combat != null && combat.IsWeaponActionInProgress && hasRanged &&
+                    ((_bowClipMode == BowClipMode.DrawWeapon && combat.IsDrawingWeapon) ||
+                     (_bowClipMode == BowClipMode.SheatheWeapon && combat.IsSheathingWeapon));
+                if (stillAction)
+                {
+                    SetAnimatorSpeed(1f);
+                    _wasBowAiming = aimingNow;
+                    return true;
+                }
+                _bowClipMode = BowClipMode.None;
+                _currentStateHash = 0;
+                SetBowShootSpeed(1f);
+                // Дальше в этом же кадре обычная логика локомоции подхватит Idle/Run.
+            }
+
+            if (shotFired && (_bowClipMode == BowClipMode.AimRise || _bowClipMode == BowClipMode.AimHold))
+                BeginBowRelease();
+
+            if (aimingNow && !_wasBowAiming && _bowClipMode == BowClipMode.None)
+                BeginBowAimRise();
+            _wasBowAiming = aimingNow;
+
+            switch (_bowClipMode)
+            {
+                case BowClipMode.AimRise:
+                {
+                    if (!aimingNow)
+                    {
+                        CancelBowClipMode();
+                        return false;
+                    }
+                    float clipLength = Mathf.Max(0.05f, GetBowShootClipLength());
+                    float normalized = (Time.time - _bowClipStartTime) * BowShootRiseSpeed / clipLength;
+                    if (normalized >= BowShootHoldNormalized)
+                    {
+                        // Замораживаем уже сыгранную позу прицела; не перематываем Play при speed=0,
+                        // иначе Animator может оставить прошлую позу до следующего обновления.
+                        _bowClipMode = BowClipMode.AimHold;
+                        SetBowShootSpeed(0f);
+                    }
+                    SetAnimatorSpeed(1f);
+                    return true;
+                }
+                case BowClipMode.AimHold:
+                {
+                    if (!aimingNow)
+                    {
+                        CancelBowClipMode();
+                        return false;
+                    }
+                    SetAnimatorSpeed(1f);
+                    SetBowShootSpeed(0f);
+                    return true;
+                }
+                case BowClipMode.AimRelease:
+                {
+                    float clipLength = Mathf.Max(0.05f, GetBowShootClipLength());
+                    float normalized = BowShootHoldNormalized +
+                        (Time.time - _bowClipStartTime) * BowShootReleaseSpeed / clipLength;
+                    if (normalized >= 1f)
+                    {
+                        CancelBowClipMode();
+                        return false;
+                    }
+                    SetAnimatorSpeed(1f);
+                    return true;
+                }
+            }
+            return false;
         }
 
         public float RollDuration => GetScaledLength(RollClipName, RollStateSpeed, 0.87f);
@@ -2085,7 +2322,9 @@ namespace Game.RPG
             if (_lock == AnimLock.Attack)
             {
                 _playingJump = false;
-                if (!controller.IsGrounded)
+                if (controller.IsSwimming)
+                    CrossFade(_swimIdleHash, 0.12f);
+                else if (!controller.IsGrounded)
                     CrossFade(_fallHash, 0.12f);
                 else
                     ChooseAttackLocomotion(speed);
@@ -2108,6 +2347,20 @@ namespace Game.RPG
 
                 _lock = AnimLock.None;
                 _currentStateHash = 0;
+            }
+
+            // Клипы лука (доставание/убирание/прицеливание/выстрел) полностью управляют телом.
+            if (UpdateBowClipOverride())
+                return;
+
+            // Плавание по поверхности: вертикальная поза, без прыжков/падения.
+            if (controller.IsSwimming)
+            {
+                _playingJump = false;
+                SetAnimatorSpeed(1f);
+                bool swimmingMoving = speed > 0.15f || controller.MoveInput.sqrMagnitude > 0.04f;
+                CrossFade(swimmingMoving ? _swimMoveHash : _swimIdleHash, 0.18f);
+                return;
             }
 
             // Прыжок: короткий грейс, чтобы состояние не перебилось в тот же кадр
@@ -2327,6 +2580,7 @@ namespace Game.RPG
 
         public void PlayFallFlat()
         {
+            if (_bowClipMode != BowClipMode.None) CancelBowClipMode();
             DisableAttackRootMotionIfNeeded();
             SetAnimatorSpeed(1f);
             _playingJump = false;
@@ -2348,6 +2602,7 @@ namespace Game.RPG
 
         public void PlayHit()
         {
+            if (_bowClipMode != BowClipMode.None) CancelBowClipMode();
             DisableAttackRootMotionIfNeeded();
             StopVisualRootMotion();
             SetAnimatorSpeed(1f);
@@ -2358,6 +2613,7 @@ namespace Game.RPG
 
         public void PlayRoll()
         {
+            if (_bowClipMode != BowClipMode.None) CancelBowClipMode();
             DisableAttackRootMotionIfNeeded();
             StopVisualRootMotion();
             SetAnimatorSpeed(1f);
@@ -2402,9 +2658,10 @@ namespace Game.RPG
             _bowAimYawVelocity = 0f;
             _bowAimPitchVelocity = 0f;
             _bowBodyExtraYaw = 0f;
-            _bowBodyExtraYawVelocity = 0f;
             _lastPlanarSpeed = 0f;
             ResetBowFootPlanting();
+            ResetBowClipModeState();
+            if (_animator != null) _animator.SetFloat(_bowShootSpeedHash, 1f);
             _weaponBladeLocal = Vector3.zero;
             _idleFootFlatWeight = 0f;
             _weaponActionActive = false;
@@ -2432,6 +2689,7 @@ namespace Game.RPG
 
         public void PlayDeath()
         {
+            if (_bowClipMode != BowClipMode.None) CancelBowClipMode();
             DisableAttackRootMotionIfNeeded();
             StopVisualRootMotion();
             SetAnimatorSpeed(1f);
@@ -2446,6 +2704,7 @@ namespace Game.RPG
 
         public void PlayAttack(int comboIndex)
         {
+            if (_bowClipMode != BowClipMode.None) CancelBowClipMode();
             SetAnimatorSpeed(1f);
             int idx = Mathf.Clamp(comboIndex, 0, _attackHashes.Length - 1);
             _lock = AnimLock.Attack;

@@ -43,8 +43,8 @@ namespace Game.RPG
         [SerializeField] private float swordSheatheDuration = 0.80f;
         [SerializeField] private float knifeDrawDuration = 0.55f;
         [SerializeField] private float knifeSheatheDuration = 0.50f;
-        [SerializeField] private float bowDrawDuration = 0.45f;
-        [SerializeField] private float bowSheatheDuration = 0.40f;
+        [SerializeField] private float bowDrawDuration = 1.1f;
+        [SerializeField] private float bowSheatheDuration = 1.1f;
 
         [Header("Bow")]
         [SerializeField] private float bowTensionDuration = 0.5f;
@@ -52,6 +52,9 @@ namespace Game.RPG
         [SerializeField] private float arrowMaxRange = 80f;
         [SerializeField] private float arrowGravityScale = 1f;
         private const float ArrowVisualScale = 1.4f;
+        // Ориентация лука в левой руке для Humanoid-клипов (Shooting Arrow / Standing Disarm Bow):
+        // компенсирует оси кисти Mixamo, чтобы локальная +X лука смотрела по направлению стрельбы.
+        private static readonly Quaternion BowClipHandLocalRotation = Quaternion.Euler(3.19f, 271.49f, 175.04f);
 
         [Header("Block Settings")]
         [Tooltip("Сколько выносливости снимает один заблокированный удар")]
@@ -64,6 +67,7 @@ namespace Game.RPG
         public bool IsInCombat => combatState != null && combatState.IsInCombat;
         public int CurrentComboIndex => _comboIndex;
         public int AttackSerial { get; private set; }
+        public int BowShotSerial { get; private set; }
         public WeaponItemSO CurrentWeapon => currentWeapon;
         public GameObject CurrentWeaponVisual => _weaponVisualInstance;
 
@@ -83,6 +87,25 @@ namespace Game.RPG
         public bool IsSheathingWeapon => _weaponAction == WeaponAction.Sheathe;
         /// <summary>Визуал текущего оружия сейчас должен находиться в руке, а не на бедре.</summary>
         public bool IsCurrentWeaponInHand => IsWeaponDrawn || _weaponAction != WeaponAction.None;
+        /// <summary>
+        /// Видимая в руке модель оружия. Для лука при доставании/убирании
+        /// переключается примерно на середине клипа, в момент захвата/укладки за спину.
+        /// </summary>
+        public bool IsWeaponInHandVisualVisible
+        {
+            get
+            {
+                if (_weaponAction == WeaponAction.None) return IsWeaponDrawn;
+                if (IsRangedWeapon(currentWeapon))
+                {
+                    float progress = _weaponActionDuration > 0.001f
+                        ? Mathf.Clamp01(_weaponActionTimer / _weaponActionDuration)
+                        : 1f;
+                    return _weaponAction == WeaponAction.Draw ? progress >= 0.55f : progress < 0.55f;
+                }
+                return true;
+            }
+        }
 
         private enum WeaponAction
         {
@@ -95,6 +118,7 @@ namespace Game.RPG
 
         private PlayerControls _controls;
         private PlayerWeaponHolsterVisuals _holsterVisuals;
+        private PlayerBowAimCamera _bowAimCamera;
         private float _lastAttackTime = -999f;
         private float _attackDuration;
         private float _attackTimer;
@@ -134,6 +158,7 @@ namespace Game.RPG
 
             ResolveArrowItem();
             ApplyWeaponDamageModifier();
+            EnsureBowAimCamera();
             RefreshWeaponVisual();
         }
 
@@ -184,6 +209,16 @@ namespace Game.RPG
             CancelWeaponActionInternal();
             if (playerAnimator != null) playerAnimator.StopAttack();
             if (hitbox != null) hitbox.ForceDeactivate();
+            if (_bowAimCamera != null) _bowAimCamera.ResetZoom();
+        }
+
+        private void EnsureBowAimCamera()
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            if (_bowAimCamera == null) _bowAimCamera = cam.GetComponent<PlayerBowAimCamera>();
+            if (_bowAimCamera == null) _bowAimCamera = cam.gameObject.AddComponent<PlayerBowAimCamera>();
+            _bowAimCamera.Initialize(this);
         }
 
         private void Update()
@@ -209,7 +244,7 @@ namespace Game.RPG
         {
             if (playerController == null || currentWeapon == null) return false;
             if (playerController.IsDead || playerController.IsRolling || playerController.IsRecovering ||
-                playerController.IsStunned || playerController.IsLanding || !playerController.IsGrounded)
+                playerController.IsStunned || playerController.IsLanding || !playerController.IsGroundedOrSwimming)
                 return false;
             return true;
         }
@@ -227,7 +262,7 @@ namespace Game.RPG
             if (playerController == null) return;
             if (playerController.IsDead || playerController.IsRolling || playerController.IsRecovering ||
                 playerController.IsStunned || playerController.IsLanding) return;
-            if (!playerController.IsGrounded) return;
+            if (!playerController.IsGroundedOrSwimming) return;
 
             if (IsWeaponActionInProgress) return;
             if (IsRangedWeapon(currentWeapon))
@@ -269,7 +304,7 @@ namespace Game.RPG
 
             if (playerController == null) return;
             if (playerController.IsDead || playerController.IsRolling || playerController.IsRecovering ||
-                playerController.IsStunned || playerController.IsLanding || !playerController.IsGrounded)
+                playerController.IsStunned || playerController.IsLanding || !playerController.IsGroundedOrSwimming)
                 return;
 
             if (IsWeaponActionInProgress) return;
@@ -289,7 +324,7 @@ namespace Game.RPG
             if (playerController == null) return;
             if (currentWeapon == null || !IsWeaponDrawn || IsWeaponActionInProgress) return;
             if (playerController.IsDead || playerController.IsRolling || playerController.IsRecovering ||
-                playerController.IsStunned || playerController.IsLanding || !playerController.IsGrounded)
+                playerController.IsStunned || playerController.IsLanding || !playerController.IsGroundedOrSwimming)
                 return;
             if (IsAttacking) return;
 
@@ -322,8 +357,13 @@ namespace Game.RPG
             }
 
             RefreshWeaponVisualState();
-            if (!ranged && playerAnimator != null)
-                playerAnimator.PlayWeaponAction(action == WeaponAction.Draw, currentWeapon, _weaponActionDuration);
+            if (playerAnimator != null)
+            {
+                if (ranged)
+                    playerAnimator.PlayBowWeaponAction(action == WeaponAction.Draw, _weaponActionDuration);
+                else
+                    playerAnimator.PlayWeaponAction(action == WeaponAction.Draw, currentWeapon, _weaponActionDuration);
+            }
 
             Debug.Log($"[Combat] {(action == WeaponAction.Draw ? "Достаём" : "Убираем")} оружие: {currentWeapon.ItemName} ({_weaponActionDuration:F2}с)");
         }
@@ -331,7 +371,11 @@ namespace Game.RPG
         private float GetWeaponActionDuration(WeaponAction action, WeaponItemSO weapon)
         {
             if (weapon != null && weapon.Grip == WeaponGrip.Ranged)
+            {
+                float clipDuration = playerAnimator != null ? playerAnimator.BowWeaponActionDuration : 0f;
+                if (clipDuration > 0.05f) return clipDuration;
                 return Mathf.Max(0.15f, action == WeaponAction.Draw ? bowDrawDuration : bowSheatheDuration);
+            }
             bool knife = weapon != null && weapon.AttackStyle == WeaponAttackStyle.Knife;
             if (action == WeaponAction.Draw)
                 return Mathf.Max(0.15f, knife ? knifeDrawDuration : swordDrawDuration);
@@ -349,6 +393,8 @@ namespace Game.RPG
             }
 
             _weaponActionTimer += Time.deltaTime;
+            if (IsRangedWeapon(currentWeapon))
+                RefreshWeaponVisualState();
             if (_weaponActionTimer < _weaponActionDuration) return;
 
             WeaponAction finished = _weaponAction;
@@ -458,7 +504,7 @@ namespace Game.RPG
                                 playerController.IsRecovering ||
                                 playerController.IsStunned ||
                                 playerController.IsLanding ||
-                                !playerController.IsGrounded;
+                                !playerController.IsGroundedOrSwimming;
 
             if (invalidState)
             {
@@ -507,7 +553,7 @@ namespace Game.RPG
 
             if (_bowVisual != null && IsRangedWeapon(currentWeapon))
             {
-                bool inHand = IsCurrentWeaponInHand;
+                bool inHand = IsWeaponInHandVisualVisible;
                 _bowVisual.SetTension(inHand ? _bowTension : 0f, inHand && _bowDrawing);
             }
         }
@@ -551,6 +597,7 @@ namespace Game.RPG
             ArrowProjectile projectile = arrowObject.GetComponent<ArrowProjectile>();
             if (projectile == null) projectile = arrowObject.AddComponent<ArrowProjectile>();
             projectile.Launch(gameObject, totalDamage, targetPoint, arrowSpeed, arrowGravityScale);
+            BowShotSerial++;
 
             if (combatState != null) combatState.RefreshCombat();
             RpgAudio.PlaySwing(transform.position);
@@ -560,8 +607,17 @@ namespace Game.RPG
         public Vector3 ResolveAimPoint()
         {
             Camera cam = Camera.main;
+            if (_bowAimCamera == null && cam != null)
+                EnsureBowAimCamera();
+
             Ray aimRay;
-            if (cam != null)
+            if (_bowAimCamera != null && _bowAimCamera.TryGetAimRay(out Ray virtualAimRay))
+            {
+                // Всегда прицеливаемся по виртуальному лучу обычной камеры:
+                // при приближении к глазу камера смотрит в эту же точку, а не «плывёт» за лучом из глаза.
+                aimRay = virtualAimRay;
+            }
+            else if (cam != null)
             {
                 aimRay = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
             }
@@ -598,7 +654,7 @@ namespace Game.RPG
         {
             if (playerController == null) return false;
             if (playerController.IsDead || playerController.IsRolling || playerController.IsRecovering ||
-                playerController.IsStunned || playerController.IsLanding || !playerController.IsGrounded)
+                playerController.IsStunned || playerController.IsLanding || !playerController.IsGroundedOrSwimming)
                 return false;
             if (IsWeaponActionInProgress) return false;
             if (IsRangedWeapon(currentWeapon)) return false;
@@ -720,7 +776,7 @@ namespace Game.RPG
                             !GameplayBlocked &&
                             playerController != null &&
                             !playerController.IsDead &&
-                            playerController.IsGrounded &&
+                            playerController.IsGroundedOrSwimming &&
                             !playerController.IsRolling &&
                             !playerController.IsRecovering &&
                             !playerController.IsStunned &&
@@ -758,8 +814,8 @@ namespace Game.RPG
                 _weaponAction = WeaponAction.None;
                 _weaponActionTimer = 0f;
                 _weaponActionDuration = 0f;
-                if (playerAnimator != null) playerAnimator.CancelWeaponAction();
             }
+            if (playerAnimator != null) playerAnimator.CancelWeaponAction();
 
             currentWeapon = newWeapon;
             IsWeaponDrawn = false;
@@ -804,7 +860,9 @@ namespace Game.RPG
                 _weaponVisualInstance.name = currentWeapon.EquippedVisualPrefab.name + "_Equipped";
                 Transform visualTransform = _weaponVisualInstance.transform;
                 visualTransform.localPosition = currentWeapon.HandLocalPosition;
-                visualTransform.localRotation = Quaternion.Euler(currentWeapon.HandLocalEuler);
+                Quaternion visualLocalRotation = Quaternion.Euler(currentWeapon.HandLocalEuler);
+                if (ranged) visualLocalRotation *= BowClipHandLocalRotation;
+                visualTransform.localRotation = visualLocalRotation;
                 visualTransform.localScale = currentWeapon.HandLocalScale == Vector3.zero
                     ? Vector3.one
                     : currentWeapon.HandLocalScale;
@@ -826,7 +884,7 @@ namespace Game.RPG
 
         private void RefreshWeaponVisualState()
         {
-            bool inHand = IsCurrentWeaponInHand;
+            bool inHand = IsWeaponInHandVisualVisible;
 
             if (_weaponVisualInstance != null)
                 _weaponVisualInstance.SetActive(inHand);
