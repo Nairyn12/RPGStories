@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Game.RPG
@@ -17,12 +16,11 @@ namespace Game.RPG
         [Tooltip("Смещение от кости головы к правому глазу/щеке (в осях головы): вправо, вверх, вперёд")]
         [SerializeField] private Vector3 rightEyeOffset = new Vector3(0.075f, 0.065f, 0.13f);
         [Tooltip("Отвод камеры назад вдоль линии прицела, чтобы лук, тетива и стрела помещались в кадре")]
-        [SerializeField] private float aimBackOffset = 0.55f;
-        [Tooltip("Смещение камеры вправо от линии глаза, чтобы лук был слева-снизу")]
-        [SerializeField] private float aimRightOffset = 0.28f;
+        [SerializeField] private float aimBackOffset = 1.1f;
+        [Tooltip("Боковое смещение камеры относительно линии глаза (отрицательное — над левым плечом, чтобы видеть лук и обе руки)")]
+        [SerializeField] private float aimRightOffset = -0.45f;
         [Tooltip("Смещение камеры вверх от линии глаза")]
-        [SerializeField] private float aimUpOffset = 0.08f;
-        [SerializeField] private float bodyHideMinZoom = 0.001f;
+        [SerializeField] private float aimUpOffset = 0.18f;
 
         private Camera _camera;
         private PlayerCombat _combat;
@@ -36,9 +34,6 @@ namespace Game.RPG
 
         private float _zoom;
         private int _lastBowShotSerial;
-        private bool _bodyHidden;
-        private Renderer[] _hiddenRenderers;
-        private bool[] _hiddenRendererStates;
 
         public bool IsZoomActive => _zoom > 0.0001f;
         public float ZoomAmount => _zoom;
@@ -57,19 +52,12 @@ namespace Game.RPG
 
         private void OnDisable()
         {
-            RestoreBodyRenderers();
             _zoom = 0f;
-        }
-
-        private void OnDestroy()
-        {
-            RestoreBodyRenderers();
         }
 
         public void ResetZoom()
         {
             _zoom = 0f;
-            RestoreBodyRenderers();
         }
 
         public bool TryGetAimRay(out Ray ray)
@@ -143,7 +131,6 @@ namespace Game.RPG
             if (_combat == null)
             {
                 _zoom = 0f;
-                RestoreBodyRenderers();
                 return;
             }
 
@@ -156,16 +143,6 @@ namespace Game.RPG
                 _zoom = 0f;
             else
                 _zoom = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_combat.BowDrawTension));
-
-            bool hideBody = _combat.IsBowAiming && _zoom > bodyHideMinZoom;
-            if (hideBody)
-            {
-                if (!_bodyHidden) HideBodyRenderers();
-            }
-            else
-            {
-                RestoreBodyRenderers();
-            }
 
             if (_zoom <= 0.0001f)
                 return;
@@ -217,58 +194,6 @@ namespace Game.RPG
             }
 
             return _regularPosition;
-        }
-
-        private void HideBodyRenderers()
-        {
-            if (_combat == null) return;
-            RestoreBodyRenderers();
-
-            Transform weaponVisual = _combat.CurrentWeaponVisual != null
-                ? _combat.CurrentWeaponVisual.transform
-                : null;
-            Transform root = _combat.transform;
-            if (root == null) return;
-
-            Renderer[] allRenderers = root.GetComponentsInChildren<Renderer>(true);
-            if (allRenderers == null || allRenderers.Length == 0) return;
-
-            List<Renderer> hidden = new List<Renderer>(allRenderers.Length);
-            List<bool> states = new List<bool>(allRenderers.Length);
-            for (int i = 0; i < allRenderers.Length; i++)
-            {
-                Renderer renderer = allRenderers[i];
-                if (renderer == null) continue;
-                if (weaponVisual != null &&
-                    (renderer.transform == weaponVisual || renderer.transform.IsChildOf(weaponVisual)))
-                    continue;
-
-                hidden.Add(renderer);
-                states.Add(renderer.enabled);
-                renderer.enabled = false;
-            }
-
-            _hiddenRenderers = hidden.ToArray();
-            _hiddenRendererStates = states.ToArray();
-            _bodyHidden = true;
-        }
-
-        private void RestoreBodyRenderers()
-        {
-            if (!_bodyHidden) return;
-            if (_hiddenRenderers != null && _hiddenRendererStates != null)
-            {
-                int count = Mathf.Min(_hiddenRenderers.Length, _hiddenRendererStates.Length);
-                for (int i = 0; i < count; i++)
-                {
-                    Renderer renderer = _hiddenRenderers[i];
-                    if (renderer != null)
-                        renderer.enabled = _hiddenRendererStates[i];
-                }
-            }
-            _hiddenRenderers = null;
-            _hiddenRendererStates = null;
-            _bodyHidden = false;
         }
     }
 }

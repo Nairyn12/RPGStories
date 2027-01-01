@@ -81,8 +81,12 @@ namespace Game.RPG
         [SerializeField] private float swimEnterDepth = 1.30f;
         [Tooltip("Глубина выхода из плавания (гистерезис, чтобы не дёргаться на границе)")]
         [SerializeField] private float swimExitDepth = 1.20f;
-        [Tooltip("Насколько корень персонажа ниже поверхности воды при плавании")]
-        [SerializeField] private float swimFloatRootDepth = 1.12f;
+        [Tooltip("Насколько корень персонажа ниже поверхности воды в покое (Treading Water): вода выше подмышек")]
+        [SerializeField] private float swimIdleRootDepth = 1.48f;
+        [Tooltip("Насколько корень персонажа ниже поверхности воды при движении (Swimming): две трети тела в воде")]
+        [SerializeField] private float swimMoveRootDepth = 0.72f;
+        [Tooltip("Скорость перехода глубины погружения между покоем и плаванием")]
+        [SerializeField] private float swimDepthTransitionSpeed = 1.5f;
         [Tooltip("Жёсткость возврата к поверхности воды")]
         [SerializeField] private float swimBuoyancyStiffness = 6f;
         [Tooltip("Скорость гашения вертикальной скорости в воде")]
@@ -135,6 +139,7 @@ namespace Game.RPG
         private float _waterSurfaceY;
         private float _waterColumnDepth;
         private float _waterLandingGraceUntil;
+        private float _swimFloatDepth;
 
         // Перекат
         private bool _isRolling;
@@ -344,9 +349,28 @@ namespace Game.RPG
                 }
             }
 
+            UpdateSwimFloatDepth();
             HandleMovement();
             HandleRotation();
             HandleSprintStamina();
+        }
+
+        private void UpdateSwimFloatDepth()
+        {
+            if (!IsSwimming)
+            {
+                _swimFloatDepth = swimIdleRootDepth;
+                return;
+            }
+
+            Vector3 velocity = _rb.linearVelocity;
+            Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);
+            bool moving = _moveInput.sqrMagnitude > 0.04f || horizontal.sqrMagnitude > 0.09f;
+            float targetDepth = moving ? swimMoveRootDepth : swimIdleRootDepth;
+            _swimFloatDepth = Mathf.MoveTowards(
+                _swimFloatDepth,
+                targetDepth,
+                Mathf.Max(0.01f, swimDepthTransitionSpeed) * Time.fixedDeltaTime);
         }
 
         // ==========================================
@@ -383,6 +407,7 @@ namespace Game.RPG
                     if (IsLanding) CancelLandingLock();
                     _isRolling = false;
                     IsSprinting = false;
+                    _swimFloatDepth = swimIdleRootDepth;
                     _fallInProgress = false;
                     _wasGroundedLastFrame = _isGrounded;
                     _lastGroundedY = transform.position.y;
@@ -577,7 +602,7 @@ namespace Game.RPG
             float verticalVelocity = _rb.linearVelocity.y;
             if (IsSwimming)
             {
-                float targetY = _waterSurfaceY - swimFloatRootDepth;
+                float targetY = _waterSurfaceY - _swimFloatDepth;
                 float error = targetY - _rb.position.y;
                 float desiredVertical = Mathf.Clamp(
                     error * swimBuoyancyStiffness,
@@ -597,6 +622,23 @@ namespace Game.RPG
             // направление удара и шага не менялось. На ходу — как с мечом.
             if (playerCombat != null && playerCombat.IsKnifeAttacking &&
                 _moveInput.sqrMagnitude <= 0.04f) return;
+
+            // При прицеливании/выстреле из лука корпус и ноги разворачиваются строго
+            // в сторону точки прицела (куда смотрит игрок) и остаются в этом направлении.
+            bool bowAimDirection = playerCombat != null &&
+                (playerCombat.IsBowAiming || (playerAnimator != null && playerAnimator.IsBowAimClipActive));
+            if (bowAimDirection)
+            {
+                Vector3 aimPoint = playerCombat.ResolveAimPoint();
+                Vector3 aimDir = aimPoint - _rb.position;
+                aimDir.y = 0f;
+                if (aimDir.sqrMagnitude > 0.01f)
+                {
+                    Quaternion aimRot = Quaternion.LookRotation(aimDir.normalized, Vector3.up);
+                    _rb.MoveRotation(Quaternion.Slerp(_rb.rotation, aimRot, rotationSpeed * Time.fixedDeltaTime));
+                }
+                return;
+            }
 
             if (combatState != null && combatState.IsInCombat)
             {
