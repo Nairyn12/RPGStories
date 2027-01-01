@@ -12,7 +12,10 @@ namespace Game.RPG
         [SerializeField] private float baseStamina = 50f;
         [SerializeField] private float baseMana = 30f;
         [SerializeField] private float baseSpeed = 5f;
-        [SerializeField] private float baseDamage = 10f;
+        [Tooltip("Базовый урон без оружия (на кулаках) на 0 уровне.")]
+        [SerializeField] private float baseUnarmedDamage = 2f;
+        [Tooltip("Базовый урон с экипированным оружием на 0 уровне; урон самого оружия добавляется отдельно.")]
+        [SerializeField] private float baseArmedDamage = 0f;
         [SerializeField] private float baseArmor = 0f;
 
         [Header("Per-Level Growth")]
@@ -37,6 +40,7 @@ namespace Game.RPG
         // 🛠 Теперь ключ - это строковый ID навыка (например, "nimbleness")
         private readonly Dictionary<string, int> _baseSkillValues = new();
         private readonly List<StatModifier> _modifiers = new();
+        private bool _hasEquippedWeapon;
 
         // Кэш веток: Resources.LoadAll вызывается один раз, а не на каждый GetStat
         private SkillBranchSO[] _branches;
@@ -46,6 +50,7 @@ namespace Game.RPG
 
         public int Level => level;
         public int SkillPoints => skillPoints;
+        public bool HasEquippedWeapon => _hasEquippedWeapon;
 
         private void Awake()
         {
@@ -58,6 +63,17 @@ namespace Game.RPG
         }
 
         private void OnDestroy() => SkillCheckService.Unregister(this);
+
+        /// <summary>
+        /// Переключает базовый урон между безоружным (кулаки) и вооружённым состоянием.
+        /// Вызывается PlayerCombat при экипировке/снятии оружия.
+        /// </summary>
+        public void SetWeaponEquippedForDamage(bool hasWeapon)
+        {
+            if (_hasEquippedWeapon == hasWeapon) return;
+            _hasEquippedWeapon = hasWeapon;
+            NotifyStatChanged(StatType.Damage);
+        }
 
         public float GetStat(StatType stat)
         {
@@ -219,7 +235,8 @@ namespace Game.RPG
                 StatType.StaminaMax => baseStamina + (level * staminaPerLevel) + (endurance * staminaPerEndurance),
                 StatType.ManaMax => baseMana + (level * manaPerLevel) + (magic * manaPerMagic),
                 StatType.Speed => baseSpeed + (agility * speedPerAgility),
-                StatType.Damage => baseDamage + (level * damagePerLevel) + (combat * damagePerCombat),
+                StatType.Damage => (_hasEquippedWeapon ? baseArmedDamage : baseUnarmedDamage)
+                    + (level * damagePerLevel) + (combat * damagePerCombat),
                 StatType.Armor => baseArmor + (level * armorPerLevel) + (endurance * armorPerEndurance),
                 _ => 0f
             };

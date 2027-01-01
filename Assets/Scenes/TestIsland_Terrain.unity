@@ -148247,7 +148247,7 @@ MonoBehaviour:
   manaPerMagic: 0.5
   healthPerEndurance: 0.5
   staminaPerEndurance: 0.25
-  level: 1
+  level: 0
   skillPoints: 0
 --- !u!114 &768834586
 MonoBehaviour:

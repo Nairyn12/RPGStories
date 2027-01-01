@@ -854,6 +854,7 @@ namespace Game.RPG
         {
             if (stats == null) return;
             stats.RemoveModifiersBySource(WeaponDamageSourceId);
+            stats.SetWeaponEquippedForDamage(currentWeapon != null);
             if (currentWeapon == null || currentWeapon.BaseDamage == 0f) return;
             stats.AddModifier(new StatModifier(
                 StatType.Damage, ModifierType.Flat, currentWeapon.BaseDamage,
